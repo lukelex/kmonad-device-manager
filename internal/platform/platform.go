@@ -69,6 +69,7 @@ type ProcessInfo struct {
 // are private to the manager and must never be exposed directly to API or CLI
 // clients.
 type KeyboardDevice struct {
+	sysfsPath         string
 	Identity          string
 	FallbackIdentity  string
 	IdentityStability string
@@ -82,6 +83,22 @@ type KeyboardDevice struct {
 	Vendor       string
 	Product      string
 	Serial       string
+}
+
+// USBKeyboardParent describes the active USB interfaces on one physical unit.
+// Identity is private topology data and must not be sent to clients.
+type USBKeyboardParent struct {
+	Identity        string
+	Name            string
+	InterfaceNumber string
+	Interfaces      []USBInterface
+}
+
+type USBInterface struct {
+	Number   string `json:"number"`
+	Class    string `json:"class"`
+	Subclass string `json:"subclass"`
+	Protocol string `json:"protocol"`
 }
 
 type DeviceAvailability string
@@ -129,6 +146,7 @@ type System interface {
 	FileSignature(path string) (string, error)
 	InGroup(name string) bool
 	ListKeyboards() ([]KeyboardDevice, error)
+	KeyboardParent(KeyboardDevice) USBKeyboardParent
 	KeypressObserver(path string) (KeypressObserver, error)
 	// KeyCapabilities returns the set of EV_KEY codes the input node can emit,
 	// read through the EVIOCGBIT capability ioctl. The node is opened read-only

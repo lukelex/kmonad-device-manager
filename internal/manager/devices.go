@@ -20,6 +20,7 @@ type deviceRegistryFile struct {
 var listKeyboards = func() ([]platform.KeyboardDevice, error) { return host.ListKeyboards() }
 
 type discoveredKeyboard struct {
+	source   platform.KeyboardDevice
 	device   Device
 	nodePath string
 	virtual  bool
@@ -234,7 +235,7 @@ func discoverKeyboardDevices() ([]discoveredKeyboard, error) {
 			identity, stability = device.FallbackIdentity, IdentityTopology
 		}
 		availability, reasonCode, reason := keyboardAvailability(device.Availability)
-		devices = append(devices, discoveredKeyboard{nodePath: device.NodePath, device: Device{
+		devices = append(devices, discoveredKeyboard{source: device, nodePath: device.NodePath, device: Device{
 			ID: opaqueDeviceID(identity), DisplayName: device.DisplayName,
 			Vendor: device.Vendor, Product: device.Product, Serial: device.Serial,
 			Role: DeviceRoleInput, Availability: availability, IdentityStability: stability,

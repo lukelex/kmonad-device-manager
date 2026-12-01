@@ -37,6 +37,8 @@ func Run(ctx context.Context, arguments []string, buildVersion string) int {
 		return showStatus(invocation.jsonOutput)
 	case len(invocation.args) == 1 && invocation.args[0] == "devices":
 		return showDevices(invocation.jsonOutput)
+	case len(invocation.args) == 2 && invocation.args[0] == "devices" && invocation.args[1] == "--tree":
+		return showDeviceTree(invocation.jsonOutput)
 	case len(invocation.args) >= 1 && invocation.args[0] == "snapshot":
 		return snapshotCLI(invocation.args[1:], invocation.jsonOutput)
 	case len(invocation.args) >= 1 && invocation.args[0] == "manager":

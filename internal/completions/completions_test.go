@@ -14,7 +14,7 @@ func TestForReturnsEmbeddedDefinitions(t *testing.T) {
 		if content == "" {
 			t.Fatalf("%s: empty completion definition", shell)
 		}
-		for _, expected := range []string{"json", "ps"} {
+		for _, expected := range []string{"json", "ps", "tree"} {
 			if !strings.Contains(content, expected) {
 				t.Fatalf("%s: completion definition is missing %s", shell, expected)
 			}

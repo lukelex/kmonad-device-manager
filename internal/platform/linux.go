@@ -344,6 +344,7 @@ func (sysfsInputBackend) ListKeyboards() ([]KeyboardDevice, error) {
 			continue
 		}
 		device := KeyboardDevice{
+			sysfsPath:    resolved,
 			NodePath:     filepath.Join(inputDeviceRoot, entry.Name()),
 			Availability: deviceAvailability(filepath.Join(inputDeviceRoot, entry.Name())),
 			DisplayName:  strings.TrimSpace(readOptionalFile(filepath.Join(path, "name"))),
@@ -365,6 +366,37 @@ func (sysfsInputBackend) ListKeyboards() ([]KeyboardDevice, error) {
 	}
 	sort.Slice(devices, func(i, j int) bool { return devices[i].Identity < devices[j].Identity })
 	return devices, nil
+}
+
+// Stop at the nearest USB interface: a hub higher in the sysfs tree can
+// contain several independent keyboards, including identical models.
+func (defaultSystem) KeyboardParent(device KeyboardDevice) USBKeyboardParent {
+	for dir := device.sysfsPath; dir != "" && dir != filepath.Dir(dir); dir = filepath.Dir(dir) {
+		number := strings.TrimSpace(readOptionalFile(filepath.Join(dir, "bInterfaceNumber")))
+		if number == "" {
+			continue
+		}
+		parent := filepath.Dir(dir)
+		entries, err := os.ReadDir(parent)
+		if err != nil {
+			break
+		}
+		result := USBKeyboardParent{Identity: parent, Name: strings.TrimSpace(readOptionalFile(filepath.Join(parent, "product"))), InterfaceNumber: number}
+		for _, entry := range entries {
+			if !entry.IsDir() {
+				continue
+			}
+			attr := func(name string) string {
+				return strings.TrimSpace(readOptionalFile(filepath.Join(parent, entry.Name(), name)))
+			}
+			if n := attr("bInterfaceNumber"); n != "" {
+				result.Interfaces = append(result.Interfaces, USBInterface{Number: n, Class: attr("bInterfaceClass"), Subclass: attr("bInterfaceSubClass"), Protocol: attr("bInterfaceProtocol")})
+			}
+		}
+		sort.Slice(result.Interfaces, func(i, j int) bool { return result.Interfaces[i].Number < result.Interfaces[j].Number })
+		return result
+	}
+	return USBKeyboardParent{}
 }
 
 func (defaultSystem) KeypressObserver(path string) (KeypressObserver, error) {

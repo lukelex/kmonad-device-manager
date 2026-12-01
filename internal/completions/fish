@@ -16,3 +16,4 @@ complete -c kmonad-device-manager -f -a validate -d 'Preview a candidate without
 complete -c kmonad-device-manager -f -a apply -d 'Transactionally persist and activate a managed configuration'
 complete -c kmonad-device-manager -f -a config -d 'List or manage configurations'
 complete -c kmonad-device-manager -n '__fish_seen_subcommand_from config' -f -a 'list read export create update enable disable delete adopt' -d 'Configuration action'
+complete -c kmonad-device-manager -n '__fish_seen_subcommand_from devices' -l tree -d 'Show USB interface tree'

@@ -4,6 +4,10 @@ _kmonad_device_manager() {
   previous="${COMP_WORDS[COMP_CWORD - 1]}"
 
   case "$previous" in
+    devices)
+      COMPREPLY=( $(compgen -W '--tree --json' -- "$current") )
+      return
+      ;;
     --completion)
       COMPREPLY=( $(compgen -W 'bash zsh fish' -- "$current") )
       return

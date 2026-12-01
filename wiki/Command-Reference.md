@@ -19,7 +19,7 @@ it occurs. Errors requested as JSON are objects with `error.code` and
 | [doctor](#doctor) | `kmonad-device-manager --doctor [--json]` | Check system readiness and configured keyboards. |
 | [status](#status) | `kmonad-device-manager --status [--json]` | Read the authoritative manager status snapshot. |
 | [ps](#ps) | `kmonad-device-manager ps [--json]` | Use the process-list-style status alias. |
-| [devices](#devices) | `kmonad-device-manager devices [--json]` | List known keyboard-capable input interfaces. |
+| [devices](#devices) | `kmonad-device-manager devices [--tree] [--json]` | List keyboards or inspect their USB interface trees. |
 | [manager](#manager) | `kmonad-device-manager manager get [--json]` | Read public manager metadata and capabilities. |
 | [snapshot](#snapshot) | `kmonad-device-manager snapshot [--json]` | Read authoritative public manager state. |
 | [events](#events) | `kmonad-device-manager events subscribe [--after EVENT_ID] [--server SERVER_ID] [--json]` | Stream ordered public manager events. |
@@ -149,7 +149,7 @@ kmonad-device-manager ps --json
 ## Devices
 
 ```text
-kmonad-device-manager devices [--json]
+kmonad-device-manager devices [--tree] [--json]
 ```
 
 List known keyboard-capable Linux input interfaces. The command does not
@@ -163,13 +163,17 @@ is `connected`, `disconnected`, `inaccessible`, `unsupported`, or `conflicting`.
 | Option | Description |
 |---|---|
 | `--json` | Return a `devices` array. Each item has an opaque `id`, display metadata, `availability`, `identity_stability`, `configured_by`, `runtime_conflict`, and `reason_code`. Errors are JSON objects on standard error. |
+| `--tree` | Show present keyboards grouped by USB parent, including active USB interfaces without keyboard inputs. Inputs without known USB ancestry stand alone. With `--json`, return a `parents` array with nested `interfaces` and `keyboards`. Use the leaf keyboard ID for mapping. |
 
 ### Examples
 
 ```sh
 kmonad-device-manager devices
 kmonad-device-manager devices --json
+kmonad-device-manager devices --tree --json
 ```
+
+Exit status: `0` on success, `1` on discovery or output failure, `2` for invalid usage or unsupported platform.
 
 ## Manager
 

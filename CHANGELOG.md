@@ -4,6 +4,13 @@ All notable changes to KMonad Device Manager are documented here.
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-01
+
+### Added
+
+- `devices --tree` shows each present keyboard's USB parent and sibling
+  interfaces, with nested machine-readable output via `--json`.
+
 ## [1.2.1] - 2026-10-02
 
 ### Changed

@@ -101,14 +101,15 @@ var commandHelp = []cliCommandHelp{
 	},
 	{
 		Name:        "devices",
-		Invocation:  "kmonad-device-manager devices [--json]",
+		Invocation:  "kmonad-device-manager devices [--tree] [--json]",
 		Summary:     "List known physical keyboard interfaces.",
 		Description: "Enumerate known keyboard-capable Linux input interfaces. Device IDs are opaque manager identifiers; platform input paths are never displayed. This command does not require the manager service to be running. Availability is connected, disconnected, inaccessible, unsupported, or conflicting.",
-		Options:     []cliOptionHelp{jsonOptionHelp},
-		JSONOutput:  "Returns a devices array. Each device contains an opaque ID, display name, vendor, product, serial when available, availability, identity stability, configuration claim data, and a stable reason code.",
+		Options:     []cliOptionHelp{{"--tree", "Show present keyboards grouped by physical USB parent, including USB interfaces with no keyboard input. Inputs without a known USB parent stand alone."}, jsonOptionHelp},
+		JSONOutput:  "Returns a devices array. Each device contains an opaque ID, display name, vendor, product, serial when available, availability, identity stability, configuration claim data, and a stable reason code. With --tree, returns parents with nested interfaces and keyboard IDs. Use the leaf keyboard ID for mapping.",
 		Examples: []string{
 			"kmonad-device-manager devices",
 			"kmonad-device-manager devices --json",
+			"kmonad-device-manager devices --tree --json",
 		},
 	},
 	{
@@ -127,7 +128,7 @@ var commandHelp = []cliCommandHelp{
 		Name:        "snapshot",
 		Invocation:  "kmonad-device-manager snapshot [--json]",
 		Summary:     "Read one authoritative public manager-state snapshot.",
-        Description: "Ask the running manager for one coherent state view. The snapshot includes connected and known-disconnected devices, managed and read-only external configurations, retained operations, public diagnostics, manager health, and a monotonic state revision. It does not require or trigger an API client for reconciliation.",
+		Description: "Ask the running manager for one coherent state view. The snapshot includes connected and known-disconnected devices, managed and read-only external configurations, retained operations, public diagnostics, manager health, and a monotonic state revision. It does not require or trigger an API client for reconciliation.",
 		Options:     []cliOptionHelp{jsonOptionHelp},
 		JSONOutput:  "Returns state_revision, devices, configurations, operations, diagnostics, and health. Errors are JSON objects on standard error.",
 		Examples: []string{
@@ -241,7 +242,7 @@ var commandHelp = []cliCommandHelp{
 		Name:        "config",
 		Invocation:  "kmonad-device-manager config { list | read EXTERNAL_CONFIGURATION_ID CONTENT_REVISION | export CONFIGURATION_ID manager_rendered_kbd | create MODEL_FILE --name NAME | update CONFIGURATION_ID REVISION MODEL_FILE [--name NAME] | enable CONFIGURATION_ID REVISION | disable CONFIGURATION_ID REVISION | delete CONFIGURATION_ID REVISION | adopt EXTERNAL_CONFIGURATION_ID [--name NAME] } [--idempotency-key KEY] [--json]",
 		Summary:     "List or manage configurations while preserving external files as read-only.",
-        Description: "list inventories manager-owned and external configurations without exposing platform paths. read returns only external UTF-8 source text when its content_revision still matches; export returns a manager-rendered, device-bound KMonad artifact for a managed revision, never a portable profile. Both use the same-user API and do not change supervision. External .kbd files remain read-only unless adopt can losslessly represent their single device-file input configuration. Adoption never rewrites the source file, requires its bytes to remain unchanged until activation, and hands supervision to a newly persisted managed configuration only after validation. create and update use the transactional apply pipeline, including fresh validation and rollback after failed activation. enable retains the configuration for automatic reconnect recovery; disable stops only its KMonad process while retaining its immutable revision; delete stops it and removes its manager-owned revisions. Updates and lifecycle changes require the current revision, returned as configuration_revision by the prior operation. A manager-owned revision changed outside the manager is shown as failed and cannot be silently overwritten.",
+		Description: "list inventories manager-owned and external configurations without exposing platform paths. read returns only external UTF-8 source text when its content_revision still matches; export returns a manager-rendered, device-bound KMonad artifact for a managed revision, never a portable profile. Both use the same-user API and do not change supervision. External .kbd files remain read-only unless adopt can losslessly represent their single device-file input configuration. Adoption never rewrites the source file, requires its bytes to remain unchanged until activation, and hands supervision to a newly persisted managed configuration only after validation. create and update use the transactional apply pipeline, including fresh validation and rollback after failed activation. enable retains the configuration for automatic reconnect recovery; disable stops only its KMonad process while retaining its immutable revision; delete stops it and removes its manager-owned revisions. Updates and lifecycle changes require the current revision, returned as configuration_revision by the prior operation. A manager-owned revision changed outside the manager is shown as failed and cannot be silently overwritten.",
 		Arguments: []cliArgumentHelp{
 			{Name: "MODEL_FILE", Description: "JSON file containing a managed configuration model with device_id and behavior; used by create and update."},
 			{Name: "NAME", Description: "Display name required by create and optional on update."},
@@ -348,7 +349,7 @@ func helpDocument() cliHelpDocument {
 			"kmonad-device-manager --doctor [--json]",
 			"kmonad-device-manager --status [--json]",
 			"kmonad-device-manager ps [--json]",
-			"kmonad-device-manager devices [--json]",
+			"kmonad-device-manager devices [--tree] [--json]",
 			"kmonad-device-manager manager get [--json]",
 			"kmonad-device-manager snapshot [--json]",
 			"kmonad-device-manager events subscribe [--after EVENT_ID] [--server SERVER_ID] [--json]",

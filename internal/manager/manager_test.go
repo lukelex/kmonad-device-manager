@@ -1144,6 +1144,12 @@ func TestRemainingCLIManagerCommandsReachTheManagerAPI(t *testing.T) {
 	if err := json.Unmarshal(runJSON("devices"), &devices); err != nil || len(devices.Devices) != 2 {
 		t.Fatalf("devices CLI did not enumerate the simulated keyboards: %#v, %v", devices, err)
 	}
+	var tree struct {
+		Parents []keyboardParent `json:"parents"`
+	}
+	if err := json.Unmarshal(runJSON("devices", "--tree"), &tree); err != nil || len(tree.Parents) != 2 {
+		t.Fatalf("device tree did not preserve standalone keyboards: %#v, %v", tree, err)
+	}
 	var identification struct {
 		Operation Operation `json:"operation"`
 	}
@@ -1527,6 +1533,9 @@ func TestPublicCommandDocumentationSurfacesStayIndexed(t *testing.T) {
 		}
 	}
 	for name, data := range map[string][]byte{"GitHub Wiki": wiki, "man page": manual} {
+		if !bytes.Contains(data, []byte("devices --tree --json")) {
+			t.Errorf("%s is missing the device tree example", name)
+		}
 		if !bytes.Contains(data, []byte("--json")) {
 			t.Errorf("%s does not document --json", name)
 		}

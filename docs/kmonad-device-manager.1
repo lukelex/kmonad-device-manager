@@ -15,7 +15,7 @@ kmonad-device-manager \- supervise one KMonad process per configured keyboard
 .RI [ --json ]
 .br
 .B kmonad-device-manager devices
-.RI [ --json ]
+.RI [ --tree ] " [" --json ]
 .br
 .B kmonad-device-manager manager get
 .RI [ --json ]
@@ -242,7 +242,7 @@ kmonad-device-manager ps --json
 .EE
 .SS DEVICES
 .B kmonad-device-manager devices
-.RI [ --json ]
+.RI [ --tree ] " [" --json ]
 .PP
 List known keyboard-capable Linux input interfaces. This command does not
 require the manager service to be running. It reports opaque manager device IDs,
@@ -258,11 +258,19 @@ Return a \fBdevices\fR array. Each item contains an opaque ID, display name,
 vendor, product, serial when available, availability, identity stability,
 configuration claim data, and a stable reason code. Errors are JSON objects on
 standard error.
+.TP
+.B --tree
+Group present keyboards by USB parent and include active USB interfaces without
+keyboard inputs. Inputs without known USB ancestry stand alone. With --json,
+return a parents array with nested interfaces and keyboards. Use the leaf
+keyboard ID for mapping. Exit status is 0 on success, 1 on discovery or output
+failure, or 2 for invalid usage or unsupported platform.
 .PP
 Examples:
 .EX
 kmonad-device-manager devices
 kmonad-device-manager devices --json
+kmonad-device-manager devices --tree --json
 .EE
 .SS MANAGER
 .B kmonad-device-manager manager get
