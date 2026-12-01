@@ -58,10 +58,13 @@ done
 
 [ "${EUID}" -ne 0 ] || die 'run this installer as your regular user, not root'
 
-for command in sudo getent groupadd usermod install modprobe sed udevadm systemctl; do
+for command in sudo getent groupadd install modprobe sed udevadm systemctl; do
   require_command "$command"
 done
 
+if [ -z "$binary_path" ] && [ -x "$repo_dir/usr/bin/kmonad-device-manager" ]; then
+  binary_path="$repo_dir/usr/bin/kmonad-device-manager"
+fi
 if [ -z "$binary_path" ]; then
   require_command go
 fi
@@ -74,12 +77,12 @@ if ! command -v kmonad >/dev/null 2>&1; then
   fi
 fi
 
-link_file() {
+copy_file() {
   local source="$1"
   local target="$2"
 
   mkdir -p "$(dirname "$target")"
-  if [ -L "$target" ] && [ "$(readlink -f "$target")" = "$source" ]; then
+  if [ ! -L "$target" ] && cmp -s "$source" "$target"; then
     return
   fi
   if [ -e "$target" ] || [ -L "$target" ]; then
@@ -89,7 +92,7 @@ link_file() {
     }
     rm -f "$target"
   fi
-  ln -s "$source" "$target"
+  install -m644 "$source" "$target"
 }
 
 install_manager() {
@@ -117,9 +120,8 @@ install_manager() {
 
   if [ -n "$binary_path" ]; then
     [ -x "$binary_path" ] || die "prebuilt binary is not executable: $binary_path"
-    install -m755 "$binary_path" "$target"
   else
-    build_output="$(mktemp)"
+    build_output="$workspace/manager"
     build_version="${KMONAD_DEVICE_MANAGER_VERSION:-}"
     if [ -z "$build_version" ] && command -v git >/dev/null 2>&1; then
       build_version="$(git -C "$repo_dir" describe --tags --always --dirty 2>/dev/null || true)"
@@ -130,11 +132,19 @@ install_manager() {
     else
       (cd "$repo_dir" && CGO_ENABLED=0 go build -trimpath -ldflags='-s -w' -o "$build_output" ./cmd/kmonad-device-manager)
     fi
-    install -m755 "$build_output" "$target"
-    rm -f "$build_output"
+    binary_path="$build_output"
   fi
+  if [ -d "$repo_dir/usr/lib/systemd/user" ]; then
+    vendor="$repo_dir/usr"
+  else
+    DESTDIR="$workspace" "$repo_dir/packaging/stage.sh" "$(realpath "$binary_path")"
+    vendor="$workspace/usr"
+  fi
+  install -m755 "$binary_path" "$target"
 }
 
+workspace="$(mktemp -d)"
+trap 'rm -rf "$workspace"' EXIT
 install_manager
 
 if ! getent group input >/dev/null; then
@@ -144,22 +154,23 @@ if ! getent group uinput >/dev/null; then
   sudo groupadd --system uinput
 fi
 
-sudo usermod -aG input,uinput "$USER"
-sudo install -Dm644 "$repo_dir/system/70-kmonad-uinput.rules" /etc/udev/rules.d/70-kmonad-uinput.rules
-sudo install -Dm644 "$repo_dir/system/uinput.conf" /etc/modules-load.d/uinput.conf
+sudo install -Dm644 "$vendor/lib/udev/rules.d/70-kmonad-uinput.rules" /etc/udev/rules.d/70-kmonad-uinput.rules
+sudo install -Dm644 "$vendor/lib/modules-load.d/uinput.conf" /etc/modules-load.d/uinput.conf
 sudo modprobe uinput
 sudo udevadm control --reload-rules
 sudo udevadm trigger --action=add --subsystem-match=misc --sysname-match=uinput
 sudo udevadm settle
 
-link_file "$repo_dir/systemd/kmonad-device-manager.service" "$HOME/.config/systemd/user/kmonad-device-manager.service"
-link_file "$repo_dir/completions/kmonad-device-manager.bash" \
+sed 's|^ExecStart=/usr/bin/kmonad-device-manager$|ExecStart=/usr/bin/env %h/.local/bin/kmonad-device-manager|' \
+  "$vendor/lib/systemd/user/kmonad-device-manager.service" > "$workspace/user.service"
+copy_file "$workspace/user.service" "$HOME/.config/systemd/user/kmonad-device-manager.service"
+copy_file "$vendor/share/bash-completion/completions/kmonad-device-manager" \
   "${XDG_DATA_HOME:-$HOME/.local/share}/bash-completion/completions/kmonad-device-manager"
-link_file "$repo_dir/completions/_kmonad-device-manager" \
+copy_file "$vendor/share/zsh/site-functions/_kmonad-device-manager" \
   "${XDG_DATA_HOME:-$HOME/.local/share}/zsh/site-functions/_kmonad-device-manager"
-link_file "$repo_dir/completions/kmonad-device-manager.fish" \
+copy_file "$vendor/share/fish/vendor_completions.d/kmonad-device-manager.fish" \
   "${XDG_CONFIG_HOME:-$HOME/.config}/fish/completions/kmonad-device-manager.fish"
-install -Dm644 "$repo_dir/docs/kmonad-device-manager.1" \
+install -Dm644 "$vendor/share/man/man1/kmonad-device-manager.1" \
   "${XDG_DATA_HOME:-$HOME/.local/share}/man/man1/kmonad-device-manager.1"
 
 mkdir -p "$HOME/.config/kmonad-device-manager"
@@ -172,15 +183,6 @@ else
 fi
 
 systemctl --user daemon-reload
-systemctl --user enable kmonad-device-manager.service
-
-if id -nG "$USER" | tr ' ' '\n' | grep -qx input \
-  && id -nG "$USER" | tr ' ' '\n' | grep -qx uinput; then
-  if command -v pgrep >/dev/null 2>&1 && pgrep -x kmonad >/dev/null; then
-    printf '%s\n' 'Existing KMonad processes detected. The manager is enabled but was not started to avoid duplicates.'
-  else
-    systemctl --user start kmonad-device-manager.service
-  fi
-else
-  printf '%s\n' 'KMonad permissions are installed. Log out and back in before the service can start.'
-fi
+printf '%s\n' "To grant device access: sudo usermod -aG input,uinput \"\$USER\"" \
+  'After logging out and back in, stop any standalone KMonad processes, then run:' \
+  'systemctl --user enable --now kmonad-device-manager.service'

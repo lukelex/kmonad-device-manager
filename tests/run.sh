@@ -360,8 +360,5 @@ cmp <("$manager" --completion fish) "$repo_dir/completions/kmonad-device-manager
 if command -v systemd-analyze >/dev/null 2>&1; then
   systemd-analyze --user verify "$repo_dir/systemd/kmonad-device-manager.service"
 fi
-grep -qx 'ExecStart=/usr/bin/kmonad-device-manager' \
-  "$repo_dir/packaging/arch/kmonad-device-manager.service" \
-  || fail 'packaged service does not use the system binary'
 
 printf '%s\n' 'PASS: kmonad-device-manager tests'

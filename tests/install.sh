@@ -15,25 +15,30 @@ work_dir="$tmp_dir/repository"
 home_dir="$tmp_dir/home"
 bin_dir="$tmp_dir/bin"
 mkdir -p "$home_dir" "$bin_dir"
-cp -a "$repo_dir/." "$work_dir"
+mkdir "$work_dir"
+if [ "$#" -gt 0 ]; then
+  tar -xf "$1" -C "$work_dir"
+else
+  cp -a "$repo_dir/." "$work_dir"
+fi
 
-real_go="$(command -v go)"
 for command in getent id kmonad sudo systemctl modprobe udevadm; do
   cat > "$bin_dir/$command" <<'EOF'
 #!/usr/bin/env bash
 case "$(basename "$0")" in
-  getent|sudo|systemctl|modprobe|udevadm) exit 0 ;;
+  sudo) [[ $1 != usermod ]] || exit 1 ;;
+  systemctl) [[ $* != *enable* && $* != *start* ]] || exit 1 ;;
+  getent|modprobe|udevadm) exit 0 ;;
   id) printf '%s\n' 'input uinput' ;;
   kmonad) exit 0 ;;
 esac
 EOF
   chmod +x "$bin_dir/$command"
 done
-cat > "$bin_dir/go" <<EOF
-#!/usr/bin/env bash
-exec "$real_go" "\$@"
-EOF
-chmod +x "$bin_dir/go"
+if [ "$#" -gt 0 ]; then
+  printf '#!/bin/sh\nexit 1\n' > "$bin_dir/go"
+  chmod +x "$bin_dir/go"
+fi
 
 HOME="$home_dir" \
 XDG_CONFIG_HOME="$home_dir/.config" \
@@ -47,9 +52,16 @@ PATH="$bin_dir:$PATH" \
 
 manager="$home_dir/.local/bin/kmonad-device-manager"
 [ -x "$manager" ] || { printf '%s\n' 'FAIL: installer did not create the manager binary' >&2; exit 1; }
-[ "$("$manager" --version)" = 'kmonad-device-manager 9.9.9' ] \
+[ "$("$manager" --version)" = "kmonad-device-manager ${2:-9.9.9}" ] \
   || { printf '%s\n' 'FAIL: installer did not inject the requested version' >&2; exit 1; }
-[ -L "$home_dir/.config/systemd/user/kmonad-device-manager.service" ] \
-  || { printf '%s\n' 'FAIL: installer did not link the user service' >&2; exit 1; }
-
-printf '%s\n' 'PASS: installer source-build integration test'
+mv "$work_dir" "$tmp_dir/discarded"
+for asset in .config/systemd/user/kmonad-device-manager.service \
+  .local/share/bash-completion/completions/kmonad-device-manager \
+  .local/share/zsh/site-functions/_kmonad-device-manager \
+  .config/fish/completions/kmonad-device-manager.fish \
+  .local/share/man/man1/kmonad-device-manager.1; do
+  test -s "$home_dir/$asset" || { echo "FAIL: missing installed $asset" >&2; exit 1; }
+done
+grep -Fxq 'ExecStart=/usr/bin/env %h/.local/bin/kmonad-device-manager' \
+  "$home_dir/.config/systemd/user/kmonad-device-manager.service"
+printf '%s\n' 'PASS: manager installation survives removal of its source directory'

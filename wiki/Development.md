@@ -55,6 +55,19 @@ docker compose run --rm dev \
 
 The output is written to the repository directory through the Compose volume.
 
+## Release packages
+
+Before tagging `vMAJOR.MINOR.PATCH`, set `pkgver` in `packaging/arch/PKGBUILD`,
+date the corresponding changelog entry, and add `docs/releases/vMAJOR.MINOR.PATCH.md`.
+The tag workflow tests the archives on amd64 and arm64 and the native packages
+on x86-64 Arch and Debian stable before publishing.
+
+The Debian KMonad companion has its own version in `packaging/debian/companion.env`.
+When updating upstream, verify the upstream tag, record its source archive
+SHA-256, and reset `revision` to 1. Increment `revision` whenever packaging or
+build changes require a new companion binary. A manager-only release reuses
+the attested companion with the same upstream version and revision.
+
 ## Interactive Docker environment
 
 Build the development image and open an interactive shell:

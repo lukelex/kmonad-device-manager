@@ -39,10 +39,14 @@ jobs:
   build:
     name: Build linux/${{ matrix.arch }}
     needs: verify
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.runner }}
     strategy:
       matrix:
-        arch: [amd64, arm64]
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Build release archive
@@ -58,37 +62,105 @@ jobs:
             --build-arg VERSION="$VERSION" \
             --output "type=local,dest=$GITHUB_WORKSPACE/dist/binary" \
             .
-          install -m755 dist/binary/kmonad-device-manager \
-            dist/package/kmonad-device-manager
-          cp LICENSE README.md dist/package/
-          cp install.sh dist/package/
-          mkdir -p dist/package/systemd dist/package/completions dist/package/system
-          cp systemd/kmonad-device-manager.service dist/package/systemd/
-          cp completions/kmonad-device-manager.* dist/package/completions/
-          cp system/70-kmonad-uinput.rules system/uinput.conf dist/package/system/
-          mkdir -p dist/package/share/man/man1
-          cp docs/kmonad-device-manager.1 dist/package/share/man/man1/
+          DESTDIR="$PWD/dist/package" packaging/stage.sh "$PWD/dist/binary/kmonad-device-manager"
+          ln -s usr/bin/kmonad-device-manager dist/package/kmonad-device-manager
+          cp LICENSE README.md install.sh uninstall.sh dist/package/
           archive="dist/kmonad-device-manager-${VERSION}-linux-${GOARCH}.tar.gz"
           source_date_epoch="$(git log -1 --format=%ct)"
           tar --sort=name --mtime="@$source_date_epoch" --owner=0 --group=0 --numeric-owner \
             -cf - -C dist/package . | gzip -n > "$GITHUB_WORKSPACE/$archive"
           sha256sum "$archive" > \
             "dist/kmonad-device-manager-${VERSION}-linux-${GOARCH}.sha256"
-          rm -rf dist/package
+          ./tests/install.sh "$archive" "$VERSION"
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: release-linux-${{ matrix.arch }}
-          path: dist/*
+          path: |
+            dist/*.tar.gz
+            dist/*.sha256
+
+  native:
+    name: Package and test ${{ matrix.distro }}
+    needs: build
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - distro: arch
+            image: archlinux:base
+            package: '^kmonad-device-manager-[0-9].*-x86_64\.pkg\.tar\.zst$'
+          - distro: debian
+            image: debian:stable-slim
+            package: '^kmonad-device-manager_.*_amd64\.deb$'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: release-linux-amd64
+          path: archive
+      - name: Build and verify native installs
+        env:
+          DISTRO: ${{ matrix.distro }}
+          IMAGE: ${{ matrix.image }}
+          PACKAGE_PATTERN: ${{ matrix.package }}
+          TAG: ${{ github.ref_name }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir out previous
+          version="${TAG#v}"
+          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases" > releases.json
+          jq --arg version "$version" '
+            def numbers: split(".") | map(tonumber);
+            flatten | map(select(.draft == false and .prerelease == false)
+              | select(.tag_name | test("^v[0-9]+\\.[0-9]+\\.[0-9]+$"))
+              | . + {version: (.tag_name | ltrimstr("v") | numbers)}
+              | select(.version < ($version | numbers))) | sort_by(.version) | reverse
+          ' releases.json > older.json
+          download() {
+            local tag file
+            read -r tag file < <(jq -r --arg re "$1" --arg from "${3:-}" '
+              first(.[] | select($from == "" or .tag_name == $from)
+                | .tag_name as $tag | .assets[].name | select(test($re)) | [$tag, .] | @tsv) // ""
+            ' older.json)
+            if [[ -n "$tag" ]]; then
+              gh release download "$tag" -p "$file" -D "$2"
+              gh attestation verify "$2/$file" --repo "$GITHUB_REPOSITORY"
+            fi
+            downloaded_tag=$tag
+          }
+          download "$PACKAGE_PATTERN" previous
+          run=(docker run --rm -v "$PWD:/repo:ro" -v "$PWD/out:/out" -v "$PWD/previous:/previous" "$IMAGE")
+          if [[ "$DISTRO" = arch ]]; then
+            "${run[@]}" bash /repo/packaging/arch/release.sh "$version"
+          else
+            if [[ -n "$downloaded_tag" ]]; then
+              download '^kmonad-device-manager-kmonad_.*_amd64\.deb$' previous "$downloaded_tag"
+              test -n "$downloaded_tag"
+            fi
+            tar -xf archive/*.tar.gz -C archive
+            "${run[@]}" bash /repo/packaging/debian/manager.sh "$version" /repo/archive/usr/bin/kmonad-device-manager /out
+            source packaging/debian/companion.env
+            companion="kmonad-device-manager-kmonad_${upstream}-${revision}_amd64.deb"
+            download "^${companion//./\\.}$" out
+            if [[ ! -f "out/$companion" ]]; then
+              "${run[@]}" bash /repo/packaging/debian/companion.sh /out
+            fi
+          fi
+          "${run[@]}" bash /repo/tests/package-lifecycle.sh "$version"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: release-native-${{ matrix.distro }}
+          path: out/*
 
   publish:
     name: Publish release
-    needs: build
+    needs: native
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
         with:
-          pattern: release-linux-*
+          pattern: release-*
           path: dist
           merge-multiple: true
       - name: Generate source SBOM
@@ -98,7 +170,7 @@ jobs:
           format: spdx-json
           output-file: dist/kmonad-device-manager.sbom.spdx.json
       - name: Generate combined checksums
-        run: sha256sum dist/*.tar.gz > dist/SHA256SUMS
+        run: cd dist && sha256sum -- *.tar.gz *.deb *.pkg.tar.zst > SHA256SUMS
       - name: Attest release artifacts
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:

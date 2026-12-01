@@ -2,14 +2,14 @@
 
 KMonad Device Manager is a Linux **systemd user service**. Every installation
 method installs the manager on the host; Docker is only an optional way to
-produce the binary. You must also install KMonad separately and have one or
+produce the binary. You must also have KMonad installed and have one or
 more `.kbd` files containing an `input (device-file "...")` declaration.
 
 ## Choose an installation method
 
 | Method | Best for | Go required? |
 | --- | --- | --- |
-| Arch Linux AUR | Arch users who want package management | No |
+| Arch or Debian release package | Current Arch or Debian stable, x86-64 | No |
 | Release archive | Most users on other distributions | No |
 | Source installer | Users who want to build locally | Yes |
 | Docker-assisted source build | Reproducible builds without local Go | Docker only |
@@ -29,24 +29,53 @@ The host also needs a user systemd session, `sudo`, and the usual Linux tools
 provided by `util-linux`, `shadow`, and `systemd`. The installer must be run as
 your regular user, not as root.
 
-## Arch Linux: AUR
+## Native packages: Arch and Debian
 
-Install the package with an AUR helper:
+Download the packages for your distribution from [GitHub Releases](https://github.com/lukelex/kmonad-device-manager/releases).
+In a directory containing only the selected release's files, verify the downloads
+with `sha256sum --ignore-missing -c SHA256SUMS` and optionally
+`gh attestation verify FILE --repo lukelex/kmonad-device-manager`.
+
+On Arch x86-64, pacman installs KMonad from Extra as a dependency:
 
 ```sh
-yay -S kmonad-device-manager
+sudo pacman -U ./kmonad-device-manager-*-x86_64.pkg.tar.zst
 ```
 
-Then add your user to the required groups and enable the service:
+On Debian stable amd64, download **both** `.deb` files:
+
+```sh
+sudo apt install ./kmonad-device-manager_*.deb ./kmonad-device-manager-kmonad_*.deb
+```
+
+The second package builds upstream KMonad from verified source and provides
+`kmonad`. Omit it if a compatible package already provides KMonad. A manually
+copied executable does not satisfy apt. To upgrade either distribution, repeat
+the install command with the new downloads and restart your user service.
+
+### Device access and first start (all methods)
 
 ```sh
 sudo usermod -aG input,uinput "$USER"
 sudo modprobe uinput
+sudo udevadm control --reload-rules
+sudo udevadm trigger --action=add --subsystem-match=misc --sysname-match=uinput
+```
+
+Log out and back in. Stop any standalone KMonad processes, then run:
+
+```sh
 systemctl --user enable --now kmonad-device-manager.service
 ```
 
-Log out and back in after the group change. The package installs the udev rule,
-persistent module-loading configuration, service, completions, and man page.
+### Migrating a script installation to a package
+
+Run `./uninstall.sh` from the **new** release archive or checkout. It disables
+the old user unit and preserves `~/.config/kmonad-device-manager/env` even if
+the original extraction directory is gone. Install the package and run `systemctl --user daemon-reload`
+before enabling the vendor unit. Remove the old `/etc/udev/rules.d/70-kmonad-uinput.rules`
+and `/etc/modules-load.d/uinput.conf` only if they are unmodified installer copies;
+otherwise they override the package defaults.
 
 ## Linux: release archive
 
@@ -64,7 +93,7 @@ persistent module-loading configuration, service, completions, and man page.
 
    Replace `VERSION` and `ARCH` with the names in the downloaded file. If you
    downloaded the combined `SHA256SUMS` file, verify all downloaded archives
-   with `sed 's#dist/##' SHA256SUMS | sha256sum -c -`.
+   with `sha256sum --ignore-missing -c SHA256SUMS`.
 3. Extract and run the installer:
 
    ```sh
@@ -75,7 +104,7 @@ persistent module-loading configuration, service, completions, and man page.
    ./install.sh --binary ./kmonad-device-manager
    ```
 
-   If KMonad is already installed, this is all that is required. On Arch Linux,
+   You can now delete the extraction directory. On Arch Linux,
    add `--install-kmonad` if it is not installed:
 
    ```sh
@@ -89,10 +118,8 @@ Choose a different configuration directory with, for example,
 `--config-dir "$HOME/dotfiles/kmonad"`.
 
 Re-running the installer updates only the managed `KMONAD_CONFIG_DIR` setting
-and preserves other settings. If manually launched KMonad processes already
-exist, the installer enables the manager but does not start it to prevent
-duplicate remappers. Stop those processes, then run
-`systemctl --user start kmonad-device-manager.service`.
+and preserves other settings. Use `--force` to replace a previous installation's
+symlinks or changed service/completion files. Follow the first-start steps above.
 
 The default configuration directory is `~/.config/kmonad`; existing files are
 never changed.
@@ -104,6 +131,7 @@ Install Go 1.27 or newer, clone the repository, and run the installer:
 ```sh
 git clone https://github.com/lukelex/kmonad-device-manager.git
 cd kmonad-device-manager
+git checkout vVERSION  # replace with the release tag you want
 ./install.sh
 ```
 
@@ -175,14 +203,17 @@ man kmonad-device-manager
 
 ## Uninstall
 
-From a repository checkout, run:
+For native packages, disable the service with `systemctl --user disable --now
+kmonad-device-manager.service`, then use `sudo pacman -R kmonad-device-manager`
+or `sudo apt remove kmonad-device-manager`. The Debian companion can be removed
+separately. For source or archive installs, run:
 
 ```sh
 ./uninstall.sh
 ```
 
 This removes only the user service, manager binary, completion files, and
-manager environment file. It leaves KMonad, keyboard configs, group membership,
+man page. It leaves the environment file, KMonad, keyboard configs, group membership,
 and system udev settings intact.
 
 ## AppImage

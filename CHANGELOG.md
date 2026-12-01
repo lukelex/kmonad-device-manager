@@ -4,6 +4,21 @@ All notable changes to KMonad Device Manager are documented here.
 
 ## [Unreleased]
 
+### Added
+
+- Release downloads for x86-64 Arch Linux and Debian stable, including a
+  separately versioned Debian package for the KMonad runtime.
+
+### Changed
+
+- Source and archive installations now leave group enrollment and user
+  service activation to the user. Uninstall preserves manager settings.
+
+### Fixed
+
+- Installed units, completions, and manuals remain usable after removing the
+  source or release directory.
+
 ## [1.3.1] - 2026-12-01
 
 ### Fixed
