@@ -296,6 +296,55 @@ func TestListKeyboardsFiltersPointerOnlyDevices(t *testing.T) {
 	}
 }
 
+func TestCompositeUSBKeyboardReconnect(t *testing.T) {
+	previousRoot := inputSysfsRoot
+	defer func() { inputSysfsRoot = previousRoot }()
+	inputSysfsRoot = t.TempDir()
+	parent := filepath.Join(t.TempDir(), "1-2")
+	write := func(path, value string) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(value), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(filepath.Join(parent, "serial"), "20250901")
+	discover := func(instance string) []KeyboardDevice {
+		t.Helper()
+		for _, number := range []string{"00", "02"} {
+			iface := filepath.Join(parent, "1-2:1."+number)
+			write(filepath.Join(iface, "bInterfaceNumber"), number)
+			node := filepath.Join(iface, "hid."+instance, "input", "input"+instance)
+			write(filepath.Join(node, "id/vendor"), "36b0")
+			write(filepath.Join(node, "id/product"), "30e7")
+			write(filepath.Join(node, "capabilities/key"), "1000 40000000")
+			write(filepath.Join(node, "name"), "Smurve80")
+			event := filepath.Join(inputSysfsRoot, "event"+number+instance)
+			if err := os.Mkdir(event, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Symlink(node, filepath.Join(event, "device")); err != nil {
+				t.Fatal(err)
+			}
+		}
+		devices, err := (defaultSystem{}).ListKeyboards()
+		if err != nil || len(devices) != 2 || devices[0].Identity == devices[1].Identity {
+			t.Fatalf("expected two distinct interfaces: %v, %v", devices, err)
+		}
+		return devices
+	}
+	before := discover("97")
+	inputSysfsRoot = t.TempDir()
+	after := discover("102")
+	for i := range before {
+		if before[i].Identity != after[i].Identity || after[i].Serial != "20250901" {
+			t.Fatalf("reconnect changed identity or lost serial: %+v -> %+v", before[i], after[i])
+		}
+	}
+}
+
 func TestProcessMatchesEnvShebang(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "kmonad-test")
 	if err := os.WriteFile(path, []byte("#!/usr/bin/env bash\nwhile true; do sleep 1; done\n"), 0o700); err != nil {

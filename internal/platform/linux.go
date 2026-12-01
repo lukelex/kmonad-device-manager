@@ -359,6 +359,20 @@ func (sysfsInputBackend) ListKeyboards() ([]KeyboardDevice, error) {
 			device.Identity = device.FallbackIdentity
 			device.IdentityStability = "topology"
 		}
+		if iface, number := usbInputInterface(resolved); iface != "" {
+			// HID instance and input numbers are allocated anew on every plug.
+			// Anchor at the USB device and distinguish its input collections.
+			parent := filepath.Dir(iface)
+			suffix := fmt.Sprintf(":if%s:%q", number, device.DisplayName)
+			device.Serial = strings.TrimSpace(readOptionalFile(filepath.Join(parent, "serial")))
+			if device.Serial != "" {
+				device.Identity = fmt.Sprintf("usb:%s:%s:%q%s", device.Vendor, device.Product, device.Serial, suffix)
+				device.IdentityStability = "serial"
+			} else {
+				device.Identity = "topology:" + parent + suffix
+				device.IdentityStability = "topology"
+			}
+		}
 		if device.DisplayName == "" {
 			device.DisplayName = entry.Name()
 		}
@@ -368,18 +382,24 @@ func (sysfsInputBackend) ListKeyboards() ([]KeyboardDevice, error) {
 	return devices, nil
 }
 
+func usbInputInterface(path string) (string, string) {
+	for dir := path; dir != "" && dir != filepath.Dir(dir); dir = filepath.Dir(dir) {
+		number := strings.TrimSpace(readOptionalFile(filepath.Join(dir, "bInterfaceNumber")))
+		if number != "" {
+			return dir, number
+		}
+	}
+	return "", ""
+}
+
 // Stop at the nearest USB interface: a hub higher in the sysfs tree can
 // contain several independent keyboards, including identical models.
 func (defaultSystem) KeyboardParent(device KeyboardDevice) USBKeyboardParent {
-	for dir := device.sysfsPath; dir != "" && dir != filepath.Dir(dir); dir = filepath.Dir(dir) {
-		number := strings.TrimSpace(readOptionalFile(filepath.Join(dir, "bInterfaceNumber")))
-		if number == "" {
-			continue
-		}
+	if dir, number := usbInputInterface(device.sysfsPath); dir != "" {
 		parent := filepath.Dir(dir)
 		entries, err := os.ReadDir(parent)
 		if err != nil {
-			break
+			return USBKeyboardParent{}
 		}
 		result := USBKeyboardParent{Identity: parent, Name: strings.TrimSpace(readOptionalFile(filepath.Join(parent, "product"))), InterfaceNumber: number}
 		for _, entry := range entries {

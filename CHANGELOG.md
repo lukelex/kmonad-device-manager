@@ -4,6 +4,13 @@ All notable changes to KMonad Device Manager are documented here.
 
 ## [Unreleased]
 
+## [1.3.1] - 2026-12-01
+
+### Fixed
+
+- Reconnecting a USB keyboard such as the Smurve80 reuses its interface IDs
+  instead of adding disconnected duplicates.
+
 ## [1.3.0] - 2026-12-01
 
 ### Added
