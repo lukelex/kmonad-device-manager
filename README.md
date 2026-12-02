@@ -32,6 +32,14 @@ each `.kbd` file in its configuration directory. For each configuration, it:
 5. Stops, reloads, or retries the affected process as the keyboard, file, or
    process state changes.
 
+External `.kbd` files and their symlink targets only need to be readable by the
+service. Snapshots are written to `kmonad-device-manager-snapshots/` under
+`$XDG_RUNTIME_DIR` (or `~/.config/kmonad-device-manager` when unset). If staging
+fails, check that the runtime workspace is writable by the service user and has
+mode `0700`. For source errors, check file readability and directory traversal
+permissions. Use `--doctor` and the user service journal to distinguish these
+failures from KMonad parse errors.
+
 If a configuration edit is invalid, the existing known-good KMonad process
 continues running while the manager retries the update. Adding, removing, or
 editing `.kbd` files does not require restarting the manager service.

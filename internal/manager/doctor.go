@@ -175,6 +175,22 @@ func doctor(s settings, jsonOutput bool) int {
 		d.bad("Device access: " + host.UinputDevice() + " is unavailable or inaccessible")
 	}
 
+	if err := probeSnapshotWorkspace(); err != nil {
+		d.bad(err.Error())
+	}
+	var live *statusFile
+	if base, err := runtimeDir(); err == nil {
+		live = readStatusFile(filepath.Join(base, "status.json"))
+	}
+	if live != nil && live.ProcessStart != 0 && processStartTime(live.PID) == live.ProcessStart {
+		for _, config := range live.Configurations {
+			if config.FailureReason != "" {
+				d.bad(fmt.Sprintf("Live manager: %s: %s", config.Name, config.FailureReason))
+			}
+		}
+	} else {
+		d.add(Diagnostic{ID: "doctor.local_context", Severity: DiagnosticWarning, ReasonCode: ReasonDependencyUnavailable, Summary: "Live manager status unavailable; local checks run outside the service sandbox.", Remediation: "Inspect the user service journal for startup errors."})
+	}
 	entries, err := os.ReadDir(s.configDir)
 	if err != nil {
 		d.bad("Configuration directory does not exist")
@@ -201,7 +217,7 @@ func doctor(s settings, jsonOutput bool) int {
 				d.bad(fmt.Sprintf("Configuration %s: writable by other users", name))
 			}
 			if readErr != nil {
-				d.bad(fmt.Sprintf("Configuration %s: cannot read configuration", name))
+				d.bad(fmt.Sprintf("Configuration %s: cannot read configuration: %v", config, readErr))
 				continue
 			}
 			if device == "" {

@@ -25,6 +25,10 @@ func runService(ctx context.Context, jsonOutput bool, buildVersion string) int {
 		writeCLIError(os.Stderr, jsonOutput, "kmonad_not_found", "KMonad is not installed or is not on PATH; install KMonad from https://github.com/kmonad/kmonad, then restart this service")
 		return 127
 	}
+	if err := probeSnapshotWorkspace(); err != nil {
+		writeCLIError(os.Stderr, jsonOutput, "snapshot_workspace_unavailable", err.Error())
+		return 1
+	}
 	lock, lockPath, err := acquireLock()
 	if err != nil {
 		if errors.Is(err, errLockHeld) {

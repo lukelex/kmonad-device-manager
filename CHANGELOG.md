@@ -4,6 +4,8 @@ All notable changes to KMonad Device Manager are documented here.
 
 ## [Unreleased]
 
+## [1.3.2] - 2026-12-02
+
 ### Added
 
 - Release downloads for x86-64 Arch Linux and Debian stable, including a
@@ -16,6 +18,7 @@ All notable changes to KMonad Device Manager are documented here.
 
 ### Fixed
 
+- External keyboard configs now work in read-only directories, including symlinked dotfiles under the user service sandbox.
 - Installed units, completions, and manuals remain usable after removing the
   source or release directory.
 

@@ -444,7 +444,7 @@ func TestValidationPreviewUsesRuntimeSnapshotAndDetectsConflicts(t *testing.T) {
 	if result.err != nil || !ok {
 		t.Fatalf("validation was not prepared: %#v", result)
 	}
-	if filepath.Dir(preparation.snapshotPath) != runtime {
+	if filepath.Dir(preparation.snapshotPath) != filepath.Join(runtime, "kmonad-device-manager-snapshots") {
 		t.Fatalf("validation snapshot escaped runtime directory: %q", preparation.snapshotPath)
 	}
 	if validation := runPreparedValidation(context.Background(), preparation); validation.Outcome != ValidationValid {
@@ -1792,6 +1792,7 @@ func TestHelpVersionAndCompletionJSON(t *testing.T) {
 }
 
 func TestDoctorJSONIsStructuredAndUncolored(t *testing.T) {
+	t.Setenv("XDG_RUNTIME_DIR", t.TempDir())
 	t.Setenv("KMONAD_DOCTOR_COLOR", "always")
 	s := settings{
 		configDir:          filepath.Join(t.TempDir(), "missing"),
@@ -2663,31 +2664,30 @@ func TestConfigDeletionDuringValidationDoesNotStartProcess(t *testing.T) {
 	command := scriptCommand(t, `if [ "${1:-}" = --dry-run ]; then rm -f "$KMONAD_TEST_CONFIG_PATH"; fi`)
 	m := testManager(t, root, command)
 	state := &configState{phase: phaseDiscovered, deviceID: deviceIdentityForTest(t, "/dev/null")}
-	_, signature, err := readConfig(config)
+	device, signature, data, err := readConfigDataWithLimit(config, defaultMaxConfigBytes)
 	if err != nil {
 		t.Fatal(err)
 	}
-	m.startConfig(config, state, time.Now(), signature, nil)
+	m.startConfig(config, state, time.Now(), device, signature, data, nil)
 	if state.process != nil || state.phase != phaseWaiting {
 		t.Fatalf("deleted configuration was started: %#v", state)
 	}
 }
 
-func TestDeviceRemovalDuringStartupDoesNotStartProcess(t *testing.T) {
+func TestDeviceEditDuringValidationPickedUpOnNextReconcile(t *testing.T) {
 	root := t.TempDir()
 	config := filepath.Join(root, "keyboard.kbd")
 	writeKBD(t, config, "/dev/null")
 	t.Setenv("KMONAD_TEST_CONFIG_PATH", config)
 	command := scriptCommand(t, `if [ "${1:-}" = --dry-run ]; then sed -i 's#/dev/null#/dev/does-not-exist#' "$KMONAD_TEST_CONFIG_PATH"; fi`)
 	m := testManager(t, root, command)
-	state := &configState{phase: phaseDiscovered, deviceID: deviceIdentityForTest(t, "/dev/null")}
-	_, signature, err := readConfig(config)
-	if err != nil {
-		t.Fatal(err)
+	m.reconcile(time.Now())
+	if state := m.states[config]; state == nil || state.process == nil {
+		t.Fatal("original validated snapshot was not launched")
 	}
-	m.startConfig(config, state, time.Now(), signature, nil)
-	if state.process != nil || state.phase != phaseWaiting {
-		t.Fatalf("removed device configuration was started: %#v", state)
+	m.reconcile(time.Now())
+	if m.states[config] != nil {
+		t.Fatal("edited configuration still running despite missing device")
 	}
 }
 
@@ -2699,13 +2699,18 @@ func TestConfigurationChangeDuringValidationDoesNotStartChangedFile(t *testing.T
 	command := scriptCommand(t, `if [ "${1:-}" = --dry-run ]; then printf '(invalid\n' > "$KMONAD_TEST_CONFIG_PATH"; fi`)
 	m := testManager(t, root, command)
 	state := &configState{phase: phaseDiscovered, deviceID: deviceIdentityForTest(t, "/dev/null")}
-	_, signature, err := readConfig(config)
+	device, signature, data, err := readConfigDataWithLimit(config, defaultMaxConfigBytes)
 	if err != nil {
 		t.Fatal(err)
 	}
-	m.startConfig(config, state, time.Now(), signature, nil)
-	if state.process != nil || state.phase != phaseWaiting {
-		t.Fatalf("changed configuration was started: %#v", state)
+	m.startConfig(config, state, time.Now(), device, signature, data, nil)
+	if state.process == nil {
+		t.Fatal("validated configuration did not start")
+	}
+	defer m.stopProcess(config, state, time.Now().Add(time.Second))
+	got, err := os.ReadFile(state.process.launchPath)
+	if err != nil || string(got) != string(data) {
+		t.Fatalf("launched different bytes after edit: %q, %v", got, err)
 	}
 }
 
@@ -2741,9 +2746,19 @@ func TestConfigSnapshotRemainsImmutableAfterSourceRewrite(t *testing.T) {
 }
 
 func TestStartConfigLaunchesValidatedSnapshot(t *testing.T) {
-	root := t.TempDir()
+	target := t.TempDir()
+	root := filepath.Join(t.TempDir(), "keyboards")
+	if err := os.Symlink(target, root); err != nil {
+		t.Fatal(err)
+	}
+	runtime := t.TempDir()
+	t.Setenv("XDG_RUNTIME_DIR", runtime)
 	config := filepath.Join(root, "keyboard.kbd")
 	writeKBD(t, config, "/dev/null")
+	if err := os.Chmod(target, 0o500); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(target, 0o700) })
 	command := scriptCommand(t, `if [ "${1:-}" = --dry-run ]; then
   [ "$(stat -c '%a' "$2")" = 400 ]
   exit
@@ -2752,15 +2767,15 @@ trap 'exit 0' TERM INT
 while :; do sleep 0.01; done`)
 	m := testManager(t, root, command)
 	state := &configState{phase: phaseDiscovered, deviceID: deviceIdentityForTest(t, "/dev/null")}
-	_, signature, err := readConfig(config)
+	device, signature, data, err := readConfigDataWithLimit(config, defaultMaxConfigBytes)
 	if err != nil {
 		t.Fatal(err)
 	}
-	m.startConfig(config, state, time.Now(), signature, nil)
+	m.startConfig(config, state, time.Now(), device, signature, data, nil)
 	if state.process == nil {
 		t.Fatalf("validated snapshot was not launched: %#v", state)
 	}
-	if state.process.launchPath == config || !strings.HasPrefix(filepath.Base(state.process.launchPath), configSnapshotPrefix) {
+	if !strings.HasPrefix(state.process.launchPath, runtime+"/") || !strings.HasPrefix(filepath.Base(state.process.launchPath), configSnapshotPrefix) {
 		t.Fatalf("unexpected launch path: %q", state.process.launchPath)
 	}
 	if _, err := os.Stat(state.process.launchPath); err != nil {
@@ -2903,6 +2918,8 @@ func TestSystemdWatchdogSuppressesStaleProgress(t *testing.T) {
 }
 
 func TestLastKnownGoodProcessSurvivesInvalidConfigurationUpdate(t *testing.T) {
+	runtime := t.TempDir()
+	t.Setenv("XDG_RUNTIME_DIR", runtime)
 	root := t.TempDir()
 	config := filepath.Join(root, "keyboard.kbd")
 	writeKBD(t, config, "/dev/null")
@@ -2923,6 +2940,42 @@ func TestLastKnownGoodProcessSurvivesInvalidConfigurationUpdate(t *testing.T) {
 	}
 	if state.pendingSignature == "" {
 		t.Fatal("invalid update was not recorded as pending")
+	}
+	entries, err := os.ReadDir(filepath.Dir(state.process.launchPath))
+	if err != nil || len(entries) != 1 || entries[0].Name() != filepath.Base(state.process.launchPath) {
+		t.Fatalf("failed validation left snapshots behind: %v, %v", entries, err)
+	}
+	m.statusPath = filepath.Join(runtime, "status.json")
+	m.writeStatus()
+	localSettings := settings{configDir: root, kmonadCommand: fakeKMonad(t), maxConfigBytes: defaultMaxConfigBytes}
+	output := captureStdout(t, func() { doctor(localSettings, true) })
+	if !strings.Contains(output, "Live manager: keyboard.kbd: KMonad dry-run failed") {
+		t.Fatalf("doctor omitted the service validation failure: %s", output)
+	}
+}
+
+func TestWorkspaceAndSourceErrorsAreDistinguishable(t *testing.T) {
+	root, runtime := t.TempDir(), t.TempDir()
+	t.Setenv("XDG_RUNTIME_DIR", runtime)
+	workspace := filepath.Join(runtime, "kmonad-device-manager-snapshots")
+	if err := os.WriteFile(workspace, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := probeSnapshotWorkspace(); err == nil || !strings.Contains(err.Error(), workspace) {
+		t.Fatalf("missing workspace diagnostic: %v", err)
+	}
+	writeKBD(t, filepath.Join(root, "a.kbd"), "/dev/null")
+	if err := os.Symlink(filepath.Join(root, "missing"), filepath.Join(root, "b.kbd")); err != nil {
+		t.Fatal(err)
+	}
+	m := testManager(t, root, fakeKMonad(t))
+	m.statusPath = filepath.Join(runtime, "status.json")
+	m.reconcile(time.Now())
+	status := readStatusFile(m.statusPath)
+	if status == nil || len(status.Configurations) != 2 ||
+		!strings.Contains(status.Configurations[0].FailureReason, "snapshot workspace") ||
+		!strings.Contains(status.Configurations[1].FailureReason, "cannot read configuration") {
+		t.Fatalf("unexpected local diagnostics: %+v", status)
 	}
 }
 

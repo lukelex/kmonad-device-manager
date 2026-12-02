@@ -80,7 +80,7 @@ func (m *manager) reconcile(now time.Time) {
 			continue
 		}
 
-		device, signature, err := readConfigWithLimit(config, m.maxConfigBytes)
+		device, signature, data, err := readConfigDataWithLimit(config, m.maxConfigBytes)
 		if err != nil {
 			if errors.Is(err, errConfigChanged) {
 				logf("configuration %s changed while it was being read; retrying", name)
@@ -128,6 +128,10 @@ func (m *manager) reconcile(now time.Time) {
 		}
 		changed := state.deviceID != identity || state.signature != signature
 		validation := m.takePrevalidated(config, signature)
+		if !changed && state.process != nil && validation != nil {
+			_ = removeConfigSnapshot(validation.launchPath)
+			validation = nil
+		}
 		if changed && state.process != nil {
 			if state.pendingSignature == signature && now.Before(state.retryAfter) {
 				if validation != nil {
@@ -136,16 +140,11 @@ func (m *manager) reconcile(now time.Time) {
 				continue
 			}
 			if validation == nil {
-				validation, err = m.validateConfigSnapshot(config, signature)
+				validation, err = m.validateConfigSnapshot(config, device, signature, data)
 			}
 			if err != nil {
-				if errors.Is(err, errConfigChanged) {
-					state.failureReason = "configuration changed during validation"
-					logConfigEvent("configuration_changed_during_validation", config, "configuration changed while being validated; keeping the last known-good process", nil)
-					continue
-				}
 				state.pendingSignature = signature
-				m.scheduleRetry(config, state, now, "configuration update validation failed: "+err.Error())
+				m.scheduleRetry(config, state, now, err.Error())
 				logConfigEvent("rollback_last_good", config, "new configuration failed validation; keeping the last known-good process", map[string]any{"error": err.Error()})
 				continue
 			}
@@ -207,10 +206,13 @@ func (m *manager) reconcile(now time.Time) {
 			}
 		}
 		if now.Before(state.retryAfter) {
+			if validation != nil {
+				_ = removeConfigSnapshot(validation.launchPath)
+			}
 			transitionPhase(state, phaseWaiting)
 			continue
 		}
-		m.startConfig(config, state, now, signature, validation)
+		m.startConfig(config, state, now, device, signature, data, validation)
 	}
 
 	for config := range m.states {
@@ -264,19 +266,12 @@ func (m *manager) stopStates(states map[string]*configState, deadline time.Time)
 	}
 }
 
-func (m *manager) startConfig(config string, state *configState, now time.Time, expectedSignature string, validation *validatedConfig) {
+func (m *manager) startConfig(config string, state *configState, now time.Time, device, signature string, data []byte, validation *validatedConfig) {
 	transitionPhase(state, phaseValidating)
 	if validation == nil {
 		var err error
-		validation, err = m.validateConfigSnapshot(config, expectedSignature)
+		validation, err = m.validateConfigSnapshot(config, device, signature, data)
 		if err != nil {
-			if errors.Is(err, errConfigChanged) {
-				state.failureReason = "configuration changed during validation"
-				logConfigEvent("configuration_changed_during_validation", config, "configuration changed before it could be started", nil)
-				state.retryAfter = now.Add(time.Second)
-				transitionPhase(state, phaseWaiting)
-				return
-			}
 			if os.IsNotExist(err) {
 				state.failureReason = "configuration disappeared during validation"
 				logConfigEvent("configuration_disappeared", config, "configuration disappeared during validation", nil)
@@ -286,8 +281,8 @@ func (m *manager) startConfig(config string, state *configState, now time.Time, 
 			}
 			m.failures.Add(1)
 			transitionPhase(state, phaseFailed)
-			logConfigEvent("validation_failed", config, "KMonad dry-run validation failed", nil)
-			m.scheduleRetry(config, state, now, "validation failed: "+err.Error())
+			logConfigEvent("validation_failed", config, "configuration startup failed", map[string]any{"error": err.Error()})
+			m.scheduleRetry(config, state, now, err.Error())
 			return
 		}
 	}
@@ -332,7 +327,8 @@ func (m *manager) startConfig(config string, state *configState, now time.Time, 
 	process.launchPath = validation.launchPath
 	state.process = process
 	cleanupValidation = false
-	state.lastKnownGoodSignature = expectedSignature
+	state.lastKnownGoodSignature = signature
+	state.failureReason = ""
 	m.starts.Add(1)
 	transitionPhase(state, phaseRunning)
 	logConfigEvent("process_started", config, "KMonad process started", map[string]any{"pid": process.pid})
@@ -342,31 +338,19 @@ func (m *manager) startConfig(config string, state *configState, now time.Time, 
 	}()
 }
 
-func (m *manager) validateConfigSnapshot(config, expectedSignature string) (*validatedConfig, error) {
-	device, actualSignature, data, err := readConfigDataWithLimit(config, m.maxConfigBytes)
-	if err != nil {
-		return nil, err
-	}
-	if actualSignature != expectedSignature {
-		return nil, errConfigChanged
-	}
+func (m *manager) validateConfigSnapshot(config, device, signature string, data []byte) (*validatedConfig, error) {
 	launchPath, err := createConfigSnapshot(config, data)
 	if err != nil {
 		return nil, err
 	}
-	validation := &validatedConfig{device: device, signature: actualSignature, launchPath: launchPath}
+	validation := &validatedConfig{device: device, signature: signature, launchPath: launchPath}
 	if err := m.dryRun(launchPath); err != nil {
 		_ = removeConfigSnapshot(launchPath)
-		return nil, err
+		return nil, fmt.Errorf("KMonad dry-run failed for %s: %w", config, err)
 	}
-	_, finalSignature, err := readConfigWithLimit(config, m.maxConfigBytes)
-	if err != nil {
+	if _, err := os.Stat(config); err != nil {
 		_ = removeConfigSnapshot(launchPath)
 		return nil, err
-	}
-	if finalSignature != actualSignature {
-		_ = removeConfigSnapshot(launchPath)
-		return nil, errConfigChanged
 	}
 	return validation, nil
 }

@@ -38,6 +38,8 @@ func (m *manager) writeStatus() {
 			} else {
 				item.Reason = "configuration not loaded"
 			}
+		} else {
+			item.FailureReason = fmt.Sprintf("cannot read configuration %s: %v", config, readErr)
 		}
 		if identity, err := deviceID(item.Device); err == nil {
 			if _, duplicate := m.duplicates[config]; duplicate {
@@ -195,18 +197,49 @@ const defaultMaxConfigBytes int64 = 1 << 20
 const configSnapshotPrefix = ".kmonad-device-manager-snapshot-"
 
 func createConfigSnapshot(config string, data []byte) (string, error) {
-	return createSnapshot(filepath.Dir(config), configSnapshotPrefix+filepath.Base(config)+"-", data)
-}
-
-func createValidationSnapshot(data []byte) (string, error) {
-	base, err := runtimeDir()
+	base, err := snapshotWorkspace()
 	if err != nil {
 		return "", err
 	}
-	if err := os.MkdirAll(base, 0o700); err != nil {
-		return "", err
+	path, err := createSnapshot(base, configSnapshotPrefix+filepath.Base(config)+"-", data)
+	if err != nil {
+		return "", fmt.Errorf("cannot write snapshot workspace %s: %w", base, err)
 	}
-	return createSnapshot(base, configSnapshotPrefix+"candidate-", data)
+	return path, nil
+}
+
+func snapshotWorkspace() (string, error) {
+	base, err := runtimeDir()
+	if err != nil {
+		return "", fmt.Errorf("cannot locate snapshot workspace: %w", err)
+	}
+	dir := filepath.Join(base, "kmonad-device-manager-snapshots")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return "", fmt.Errorf("cannot create snapshot workspace: %w", err)
+	}
+	info, err := os.Lstat(dir)
+	if err != nil {
+		return "", fmt.Errorf("cannot inspect snapshot workspace: %w", err)
+	}
+	if !info.IsDir() || info.Mode().Perm() != 0o700 {
+		return "", fmt.Errorf("snapshot workspace %s must be a private directory with mode 0700", dir)
+	}
+	return dir, nil
+}
+
+func probeSnapshotWorkspace() error {
+	path, err := createConfigSnapshot("probe", nil)
+	if err != nil {
+		return err
+	}
+	if err := removeConfigSnapshot(path); err != nil {
+		return fmt.Errorf("cannot remove snapshot workspace probe: %w", err)
+	}
+	return nil
+}
+
+func createValidationSnapshot(data []byte) (string, error) {
+	return createConfigSnapshot("candidate", data)
 }
 
 func createSnapshot(directory, pattern string, data []byte) (string, error) {

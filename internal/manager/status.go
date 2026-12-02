@@ -54,6 +54,9 @@ func showStatus(jsonOutput bool) int {
 			pid = strconv.Itoa(config.ProcessID)
 		}
 		reason := config.Reason
+		if config.FailureReason != "" {
+			reason = config.FailureReason
+		}
 		if reason == "" {
 			reason = "-"
 		}
