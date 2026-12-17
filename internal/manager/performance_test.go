@@ -140,7 +140,70 @@ func FuzzEventTail(f *testing.F) {
 	})
 }
 
+func BenchmarkFanout(b *testing.B) {
+	for _, n := range []int{0, 1, 16} {
+		b.Run(fmt.Sprint(n), func(b *testing.B) {
+			m := &manager{}
+			for range n {
+				m.subscribeEvents(eventsSubscribeParams{})
+			}
+			for b.Loop() {
+				m.publishEvent(EventDeviceAdded, ResourceRef{}, "", nil)
+				for _, sub := range m.eventSubscribers {
+					<-sub.events
+				}
+			}
+		})
+	}
+}
+
+func BenchmarkExternalID(b *testing.B) {
+	for b.Loop() {
+		opaqueExternalConfigurationID("/home/test/.config/kmonad/keyboard.kbd")
+	}
+}
+
+func BenchmarkSignature(b *testing.B) {
+	path := b.TempDir()
+	for b.Loop() {
+		if _, err := fileSignature(path); err != nil {
+			b.Fatal(err)
+		}
+	}
+}
+
+func BenchmarkRetainedRoles(b *testing.B) {
+	m := &manager{devices: make(map[string]Device), managedConfigs: make(map[string]managedConfiguration)}
+	for i := range 32 {
+		id := fmt.Sprint(i)
+		m.devices[id] = Device{ID: id, DisplayName: "keyboard"}
+		m.managedConfigs[id] = managedConfiguration{Model: ManagedConfigurationModel{DeviceID: id}}
+	}
+	for b.Loop() {
+		m.reclassifyRetainedManagerOutputs(nil)
+	}
+}
+
+func BenchmarkOperations(b *testing.B) {
+	m := &manager{operations: make(map[string]Operation)}
+	for i := range 64 {
+		id := fmt.Sprint(i)
+		m.operations[id] = Operation{ID: id, UpdatedAt: time.Unix(int64(i%5), 0)}
+	}
+	for b.Loop() {
+		m.operationList()
+	}
+}
+
 func BenchmarkReconcile(b *testing.B) {
+	benchmarkInventory(b, false)
+}
+
+func BenchmarkInventory(b *testing.B) {
+	benchmarkInventory(b, true)
+}
+
+func benchmarkInventory(b *testing.B, inventoryOnly bool) {
 	previous := listKeyboards
 	defer func() { listKeyboards = previous }()
 	listKeyboards = func() ([]platform.KeyboardDevice, error) { return nil, nil }
@@ -155,6 +218,10 @@ func BenchmarkReconcile(b *testing.B) {
 			}
 			m.reconcile(time.Now())
 			for b.Loop() {
+				if inventoryOnly {
+					m.refreshInventory()
+					continue
+				}
 				m.reconcile(time.Now())
 			}
 		})
