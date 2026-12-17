@@ -57,6 +57,27 @@ func TestOwnerPollingDuringReadTraffic(t *testing.T) {
 	}
 }
 
+func BenchmarkBehaviorCheck(b *testing.B) {
+	layout := strings.Repeat("\n(deflayer base a b c d e f g h)", 512)
+	for _, tc := range []struct {
+		name, suffix string
+		want         bool
+	}{
+		{"layout", "", false},
+		{"comment", "\n;; device-file", false},
+		{"owned", "\n(defcfg)", true},
+	} {
+		b.Run(tc.name, func(b *testing.B) {
+			text := layout + tc.suffix
+			for b.Loop() {
+				if containsManagerOwnedConfiguration(text) != tc.want {
+					b.Fatal(tc.name)
+				}
+			}
+		})
+	}
+}
+
 func BenchmarkManagedInputs(b *testing.B) {
 	m := &manager{managedConfigDir: b.TempDir(), managedConfigs: make(map[string]managedConfiguration), maxConfigBytes: defaultMaxConfigBytes}
 	data := []byte(`input (device-file "/dev/null")`)
