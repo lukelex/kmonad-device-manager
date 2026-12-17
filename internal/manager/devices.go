@@ -55,15 +55,16 @@ func (m *manager) refreshDevices() {
 	m.refreshDevicesWithSources(nil)
 }
 
-func (m *manager) refreshDevicesWithSources(sources map[string]externalSource) {
+func (m *manager) refreshDevicesWithSources(sources map[string]externalSource) map[string]string {
 	if m.devices == nil {
 		m.devices = make(map[string]Device)
 	}
 	current, err := discoverKeyboardDevices()
 	if err != nil {
 		logf("cannot enumerate keyboards: %v", err)
-		return
+		return nil
 	}
+	ids := make(map[string]string, len(current))
 	nodeDevices := make(map[string]Device, len(current))
 	for id, device := range m.devices {
 		device.Availability, device.ReasonCode, device.Reason = DeviceDisconnected, ReasonDeviceDisconnected, "keyboard is disconnected"
@@ -74,8 +75,12 @@ func (m *manager) refreshDevicesWithSources(sources map[string]externalSource) {
 	for _, discovered := range current {
 		device := discovered.device
 		device.Role = m.classifyDeviceRole(device, discovered.virtual)
-		if nodeID, err := deviceID(discovered.nodePath); err == nil {
+		nodeID, err := deviceID(discovered.nodePath)
+		if err == nil {
 			device.ConfiguredBy = claims[nodeID]
+			if _, exists := ids[nodeID]; !exists {
+				ids[nodeID] = device.ID
+			}
 		}
 		if len(device.ConfiguredBy) > 1 {
 			device.Availability = DeviceConflicting
@@ -84,13 +89,14 @@ func (m *manager) refreshDevicesWithSources(sources map[string]externalSource) {
 			device.Reason = "keyboard is claimed by multiple configurations"
 		}
 		m.devices[device.ID] = device
-		if nodeID, err := deviceID(discovered.nodePath); err == nil {
+		if err == nil {
 			nodeDevices[nodeID] = device
 		}
 	}
 	m.discoveredNodeDevices = nodeDevices
 	m.reclassifyRetainedManagerOutputs(current)
 	m.writeDeviceRegistry()
+	return ids
 }
 
 // classifyDeviceRole requires both a name generated for one of this manager's

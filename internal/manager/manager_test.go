@@ -334,14 +334,24 @@ func TestDeviceRegistryReportsConflictingClaims(t *testing.T) {
 	configDir := t.TempDir()
 	writeKBD(t, filepath.Join(configDir, "one.kbd"), "/dev/null")
 	writeKBD(t, filepath.Join(configDir, "two.kbd"), "/dev/null")
+	scans := 0
 	listKeyboards = func() ([]platform.KeyboardDevice, error) {
+		scans++
 		return []platform.KeyboardDevice{{
 			Identity: "topology:test", IdentityStability: "topology", DisplayName: "Keyboard",
 			NodePath: "/dev/null", Availability: platform.DeviceConnected,
 		}}, nil
 	}
 	m := testManager(t, configDir, fakeKMonad(t))
-	m.refreshDevices()
+	m.refreshInventory()
+	if scans != 1 || len(m.externalConfigs) != 2 {
+		t.Fatalf("got %d scans for %d configurations", scans, len(m.externalConfigs))
+	}
+	for _, configuration := range m.externalConfigs {
+		if configuration.DeviceID != opaqueDeviceID("topology:test") {
+			t.Fatalf("incorrect device association: %#v", configuration)
+		}
+	}
 	devices := m.deviceList()
 	if len(devices) != 1 || devices[0].Availability != DeviceConflicting || devices[0].ReasonCode != ReasonDeviceConflicting || !devices[0].RuntimeConflict {
 		t.Fatalf("unexpected conflicting device: %#v", devices)

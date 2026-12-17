@@ -365,7 +365,6 @@ func serveAPIClient(serverContext context.Context, connection platform.APIConnec
 					m.refreshDevices()
 					return commandResult{result: deviceListResult{Devices: m.deviceList()}}
 				case "configuration.list":
-					m.refreshDevices()
 					return commandResult{result: configurationListResult{Configurations: m.configurationList()}}
 				case "configuration.content.get":
 					var params configurationContentParams

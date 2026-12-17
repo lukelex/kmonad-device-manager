@@ -39,15 +39,15 @@ type externalSource struct {
 
 func (m *manager) refreshInventory() {
 	sources := make(map[string]externalSource)
-	m.refreshDevicesWithSources(sources)
-	m.refreshExternalRegistry(sources)
+	ids := m.refreshDevicesWithSources(sources)
+	m.refreshExternalRegistry(sources, ids)
 }
 
 func (m *manager) refreshExternalConfigurationRegistry() {
-	m.refreshExternalRegistry(nil)
+	m.refreshExternalRegistry(nil, nil)
 }
 
-func (m *manager) refreshExternalRegistry(sources map[string]externalSource) {
+func (m *manager) refreshExternalRegistry(sources map[string]externalSource, ids map[string]string) {
 	if m.configDir == "" {
 		return
 	}
@@ -70,10 +70,19 @@ func (m *manager) refreshExternalRegistry(sources map[string]externalSource) {
 			source.device, _ = deviceFileFromData(data)
 			source.digest = sha256.Sum256(data)
 		}
+		var device string
+		if source.device != "" {
+			if identity, err := deviceID(source.device); err == nil {
+				if ids == nil {
+					ids = discoveredDeviceIDs()
+				}
+				device = ids[identity]
+			}
+		}
 		configuration := externalConfiguration{
 			ID: opaqueExternalConfigurationID(path), Ownership: ConfigurationExternal,
 			Path: path, Name: entry.Name(), Signature: hex.EncodeToString(source.digest[:]),
-			DeviceID: m.deviceIDForExternalConfiguration(source.device), ContentRevision: revisionFromDigest(source.digest),
+			DeviceID: device, ContentRevision: revisionFromDigest(source.digest),
 		}
 		if previous, exists := m.externalConfigs[configuration.ID]; exists {
 			if previous.Signature == configuration.Signature {
@@ -227,29 +236,24 @@ func opaqueExternalConfigurationID(path string) string {
 	return "cfg_" + hex.EncodeToString(digest[:16])
 }
 
-func (m *manager) deviceIDForExternalConfiguration(device string) string {
-	if device == "" {
-		return ""
-	}
-	identity, err := deviceID(device)
-	if err != nil {
-		return ""
-	}
+func discoveredDeviceIDs() map[string]string {
 	discovered, err := discoverKeyboardDevices()
 	if err != nil {
-		return ""
+		return nil
 	}
+	ids := make(map[string]string, len(discovered))
 	for _, candidate := range discovered {
-		candidateIdentity, err := deviceID(candidate.nodePath)
-		if err == nil && candidateIdentity == identity {
-			return candidate.device.ID
+		if identity, err := deviceID(candidate.nodePath); err == nil {
+			if _, exists := ids[identity]; !exists {
+				ids[identity] = candidate.device.ID
+			}
 		}
 	}
-	return ""
+	return ids
 }
 
 func (m *manager) configurationList() []Configuration {
-	m.refreshExternalConfigurationRegistry()
+	m.refreshInventory()
 	configurations := make([]Configuration, 0, len(m.managedConfigs)+len(m.externalConfigs))
 	for _, managed := range m.managedConfigs {
 		configurations = append(configurations, m.managedConfigurationResource(managed))
