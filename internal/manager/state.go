@@ -16,14 +16,14 @@ import (
 	"github.com/lukelex/kmonad-device-manager/internal/platform"
 )
 
-func (m *manager) writeStatus() {
+func (m *manager) writeStatus() []statusConfig {
 	if m.statusPath == "" {
-		return
+		return nil
 	}
 	configs, err := m.configurationPaths()
 	if err != nil && !os.IsNotExist(err) {
 		m.statusWriteFailed(err)
-		return
+		return nil
 	}
 	pid := os.Getpid()
 	status := statusFile{PID: pid, ProcessStart: processStartTime(pid), UpdatedAt: time.Now(), ConfigDir: m.configDir}
@@ -97,11 +97,12 @@ func (m *manager) writeStatus() {
 	data, err := json.MarshalIndent(status, "", "  ")
 	if err != nil {
 		m.statusWriteFailed(err)
-		return
+		return nil
 	}
 	if err := writeAtomicFile(m.statusPath, append(data, '\n'), 0o600); err != nil {
 		m.statusWriteFailed(err)
 	}
+	return status.Configurations
 }
 
 func (m *manager) statusWriteFailed(err error) {

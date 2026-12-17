@@ -28,7 +28,7 @@ var retryJitter = func(max time.Duration) time.Duration {
 	return time.Duration(rand.Int63n(int64(max) + 1))
 }
 
-func (m *manager) reconcile(now time.Time) {
+func (m *manager) reconcile(now time.Time) []statusConfig {
 	before := m.lastPublicState
 	defer func() {
 		after := m.capturePublicState()
@@ -43,13 +43,11 @@ func (m *manager) reconcile(now time.Time) {
 	if unsafe, err := worldWritable(m.configDir); err != nil && !os.IsNotExist(err) {
 		logf("cannot inspect configuration directory: %v", err)
 		m.stopAll(stopDeadline)
-		m.writeStatus()
-		return
+		return m.writeStatus()
 	} else if unsafe {
 		logf("configuration directory is writable by other users; refusing to run configurations from it")
 		m.stopAll(stopDeadline)
-		m.writeStatus()
-		return
+		return m.writeStatus()
 	}
 
 	configs, err := m.configurationPaths()
@@ -225,7 +223,7 @@ func (m *manager) reconcile(now time.Time) {
 			delete(m.duplicates, config)
 		}
 	}
-	m.writeStatus()
+	return m.writeStatus()
 }
 
 func (m *manager) takePrevalidated(config, signature string) *validatedConfig {

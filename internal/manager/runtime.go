@@ -38,9 +38,9 @@ func (m *manager) run(ctx context.Context, interval time.Duration) {
 			}
 		}
 		if reconcile {
-			m.reconcile(time.Now())
+			configs := m.reconcile(time.Now())
 			if watcher != nil {
-				m.refreshWatches(watcher)
+				m.refreshWatchesFromStatus(watcher, configs)
 			}
 		}
 		m.markProgress()
@@ -189,6 +189,10 @@ func watcherErrors(watcher *fsnotify.Watcher) <-chan error {
 }
 
 func (m *manager) refreshWatches(watcher *fsnotify.Watcher) {
+	m.refreshWatchesFromStatus(watcher, nil)
+}
+
+func (m *manager) refreshWatchesFromStatus(watcher *fsnotify.Watcher, status []statusConfig) {
 	if m.watchPaths == nil {
 		m.watchPaths = make(map[string]struct{})
 	}
@@ -196,7 +200,13 @@ func (m *manager) refreshWatches(watcher *fsnotify.Watcher) {
 	if m.configDir != "" {
 		desired[m.configDir] = struct{}{}
 	}
-	if configs, err := m.configurationPaths(); err == nil {
+	if status != nil {
+		for _, item := range status {
+			if item.Device != "" {
+				desired[filepath.Dir(item.Device)] = struct{}{}
+			}
+		}
+	} else if configs, err := m.configurationPaths(); err == nil {
 		for _, config := range configs {
 			if device, err := readDeviceFileWithLimit(config, m.maxConfigBytes); err == nil && device != "" {
 				desired[filepath.Dir(device)] = struct{}{}
