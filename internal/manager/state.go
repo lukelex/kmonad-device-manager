@@ -419,7 +419,12 @@ func scanConfig(data []byte, emit func(byte, []byte, string)) error {
 			}
 		default:
 			start := i
-			for i < len(data) && !strings.ContainsRune("();\t\r\n ", rune(data[i])) {
+		symbol:
+			for i < len(data) {
+				switch data[i] {
+				case '(', ')', ';', '\t', '\r', '\n', ' ':
+					break symbol
+				}
 				i++
 			}
 			emit('s', data[start:i], "")
