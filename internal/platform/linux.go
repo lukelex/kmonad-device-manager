@@ -82,7 +82,7 @@ var (
 var (
 	inputSysfsRoot                    = "/sys/class/input"
 	inputDeviceRoot                   = "/dev/input"
-	deviceStat                        = os.Stat
+	deviceStat                        = statPath
 	openDevice                        = os.Open
 	inputBackend    linuxInputBackend = sysfsInputBackend{}
 )
@@ -225,14 +225,14 @@ func (defaultSystem) DeviceAvailability(path string) DeviceAvailability {
 }
 
 func deviceAvailability(path string) DeviceAvailability {
-	info, err := deviceStat(path)
+	stat, err := deviceStat(path)
 	if os.IsNotExist(err) {
 		return DeviceDisconnected
 	}
 	if err != nil {
 		return DeviceInaccessible
 	}
-	if info.Mode()&os.ModeCharDevice == 0 {
+	if stat.Mode&syscall.S_IFMT != syscall.S_IFCHR {
 		return DeviceUnsupported
 	}
 	file, err := openDevice(path)

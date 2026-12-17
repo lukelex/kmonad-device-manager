@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"syscall"
 	"testing"
 	"time"
 	"unsafe"
@@ -172,7 +173,7 @@ func TestDeviceAvailabilityDistinguishesUnavailableStates(t *testing.T) {
 	}
 
 	previousStat := deviceStat
-	deviceStat = func(string) (os.FileInfo, error) { return nil, errors.New("permission denied") }
+	deviceStat = func(string) (syscall.Stat_t, error) { return syscall.Stat_t{}, errors.New("permission denied") }
 	t.Cleanup(func() { deviceStat = previousStat })
 	if got := (defaultSystem{}).DeviceAvailability("/dev/input/event0"); got != DeviceInaccessible {
 		t.Fatalf("failed-stat availability = %q, want %q", got, DeviceInaccessible)
