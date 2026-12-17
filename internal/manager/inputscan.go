@@ -392,14 +392,13 @@ func (m *manager) waitForProbe(ctx context.Context, session *probeSession, obser
 		parent = context.Background()
 	}
 	_ = m.submitCommand(parent, func(_ context.Context, owner *manager) commandResult {
-		owner.finishProbe(session, err)
-		return commandResult{skipReconcile: true}
+		return commandResult{followUp: owner.finishProbe(session, err)}
 	})
 }
 
-func (m *manager) finishProbe(session *probeSession, result error) {
+func (m *manager) finishProbe(session *probeSession, result error) commandFollowUp {
 	if session == nil || m.probe != session {
-		return
+		return noFollowUp
 	}
 	operation := m.operations[session.operationID]
 	operation.UpdatedAt = time.Now()
@@ -426,6 +425,7 @@ func (m *manager) finishProbe(session *probeSession, result error) {
 	m.probe = nil
 	m.pruneOperations()
 	m.reconcile(time.Now())
+	return refreshAfterReconcile
 }
 
 func probeFailureReason(session *probeSession) (ReasonCode, string) {
@@ -450,8 +450,8 @@ func (m *manager) cancelProbeOperation(operationID string) commandResult {
 		return commandResult{err: &apiError{Code: "operation_not_cancellable", Message: "operation is no longer running"}}
 	}
 	m.probe.cancel()
-	m.finishProbe(m.probe, context.Canceled)
-	return commandResult{result: map[string]Operation{"operation": m.operations[operationID]}, skipReconcile: true}
+	next := m.finishProbe(m.probe, context.Canceled)
+	return commandResult{result: map[string]Operation{"operation": m.operations[operationID]}, followUp: next}
 }
 
 // probingDevice reports whether an interactive probe currently holds the given

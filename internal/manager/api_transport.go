@@ -358,9 +358,9 @@ func serveAPIClient(serverContext context.Context, connection platform.APIConnec
 			result := owner.submitCommand(requestContext, func(_ context.Context, m *manager) commandResult {
 				switch request.Method {
 				case "manager.get":
-					return commandResult{result: m.managerInfo(), skipReconcile: true}
+					return commandResult{result: m.managerInfo(), followUp: noFollowUp}
 				case "snapshot.get":
-					return commandResult{result: m.snapshot(), skipReconcile: true}
+					return commandResult{result: m.snapshot(), followUp: noFollowUp}
 				case "device.list":
 					m.refreshDevices()
 					return commandResult{result: deviceListResult{Devices: m.deviceList()}}
@@ -378,7 +378,7 @@ func serveAPIClient(serverContext context.Context, connection platform.APIConnec
 						return commandResult{err: &apiError{Code: "invalid_request", Message: "invalid configuration.export parameters"}}
 					}
 					result := m.exportManagedConfiguration(params)
-					result.skipReconcile = true
+					result.followUp = noFollowUp
 					return result
 				case "device.identify.start":
 					var params identifyStartParams
@@ -416,7 +416,7 @@ func serveAPIClient(serverContext context.Context, connection platform.APIConnec
 						return commandResult{err: &apiError{Code: "invalid_request", Message: "operation_id is required"}}
 					}
 					result := m.identificationOperation(params.OperationID)
-					result.skipReconcile = true
+					result.followUp = noFollowUp
 					return result
 				default:
 					return commandResult{err: &apiError{Code: "unsupported_capability", Message: "method is not implemented by this manager"}}

@@ -4,11 +4,18 @@ import "context"
 
 const managerCommandQueueSize = 64
 
+type commandFollowUp uint8
+
+const (
+	reconcileAfterCommand commandFollowUp = iota
+	noFollowUp
+	refreshAfterReconcile
+)
+
 type commandResult struct {
-	result any
-	err    *apiError
-	// Set only when the command leaves no supervision or publication work.
-	skipReconcile bool
+	result   any
+	err      *apiError
+	followUp commandFollowUp
 }
 
 type managerCommand struct {
@@ -43,7 +50,7 @@ func (m *manager) submitCommand(ctx context.Context, execute func(context.Contex
 	}
 }
 
-func (m *manager) executeCommand(command managerCommand) bool {
+func (m *manager) executeCommand(command managerCommand) commandFollowUp {
 	result := commandDeadlineResult()
 	if command.ctx.Err() == nil && command.execute != nil {
 		result = command.execute(command.ctx, m)
@@ -52,7 +59,7 @@ func (m *manager) executeCommand(command managerCommand) bool {
 	case command.reply <- result:
 	default:
 	}
-	return !result.skipReconcile
+	return result.followUp
 }
 
 func commandQueueFullResult() commandResult {

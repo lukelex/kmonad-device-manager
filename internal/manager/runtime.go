@@ -53,10 +53,9 @@ func (m *manager) run(ctx context.Context, interval time.Duration) {
 			return
 		case <-ticker.C:
 		case command := <-m.commands:
-			before := m.reconciles.Load()
-			reconcile = m.executeCommand(command)
-			// Interactive completion already reconciled inside the owner.
-			if !reconcile && watcher != nil && m.reconciles.Load() != before {
+			next := m.executeCommand(command)
+			reconcile = next == reconcileAfterCommand
+			if next == refreshAfterReconcile && watcher != nil {
 				m.refreshWatches(watcher)
 			}
 		case _, ok := <-watcherEvents(watcher):

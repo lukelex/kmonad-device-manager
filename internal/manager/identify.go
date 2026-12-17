@@ -126,14 +126,13 @@ func (m *manager) waitForIdentification(ctx context.Context, session *identifica
 		parent = context.Background()
 	}
 	_ = m.submitCommand(parent, func(_ context.Context, owner *manager) commandResult {
-		owner.finishIdentification(session, err)
-		return commandResult{skipReconcile: true}
+		return commandResult{followUp: owner.finishIdentification(session, err)}
 	})
 }
 
-func (m *manager) finishIdentification(session *identificationSession, result error) {
+func (m *manager) finishIdentification(session *identificationSession, result error) commandFollowUp {
 	if session == nil || m.identification != session {
-		return
+		return noFollowUp
 	}
 	operation := m.operations[session.operationID]
 	operation.UpdatedAt = time.Now()
@@ -160,6 +159,7 @@ func (m *manager) finishIdentification(session *identificationSession, result er
 	m.identification = nil
 	m.pruneOperations()
 	m.reconcile(time.Now())
+	return refreshAfterReconcile
 }
 
 func identificationFailureReason(session *identificationSession) (ReasonCode, string) {
@@ -184,8 +184,8 @@ func (m *manager) cancelIdentificationOperation(operationID string) commandResul
 		return commandResult{err: &apiError{Code: "operation_not_cancellable", Message: "operation is no longer running"}}
 	}
 	m.identification.cancel()
-	m.finishIdentification(m.identification, context.Canceled)
-	return commandResult{result: map[string]Operation{"operation": m.operations[operationID]}, skipReconcile: true}
+	next := m.finishIdentification(m.identification, context.Canceled)
+	return commandResult{result: map[string]Operation{"operation": m.operations[operationID]}, followUp: next}
 }
 
 func (m *manager) identificationOperation(operationID string) commandResult {
