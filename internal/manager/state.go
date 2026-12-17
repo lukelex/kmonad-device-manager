@@ -385,6 +385,8 @@ func tokenizeConfig(data []byte) ([]configToken, error) {
 	return tokens, nil
 }
 
+var symbolDelimiter = [256]bool{'(': true, ')': true, ';': true, '\t': true, '\r': true, '\n': true, ' ': true}
+
 // A true result from emit means only lexical errors matter from here on.
 func scanConfig[T string | []byte](data T, emit func(byte, T, string) bool) error {
 	var empty T
@@ -429,12 +431,7 @@ func scanConfig[T string | []byte](data T, emit func(byte, T, string) bool) erro
 			}
 		default:
 			start := i
-		symbol:
-			for i < len(data) {
-				switch data[i] {
-				case '(', ')', ';', '\t', '\r', '\n', ' ':
-					break symbol
-				}
+			for i < len(data) && !symbolDelimiter[data[i]] {
 				i++
 			}
 			emit('s', data[start:i], "")
