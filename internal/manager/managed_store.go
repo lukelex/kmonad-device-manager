@@ -343,8 +343,18 @@ func newConfigurationID() (string, error) {
 }
 
 func configurationDigest(content []byte) string {
+	encoded := encodedDigest(content)
+	return string(encoded[:])
+}
+
+func encodedDigest(content []byte) [sha256.Size * 2]byte {
 	digest := sha256.Sum256(content)
 	var encoded [sha256.Size * 2]byte
 	hex.Encode(encoded[:], digest[:])
-	return string(encoded[:])
+	return encoded
+}
+
+func matchesDigest(content []byte, expected string) bool {
+	encoded := encodedDigest(content)
+	return string(encoded[:]) == expected
 }

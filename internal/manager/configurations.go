@@ -236,7 +236,7 @@ func (m *manager) managedConfigurationIntact(configuration managedConfiguration)
 func (m *manager) readManagedRevision(configuration managedConfiguration) (string, []byte, bool) {
 	path := m.managedConfigurationPath(configuration)
 	data, err := readFileLimited(path, m.configurationByteLimit())
-	intact := err == nil && configurationDigest(data) == configuration.Digest
+	intact := err == nil && matchesDigest(data, configuration.Digest)
 	if m.managedTampered == nil {
 		m.managedTampered = make(map[string]bool)
 	}
