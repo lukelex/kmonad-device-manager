@@ -180,7 +180,7 @@ func BenchmarkRetainedRoles(b *testing.B) {
 		m.managedConfigs[id] = managedConfiguration{Model: ManagedConfigurationModel{DeviceID: id}}
 	}
 	for b.Loop() {
-		m.reclassifyRetainedManagerOutputs(nil)
+		m.reclassifyRetainedManagerOutputs(nil, m.outputNames())
 	}
 }
 

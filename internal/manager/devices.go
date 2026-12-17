@@ -72,9 +72,10 @@ func (m *manager) refreshDevicesWithSources(sources map[string]externalSource) m
 		m.devices[id] = device
 	}
 	claims := m.collectDeviceClaims(sources)
+	outputs := m.outputNames()
 	for _, discovered := range current {
 		device := discovered.device
-		device.Role = m.classifyDeviceRole(device, discovered.virtual)
+		device.Role = m.classifyDeviceRole(device, discovered.virtual, outputs)
 		nodeID, err := deviceID(discovered.nodePath)
 		if err == nil {
 			device.ConfiguredBy = claims[nodeID]
@@ -94,7 +95,7 @@ func (m *manager) refreshDevicesWithSources(sources map[string]externalSource) m
 		}
 	}
 	m.discoveredNodeDevices = nodeDevices
-	m.reclassifyRetainedManagerOutputs(current)
+	m.reclassifyRetainedManagerOutputs(current, outputs)
 	m.writeDeviceRegistry()
 	return ids
 }
@@ -102,36 +103,40 @@ func (m *manager) refreshDevicesWithSources(sources map[string]externalSource) m
 // classifyDeviceRole requires both a name generated for one of this manager's
 // configurations and virtual-device metadata. The name check alone must never
 // hide a physical keyboard which happens to have a similar display name.
-func (m *manager) classifyDeviceRole(device Device, virtual bool) DeviceRole {
+func (m *manager) classifyDeviceRole(device Device, virtual bool, isOutput func(string) bool) DeviceRole {
 	if previous, known := m.devices[device.ID]; known && previous.Role == DeviceRoleManagerOutput && virtual {
 		return DeviceRoleManagerOutput
 	}
-	if virtual && m.isManagedOutputName(device.DisplayName) {
+	if virtual && isOutput(device.DisplayName) {
 		return DeviceRoleManagerOutput
 	}
 	return DeviceRoleInput
 }
 
-func (m *manager) isManagedOutputName(name string) bool {
-	for _, configuration := range m.managedConfigs {
-		if managedOutputName(configuration.Model.DeviceID) == name {
-			return true
+func (m *manager) outputNames() func(string) bool {
+	var names map[string]bool
+	return func(name string) bool {
+		if names == nil && len(m.managedConfigs) != 0 {
+			names = make(map[string]bool, len(m.managedConfigs))
+			for _, configuration := range m.managedConfigs {
+				names[managedOutputName(configuration.Model.DeviceID)] = true
+			}
 		}
+		return names[name]
 	}
-	return false
 }
 
 // reclassifyRetainedManagerOutputs migrates registries from before Device.Role.
 // It applies only to records absent from current discovery: a currently
 // discovered non-virtual physical keyboard always remains an input even when
 // its display name matches a manager output name.
-func (m *manager) reclassifyRetainedManagerOutputs(current []discoveredKeyboard) {
+func (m *manager) reclassifyRetainedManagerOutputs(current []discoveredKeyboard, isOutput func(string) bool) {
 	connected := make(map[string]struct{}, len(current))
 	for _, discovered := range current {
 		connected[discovered.device.ID] = struct{}{}
 	}
 	for id, device := range m.devices {
-		if _, found := connected[id]; found || device.Role == DeviceRoleManagerOutput || !m.isManagedOutputName(device.DisplayName) {
+		if _, found := connected[id]; found || device.Role == DeviceRoleManagerOutput || !isOutput(device.DisplayName) {
 			continue
 		}
 		device.Role = DeviceRoleManagerOutput
