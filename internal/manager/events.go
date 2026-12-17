@@ -2,7 +2,7 @@ package manager
 
 import (
 	"os"
-	"reflect"
+	"slices"
 	"time"
 )
 
@@ -205,6 +205,45 @@ func (m *manager) publishStateChanges(before publicState) {
 	m.publishStateChangesBetween(before, after)
 }
 
+func sameDevice(a, b Device) bool {
+	return a.ID == b.ID && a.DisplayName == b.DisplayName && a.Role == b.Role &&
+		a.Vendor == b.Vendor && a.Product == b.Product && a.Serial == b.Serial &&
+		a.Availability == b.Availability && a.IdentityStability == b.IdentityStability &&
+		a.RuntimeConflict == b.RuntimeConflict && a.ReasonCode == b.ReasonCode && a.Reason == b.Reason &&
+		(a.ConfiguredBy == nil) == (b.ConfiguredBy == nil) && slices.Equal(a.ConfiguredBy, b.ConfiguredBy)
+}
+
+func sameOptional[T comparable](a, b *T) bool {
+	return a == b || (a != nil && b != nil && *a == *b)
+}
+
+func sameDiagnostic(a, b Diagnostic) bool {
+	if !sameOptional(a.Resource, b.Resource) || !sameOptional(a.Location, b.Location) {
+		return false
+	}
+	a.Resource, a.Location = b.Resource, b.Location
+	return a == b
+}
+
+func sameRuntime(a, b RuntimeState) bool {
+	if !sameOptional(a.RetryAt, b.RetryAt) {
+		return false
+	}
+	a.RetryAt = b.RetryAt
+	return a == b
+}
+
+func sameOperation(a, b Operation) bool {
+	x, y := a.Validation, b.Validation
+	a.Validation = y
+	if a != b || x == y {
+		return a == b
+	}
+	return x != nil && y != nil && x.Outcome == y.Outcome && x.ReasonCode == y.ReasonCode &&
+		x.Reason == y.Reason && x.CandidateDigest == y.CandidateDigest &&
+		(x.Diagnostics == nil) == (y.Diagnostics == nil) && slices.EqualFunc(x.Diagnostics, y.Diagnostics, sameDiagnostic)
+}
+
 func (m *manager) publishStateChangesBetween(before, after publicState) {
 	for id, device := range after.devices {
 		previous, known := before.devices[id]
@@ -212,7 +251,7 @@ func (m *manager) publishStateChangesBetween(before, after publicState) {
 		switch {
 		case !known:
 			m.publishEvent(EventDeviceAdded, resource, device.ReasonCode, map[string]any{})
-		case !reflect.DeepEqual(previous, device):
+		case !sameDevice(previous, device):
 			m.publishEvent(EventDeviceAvailabilityChanged, resource, device.ReasonCode, map[string]any{})
 		}
 	}
@@ -222,7 +261,7 @@ func (m *manager) publishStateChangesBetween(before, after publicState) {
 		if !known || previous.Name != configuration.Name || previous.Ownership != configuration.Ownership || previous.Enabled != configuration.Enabled || previous.DeviceID != configuration.DeviceID || previous.DesiredRevision != configuration.DesiredRevision || previous.ActiveRevision != configuration.ActiveRevision || previous.ContentRevision != configuration.ContentRevision {
 			m.publishEvent(EventConfigurationChanged, resource, ReasonConfigurationDiscovered, map[string]any{})
 		}
-		if !known || !reflect.DeepEqual(previous.Runtime, configuration.Runtime) {
+		if !known || !sameRuntime(previous.Runtime, configuration.Runtime) {
 			m.publishEvent(EventConfigurationRuntimeChanged, resource, configuration.Runtime.ReasonCode, map[string]any{})
 		}
 	}
@@ -233,13 +272,13 @@ func (m *manager) publishStateChangesBetween(before, after publicState) {
 	}
 	for id, operation := range after.operations {
 		previous, known := before.operations[id]
-		if known && reflect.DeepEqual(previous, operation) {
+		if known && sameOperation(previous, operation) {
 			continue
 		}
 		m.publishOperationChange(operation)
 	}
 	for id, diagnostic := range after.diagnostics {
-		if previous, known := before.diagnostics[id]; known && reflect.DeepEqual(previous, diagnostic) {
+		if previous, known := before.diagnostics[id]; known && sameDiagnostic(previous, diagnostic) {
 			continue
 		}
 		m.publishEvent(EventDiagnosticChanged, ResourceRef{Kind: ResourceDiagnostic, ID: id}, diagnostic.ReasonCode, map[string]any{})
