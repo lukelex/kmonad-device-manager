@@ -344,5 +344,7 @@ func newConfigurationID() (string, error) {
 
 func configurationDigest(content []byte) string {
 	digest := sha256.Sum256(content)
-	return hex.EncodeToString(digest[:])
+	var encoded [sha256.Size * 2]byte
+	hex.Encode(encoded[:], digest[:])
+	return string(encoded[:])
 }
