@@ -3,15 +3,13 @@ package manager
 import "sort"
 
 func (m *manager) publicDiagnostics() []Diagnostic {
-	diagnostics := []Diagnostic{managerHealthDiagnostic(m.managerHealth()), kmonadDiagnostic(normalizedKMonadInfo(m.kmonad))}
-	for _, device := range m.devices {
-		diagnostics = append(diagnostics, deviceDiagnostic(device))
-	}
-	for _, configuration := range m.managedConfigs {
-		diagnostics = append(diagnostics, configurationDiagnostic(m.managedConfigurationResource(configuration)))
-	}
-	for _, configuration := range m.externalConfigs {
-		diagnostics = append(diagnostics, configurationDiagnostic(m.externalConfigurationResource(configuration)))
+	return m.capturePublicState().sortedDiagnostics()
+}
+
+func (state publicState) sortedDiagnostics() []Diagnostic {
+	diagnostics := make([]Diagnostic, 0, len(state.diagnostics))
+	for _, diagnostic := range state.diagnostics {
+		diagnostics = append(diagnostics, diagnostic)
 	}
 	sort.Slice(diagnostics, func(i, j int) bool { return diagnostics[i].ID < diagnostics[j].ID })
 	return diagnostics

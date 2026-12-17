@@ -184,8 +184,16 @@ func (m *manager) capturePublicState() publicState {
 	for id, operation := range m.operations {
 		state.operations[id] = operation
 	}
-	for _, diagnostic := range m.publicDiagnostics() {
+	add := func(diagnostic Diagnostic) {
 		state.diagnostics[diagnostic.ID] = diagnostic
+	}
+	add(managerHealthDiagnostic(m.managerHealth()))
+	add(kmonadDiagnostic(normalizedKMonadInfo(m.kmonad)))
+	for _, device := range state.devices {
+		add(deviceDiagnostic(device))
+	}
+	for _, configuration := range state.configurations {
+		add(configurationDiagnostic(configuration))
 	}
 	return state
 }
