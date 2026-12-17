@@ -26,7 +26,7 @@ var (
 type FileSignature struct {
 	Device, Inode  uint64
 	Modified, Size int64
-	Mode           os.FileMode
+	mode           uint32
 }
 
 type Signal uint8

@@ -273,7 +273,23 @@ func (defaultSystem) WorldWritable(path string) (bool, error) {
 }
 
 func (s FileSignature) WorldWritable() bool {
-	return s.Mode.Perm()&0o002 != 0
+	return s.mode&0o002 != 0
+}
+
+// Like os.Stat, follow symlinks and retry interrupted calls. Keep the
+// metadata on the stack when only individual stat fields are needed.
+func statPath(path string) (syscall.Stat_t, error) {
+	var stat syscall.Stat_t
+	for {
+		err := syscall.Stat(path, &stat)
+		if err == syscall.EINTR {
+			continue
+		}
+		if err != nil {
+			return stat, &os.PathError{Op: "stat", Path: path, Err: err}
+		}
+		return stat, nil
+	}
 }
 
 func (defaultSystem) DeviceID(path string) (string, error) {
@@ -292,17 +308,13 @@ func (defaultSystem) DeviceID(path string) (string, error) {
 }
 
 func (defaultSystem) FileSignature(path string) (FileSignature, error) {
-	info, err := os.Stat(path)
+	stat, err := statPath(path)
 	if err != nil {
 		return FileSignature{}, err
 	}
-	stat, ok := info.Sys().(*syscall.Stat_t)
-	if !ok {
-		return FileSignature{}, fmt.Errorf("unsupported file stat")
-	}
 	return FileSignature{
 		Device: uint64(stat.Dev), Inode: uint64(stat.Ino),
-		Modified: info.ModTime().UnixNano(), Size: info.Size(), Mode: info.Mode(),
+		Modified: stat.Mtim.Nano(), Size: stat.Size, mode: uint32(stat.Mode),
 	}, nil
 }
 
