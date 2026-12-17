@@ -278,8 +278,9 @@ func discoveredDeviceIDs() map[string]string {
 func (m *manager) configurationList() []Configuration {
 	m.refreshInventory()
 	configurations := make([]Configuration, 0, len(m.managedConfigs)+len(m.externalConfigs))
+	latest := m.latestConfigurationOperations()
 	for _, managed := range m.managedConfigs {
-		configurations = append(configurations, m.managedConfigurationResource(managed))
+		configurations = append(configurations, m.managedConfigurationResource(managed, latest[managed.ID]))
 	}
 	for _, external := range m.externalConfigs {
 		configurations = append(configurations, m.externalConfigurationResource(external))
@@ -288,7 +289,7 @@ func (m *manager) configurationList() []Configuration {
 	return configurations
 }
 
-func (m *manager) managedConfigurationResource(configuration managedConfiguration) Configuration {
+func (m *manager) managedConfigurationResource(configuration managedConfiguration, last *Operation) Configuration {
 	path := m.managedConfigurationPath(configuration)
 	runtime := m.runtimeForConfiguration(path, configuration.Model.DeviceID, configuration.Enabled)
 	if _, intact := m.readManagedRevision(configuration, path); !intact {
@@ -300,7 +301,7 @@ func (m *manager) managedConfigurationResource(configuration managedConfiguratio
 	}
 	return Configuration{ID: configuration.ID, Name: configuration.Name, Ownership: ConfigurationManaged,
 		Enabled: configuration.Enabled, DeviceID: configuration.Model.DeviceID, DesiredRevision: configuration.Revision,
-		ActiveRevision: activeRevision, Runtime: runtime, LastOperation: m.latestConfigurationOperation(configuration.ID)}
+		ActiveRevision: activeRevision, Runtime: runtime, LastOperation: last}
 }
 
 func (m *manager) externalConfigurationResource(configuration externalConfiguration) Configuration {
@@ -344,18 +345,25 @@ func (m *manager) runtimeForConfiguration(path, deviceID string, enabled bool) R
 	return RuntimeState{Phase: RuntimeDiscovered, ReasonCode: ReasonConfigurationDiscovered, Reason: "configuration is awaiting reconciliation"}
 }
 
-func (m *manager) latestConfigurationOperation(configurationID string) *Operation {
-	var latest *Operation
+func (m *manager) latestConfigurationOperations() map[string]*Operation {
+	if len(m.managedConfigs) == 0 || len(m.operations) == 0 {
+		return nil
+	}
+	result := make(map[string]*Operation, min(len(m.managedConfigs), len(m.operations)))
 	for _, operation := range m.operations {
-		if operation.Resource.Kind != ResourceConfiguration || operation.Resource.ID != configurationID {
+		id := operation.Resource.ID
+		if _, managed := m.managedConfigs[id]; !managed || operation.Resource.Kind != ResourceConfiguration {
 			continue
 		}
-		if latest == nil || operation.UpdatedAt.After(latest.UpdatedAt) || (operation.UpdatedAt.Equal(latest.UpdatedAt) && operation.ID > latest.ID) {
+		latest := result[id]
+		if latest == nil {
 			candidate := operation
-			latest = &candidate
+			result[id] = &candidate
+		} else if operation.UpdatedAt.After(latest.UpdatedAt) || (operation.UpdatedAt.Equal(latest.UpdatedAt) && operation.ID > latest.ID) {
+			*latest = operation
 		}
 	}
-	return latest
+	return result
 }
 
 func runtimePhase(phase configPhase) RuntimePhase {

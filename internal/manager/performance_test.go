@@ -96,6 +96,24 @@ func managedBenchmarkManager(b *testing.B) *manager {
 	return m
 }
 
+func TestLatestConfigurationOperations(t *testing.T) {
+	m := &manager{managedConfigs: map[string]managedConfiguration{"a": {ID: "a"}, "b": {ID: "b"}}, operations: make(map[string]Operation)}
+	for _, op := range []Operation{
+		{ID: "z", Resource: ResourceRef{Kind: ResourceConfiguration, ID: "a"}, UpdatedAt: time.Unix(1, 0)},
+		{ID: "a", Resource: ResourceRef{Kind: ResourceConfiguration, ID: "a"}, UpdatedAt: time.Unix(2, 0)},
+		{ID: "b", Resource: ResourceRef{Kind: ResourceConfiguration, ID: "a"}, UpdatedAt: time.Unix(2, 0)},
+		{ID: "other", Resource: ResourceRef{Kind: ResourceManager, ID: "b"}},
+	} {
+		m.operations[op.ID] = op
+	}
+	first := m.latestConfigurationOperations()
+	delete(m.operations, "b")
+	next := m.latestConfigurationOperations()
+	if len(first) != 1 || first["a"] == nil || first["a"].ID != "b" || next["a"] == nil || next["a"].ID != "a" {
+		t.Fatalf("unexpected latest operations: %v, %v", first, next)
+	}
+}
+
 func BenchmarkManagedState(b *testing.B) {
 	for _, count := range []int{0, 128} {
 		b.Run(fmt.Sprint(count), func(b *testing.B) {

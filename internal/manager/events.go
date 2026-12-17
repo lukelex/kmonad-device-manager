@@ -198,8 +198,9 @@ func (m *manager) populatePublicState(state publicState) publicState {
 	for id, device := range m.devices {
 		state.devices[id] = device
 	}
+	latest := m.latestConfigurationOperations()
 	for id, configuration := range m.managedConfigs {
-		state.configurations[id] = m.managedConfigurationResource(configuration)
+		state.configurations[id] = m.managedConfigurationResource(configuration, latest[configuration.ID])
 	}
 	for id, configuration := range m.externalConfigs {
 		state.configurations[id] = m.externalConfigurationResource(configuration)
