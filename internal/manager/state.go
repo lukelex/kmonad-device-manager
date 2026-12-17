@@ -1,6 +1,7 @@
 package manager
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -341,14 +342,13 @@ func readFileLimited(path string, maxBytes int64) ([]byte, error) {
 }
 
 func deviceFileFromData(data []byte) (string, error) {
-	// Track the prefix input ( device-file, but keep scanning after a match
-	// so malformed strings later in the file still reject the whole input.
+	// Track the prefix input ( device-file, preserving later lexical errors.
 	var device string
 	matched := 0
-	err := scanConfig(data, func(kind byte, symbol []byte, quoted string) {
+	err := scanConfig(data, func(kind byte, symbol []byte, quoted string) bool {
 		switch {
 		case matched == 4:
-			return
+			return false
 		case kind == 's' && string(symbol) == "input":
 			matched = 1
 		case matched == 1 && kind == '(':
@@ -357,9 +357,11 @@ func deviceFileFromData(data []byte) (string, error) {
 			matched = 3
 		case matched == 3 && kind == 'q':
 			device, matched = quoted, 4
+			return true
 		default:
 			matched = 0
 		}
+		return false
 	})
 	if err != nil {
 		return "", err
@@ -369,11 +371,12 @@ func deviceFileFromData(data []byte) (string, error) {
 
 func tokenizeConfig(data []byte) ([]configToken, error) {
 	tokens := make([]configToken, 0)
-	err := scanConfig(data, func(kind byte, symbol []byte, value string) {
+	err := scanConfig(data, func(kind byte, symbol []byte, value string) bool {
 		if kind == 's' {
 			value = string(symbol)
 		}
 		tokens = append(tokens, configToken{kind: kind, value: value})
+		return false
 	})
 	if err != nil {
 		return nil, err
@@ -381,7 +384,8 @@ func tokenizeConfig(data []byte) ([]configToken, error) {
 	return tokens, nil
 }
 
-func scanConfig(data []byte, emit func(byte, []byte, string)) error {
+// A true result from emit means only lexical errors matter from here on.
+func scanConfig(data []byte, emit func(byte, []byte, string) bool) error {
 	for i := 0; i < len(data); {
 		switch data[i] {
 		case ';':
@@ -408,7 +412,11 @@ func scanConfig(data []byte, emit func(byte, []byte, string)) error {
 					if err != nil {
 						return fmt.Errorf("invalid quoted string: %w", err)
 					}
-					emit('q', nil, value)
+					// Only quoted strings can fail lexing. If another quote
+					// exists, keep scanning with normal comment and token rules.
+					if emit('q', nil, value) && bytes.IndexByte(data[i:], '"') < 0 {
+						return nil
+					}
 					closed = true
 					break
 				}
