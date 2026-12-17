@@ -101,12 +101,8 @@ func (m *manager) subscribeEvents(params eventsSubscribeParams) eventSubscriptio
 	if params.forceResync || (params.AfterEventID != nil && after > m.nextEventID) || (oldestEventID > 0 && after < oldestEventID-1) {
 		return eventSubscription{StateRevision: m.stateRevision, LatestEventID: m.nextEventID, ResyncNeeded: true, ResyncEvent: m.resyncRequiredEvent()}
 	}
-	replay := make([]Event, 0)
-	for _, event := range m.retainedEvents() {
-		if event.EventID > after {
-			replay = append(replay, event)
-		}
-	}
+	// Published IDs are contiguous and the cursor is inside the retained range.
+	replay := m.eventTail(int(m.nextEventID - after))
 	if m.eventSubscribers == nil {
 		m.eventSubscribers = make(map[uint64]*eventSubscriber)
 	}
@@ -130,9 +126,15 @@ func (m *manager) eventList() []Event {
 }
 
 func (m *manager) retainedEvents() []Event {
-	events := make([]Event, 0, len(m.events))
-	for index := 0; index < len(m.events); index++ {
-		events = append(events, m.events[(m.eventStart+index)%len(m.events)])
+	return m.eventTail(len(m.events))
+}
+
+func (m *manager) eventTail(count int) []Event {
+	events := make([]Event, count)
+	if count > 0 {
+		start := (m.eventStart + len(m.events) - count) % len(m.events)
+		n := copy(events, m.events[start:])
+		copy(events[n:], m.events[:count-n])
 	}
 	return events
 }

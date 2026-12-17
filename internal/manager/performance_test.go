@@ -35,6 +35,25 @@ func BenchmarkReplayTail(b *testing.B) {
 	}
 }
 
+func FuzzEventTail(f *testing.F) {
+	f.Add(uint16(1024), uint16(1), uint16(2))
+	f.Add(uint16(0), uint16(0), uint16(0))
+	f.Fuzz(func(t *testing.T, size, start, count uint16) {
+		n := int(size) % (maxRetainedEvents + 1)
+		m := &manager{events: make([]Event, n), eventStart: int(start) % max(n, 1)}
+		for i := range n {
+			m.events[(i+m.eventStart)%n].EventID = uint64(i + 1)
+		}
+		k := int(count) % (n + 1)
+		tail := m.eventTail(k)
+		for i := range k {
+			if tail[i].EventID != uint64(n-k+i+1) {
+				t.Fatalf("incorrect replay at offset %d", i)
+			}
+		}
+	})
+}
+
 func BenchmarkReconcile(b *testing.B) {
 	previous := listKeyboards
 	defer func() { listKeyboards = previous }()
