@@ -27,6 +27,7 @@ func (m *manager) run(ctx context.Context, interval time.Duration) {
 		defer watcher.Close()
 		m.refreshWatches(watcher)
 	}
+	reconcile := true
 	for {
 		if watcher == nil {
 			watcher, err = newWatcher()
@@ -36,11 +37,14 @@ func (m *manager) run(ctx context.Context, interval time.Duration) {
 				logf("filesystem watcher unavailable; using polling only: %v", err)
 			}
 		}
-		m.reconcile(time.Now())
-		m.markProgress()
-		if watcher != nil {
-			m.refreshWatches(watcher)
+		if reconcile {
+			m.reconcile(time.Now())
+			if watcher != nil {
+				m.refreshWatches(watcher)
+			}
 		}
+		m.markProgress()
+		reconcile = true
 		select {
 		case <-ctx.Done():
 			if watcher != nil {
@@ -49,7 +53,7 @@ func (m *manager) run(ctx context.Context, interval time.Duration) {
 			return
 		case <-ticker.C:
 		case command := <-m.commands:
-			m.executeCommand(command)
+			reconcile = m.executeCommand(command)
 		case _, ok := <-watcherEvents(watcher):
 			if !ok {
 				if watcher != nil {

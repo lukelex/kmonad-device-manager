@@ -7,6 +7,8 @@ const managerCommandQueueSize = 64
 type commandResult struct {
 	result any
 	err    *apiError
+	// Set only when the command leaves no supervision or publication work.
+	skipReconcile bool
 }
 
 type managerCommand struct {
@@ -41,7 +43,7 @@ func (m *manager) submitCommand(ctx context.Context, execute func(context.Contex
 	}
 }
 
-func (m *manager) executeCommand(command managerCommand) {
+func (m *manager) executeCommand(command managerCommand) bool {
 	result := commandDeadlineResult()
 	if command.ctx.Err() == nil && command.execute != nil {
 		result = command.execute(command.ctx, m)
@@ -50,6 +52,7 @@ func (m *manager) executeCommand(command managerCommand) {
 	case command.reply <- result:
 	default:
 	}
+	return !result.skipReconcile
 }
 
 func commandQueueFullResult() commandResult {
