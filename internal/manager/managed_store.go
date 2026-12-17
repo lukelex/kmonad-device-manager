@@ -276,7 +276,7 @@ func (inputs configurationInputs) read(path string, sources map[string]externalS
 // Consumers that need a device can parse the bytes just checked for
 // integrity. Never retain source bytes or use these results for launch.
 func (m *manager) enumerateConfigurations(inputs map[string]parsedInput) ([]string, error) {
-	paths := make([]string, 0)
+	paths := make([]string, 0, len(m.externalConfigs)+len(m.managedConfigs))
 	if m.configDir != "" {
 		entries, err := os.ReadDir(m.configDir)
 		if err != nil && !os.IsNotExist(err) {
