@@ -224,6 +224,24 @@ func BenchmarkSignature(b *testing.B) {
 	}
 }
 
+func BenchmarkMatchingRoles(b *testing.B) {
+	m := &manager{managedConfigs: make(map[string]managedConfiguration)}
+	var names []string
+	for i := range 32 {
+		id := fmt.Sprint(i)
+		m.managedConfigs[id] = managedConfiguration{Model: ManagedConfigurationModel{DeviceID: id}}
+		names = append(names, managedOutputName(id))
+	}
+	for b.Loop() {
+		isOutput := m.outputNames()
+		for _, name := range names {
+			if !isOutput(name) {
+				b.Fatal(name)
+			}
+		}
+	}
+}
+
 func BenchmarkRetainedRoles(b *testing.B) {
 	m := &manager{devices: make(map[string]Device), managedConfigs: make(map[string]managedConfiguration)}
 	for i := range 32 {

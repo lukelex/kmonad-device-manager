@@ -85,15 +85,16 @@ func containsManagerOwnedConfiguration(behavior string) bool {
 	return false
 }
 
+const managedOutputPrefix = "kmonad-device-manager-"
+
 func managedOutputName(deviceID string) string {
 	// Use a bounded digest of the opaque manager ID. It is stable across model
 	// updates, unique enough for independently supervised devices, and does not
 	// disclose the private input node to KMonad's virtual-device name.
-	const prefix = "kmonad-device-manager-"
 	digest := sha256.Sum256([]byte(deviceID))
-	var name [len(prefix) + 16]byte
-	copy(name[:], prefix)
-	hex.Encode(name[len(prefix):], digest[:8])
+	var name [len(managedOutputPrefix) + 16]byte
+	copy(name[:], managedOutputPrefix)
+	hex.Encode(name[len(managedOutputPrefix):], digest[:8])
 	return string(name[:])
 }
 

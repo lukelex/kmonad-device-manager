@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strings"
 	"text/tabwriter"
 
 	"github.com/lukelex/kmonad-device-manager/internal/platform"
@@ -117,6 +118,9 @@ func (m *manager) outputNames() func(string) bool {
 	var names map[string]bool
 	return func(name string) bool {
 		if names == nil && len(m.managedConfigs) != 0 {
+			if !strings.HasPrefix(name, managedOutputPrefix) {
+				return false
+			}
 			names = make(map[string]bool, len(m.managedConfigs))
 			for _, configuration := range m.managedConfigs {
 				names[managedOutputName(configuration.Model.DeviceID)] = true
