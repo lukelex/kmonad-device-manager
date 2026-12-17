@@ -75,7 +75,7 @@ func (m *manager) reconcile(now time.Time) []statusConfig {
 			continue
 		}
 
-		device, signature, data, err := readConfigAfterStat(config, m.maxConfigBytes, before)
+		device, data, err := readConfigAfterStat(config, m.maxConfigBytes, before)
 		if err != nil {
 			if errors.Is(err, errConfigChanged) {
 				logf("configuration %s changed while it was being read; retrying", name)
@@ -121,6 +121,7 @@ func (m *manager) reconcile(now time.Time) []statusConfig {
 			state = &configState{phase: phaseDiscovered}
 			m.states[config] = state
 		}
+		signature := configurationDigest(data)
 		changed := state.deviceID != identity || state.signature != signature
 		validation := m.takePrevalidated(config, signature)
 		if !changed && state.process != nil && validation != nil {

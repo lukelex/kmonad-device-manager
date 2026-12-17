@@ -2,8 +2,6 @@ package manager
 
 import (
 	"bytes"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -184,27 +182,30 @@ func readConfigDataWithLimit(path string, maxBytes int64) (string, string, []byt
 	if err != nil {
 		return "", "", nil, err
 	}
-	return readConfigAfterStat(path, maxBytes, before)
-}
-
-func readConfigAfterStat(path string, maxBytes int64, before platform.FileSignature) (string, string, []byte, error) {
-	data, err := readFileLimited(path, maxBytes)
+	device, data, err := readConfigAfterStat(path, maxBytes, before)
 	if err != nil {
 		return "", "", nil, err
+	}
+	return device, configurationDigest(data), data, nil
+}
+
+func readConfigAfterStat(path string, maxBytes int64, before platform.FileSignature) (string, []byte, error) {
+	data, err := readFileLimited(path, maxBytes)
+	if err != nil {
+		return "", nil, err
 	}
 	after, err := fileSignature(path)
 	if err != nil {
-		return "", "", nil, err
+		return "", nil, err
 	}
 	if before != after {
-		return "", "", nil, errConfigChanged
+		return "", nil, errConfigChanged
 	}
 	device, err := deviceFileFromData(data)
 	if err != nil {
-		return "", "", nil, err
+		return "", nil, err
 	}
-	digest := sha256.Sum256(data)
-	return device, hex.EncodeToString(digest[:]), data, nil
+	return device, data, nil
 }
 
 const defaultMaxConfigBytes int64 = 1 << 20
