@@ -30,7 +30,24 @@ type externalConfigurationRegistryFile struct {
 	Configurations []externalConfiguration `json:"configurations"`
 }
 
+// Share parsed claims with discovery, never with launch validation. Keep only
+// metadata so the inventory doesn't retain every configuration's source.
+type externalSource struct {
+	device string
+	digest [sha256.Size]byte
+}
+
+func (m *manager) refreshInventory() {
+	sources := make(map[string]externalSource)
+	m.refreshDevicesWithSources(sources)
+	m.refreshExternalRegistry(sources)
+}
+
 func (m *manager) refreshExternalConfigurationRegistry() {
+	m.refreshExternalRegistry(nil)
+}
+
+func (m *manager) refreshExternalRegistry(sources map[string]externalSource) {
 	if m.configDir == "" {
 		return
 	}
@@ -44,14 +61,19 @@ func (m *manager) refreshExternalConfigurationRegistry() {
 			continue
 		}
 		path := filepath.Join(m.configDir, entry.Name())
-		data, err := readFileLimited(path, m.configurationByteLimit())
-		if err != nil {
-			continue
+		source, ok := sources[path]
+		if !ok {
+			data, err := readFileLimited(path, m.configurationByteLimit())
+			if err != nil {
+				continue
+			}
+			source.device, _ = deviceFileFromData(data)
+			source.digest = sha256.Sum256(data)
 		}
 		configuration := externalConfiguration{
 			ID: opaqueExternalConfigurationID(path), Ownership: ConfigurationExternal,
-			Path: path, Name: entry.Name(), Signature: configurationDigest(data),
-			DeviceID: m.deviceIDForExternalConfiguration(data), ContentRevision: externalContentRevision(data),
+			Path: path, Name: entry.Name(), Signature: hex.EncodeToString(source.digest[:]),
+			DeviceID: m.deviceIDForExternalConfiguration(source.device), ContentRevision: revisionFromDigest(source.digest),
 		}
 		if previous, exists := m.externalConfigs[configuration.ID]; exists {
 			if previous.Signature == configuration.Signature {
@@ -73,7 +95,10 @@ func (m *manager) refreshExternalConfigurationRegistry() {
 // A content-derived, JSON-exact positive revision survives removal, recreation,
 // and manager restart without trusting a mutable filesystem timestamp.
 func externalContentRevision(content []byte) uint64 {
-	digest := sha256.Sum256(content)
+	return revisionFromDigest(sha256.Sum256(content))
+}
+
+func revisionFromDigest(digest [sha256.Size]byte) uint64 {
 	return (binary.BigEndian.Uint64(digest[:8]) >> 12) + 1
 }
 
@@ -202,9 +227,8 @@ func opaqueExternalConfigurationID(path string) string {
 	return "cfg_" + hex.EncodeToString(digest[:16])
 }
 
-func (m *manager) deviceIDForExternalConfiguration(content []byte) string {
-	device, err := deviceFileFromData(content)
-	if err != nil || device == "" {
+func (m *manager) deviceIDForExternalConfiguration(device string) string {
+	if device == "" {
 		return ""
 	}
 	identity, err := deviceID(device)

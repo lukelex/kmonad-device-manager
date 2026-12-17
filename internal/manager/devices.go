@@ -52,6 +52,10 @@ func (m *manager) loadDeviceRegistry() {
 }
 
 func (m *manager) refreshDevices() {
+	m.refreshDevicesWithSources(nil)
+}
+
+func (m *manager) refreshDevicesWithSources(sources map[string]externalSource) {
 	if m.devices == nil {
 		m.devices = make(map[string]Device)
 	}
@@ -66,7 +70,7 @@ func (m *manager) refreshDevices() {
 		device.RuntimeConflict = false
 		m.devices[id] = device
 	}
-	claims := m.deviceClaims()
+	claims := m.collectDeviceClaims(sources)
 	for _, discovered := range current {
 		device := discovered.device
 		device.Role = m.classifyDeviceRole(device, discovered.virtual)
@@ -150,13 +154,24 @@ func (m *manager) managerOutputForNodePath(path string) (Device, bool) {
 }
 
 func (m *manager) deviceClaims() map[string][]string {
+	return m.collectDeviceClaims(nil)
+}
+
+func (m *manager) collectDeviceClaims(sources map[string]externalSource) map[string][]string {
 	claims := make(map[string][]string)
 	paths, err := m.configurationPaths()
 	if err != nil {
 		return claims
 	}
 	for _, path := range paths {
-		device, err := readDeviceFileWithLimit(path, m.maxConfigBytes)
+		data, err := readFileLimited(path, m.maxConfigBytes)
+		if err != nil {
+			continue
+		}
+		device, err := deviceFileFromData(data)
+		if sources != nil && filepath.Dir(path) == filepath.Clean(m.configDir) {
+			sources[path] = externalSource{device: device, digest: sha256.Sum256(data)}
+		}
 		if err != nil || device == "" {
 			continue
 		}
