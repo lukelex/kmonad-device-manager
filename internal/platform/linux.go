@@ -293,16 +293,12 @@ func statPath(path string) (syscall.Stat_t, error) {
 }
 
 func (defaultSystem) DeviceID(path string) (string, error) {
-	info, err := os.Stat(path)
+	stat, err := statPath(path)
 	if err != nil {
 		return "", err
 	}
-	if info.Mode()&os.ModeCharDevice == 0 {
+	if stat.Mode&syscall.S_IFMT != syscall.S_IFCHR {
 		return "", fmt.Errorf("not a character device")
-	}
-	stat, ok := info.Sys().(*syscall.Stat_t)
-	if !ok {
-		return "", fmt.Errorf("unsupported device stat")
 	}
 	return strconv.FormatUint(uint64(stat.Rdev), 10), nil
 }
