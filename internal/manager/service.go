@@ -122,6 +122,8 @@ type manager struct {
 	watchPaths            map[string]struct{}
 	states                map[string]*configState
 	duplicates            map[string]string
+	activeConfigs         map[string]struct{}
+	activeDevices         map[string]string
 	commands              chan managerCommand
 	devices               map[string]Device
 	discoveredNodeDevices map[string]Device

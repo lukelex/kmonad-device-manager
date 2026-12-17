@@ -52,8 +52,9 @@ func (m *manager) reconcile(now time.Time) []statusConfig {
 	}
 
 	names := m.claimNames()
-	activeConfigs := make(map[string]struct{}, len(configs))
-	activeDevices := make(map[string]string, min(len(configs), m.maxConfigs))
+	activeConfigs := resetStateMap(m.activeConfigs, len(configs))
+	activeDevices := resetStateMap(m.activeDevices, min(len(configs), m.maxConfigs))
+	m.activeConfigs, m.activeDevices = activeConfigs, activeDevices
 	for _, config := range configs {
 		name := names.name(config)
 		activeConfigs[config] = struct{}{}
