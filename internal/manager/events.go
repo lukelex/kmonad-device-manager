@@ -168,12 +168,33 @@ func (m *manager) recordPublicEvent(event Event) {
 }
 
 func (m *manager) capturePublicState() publicState {
-	state := publicState{
-		devices:        make(map[string]Device, len(m.devices)),
-		configurations: make(map[string]Configuration, len(m.managedConfigs)+len(m.externalConfigs)),
-		operations:     make(map[string]Operation, len(m.operations)),
-		diagnostics:    make(map[string]Diagnostic, 2+len(m.devices)+len(m.managedConfigs)+len(m.externalConfigs)),
+	return m.populatePublicState(publicState{})
+}
+
+// Only the owner holds these two sets of maps. Snapshot responses copy their
+// contents into slices before the next owner command can reuse either set.
+func (m *manager) refreshPublicState() publicState {
+	before := m.lastPublicState
+	after := m.populatePublicState(m.sparePublicState)
+	m.lastPublicState, m.sparePublicState = after, before
+	m.publishStateChangesBetween(before, after)
+	return after
+}
+
+func resetStateMap[T any](values map[string]T, size int) map[string]T {
+	if values == nil || len(values) > 4*size+64 {
+		return make(map[string]T, size)
 	}
+	clear(values)
+	return values
+}
+
+func (m *manager) populatePublicState(state publicState) publicState {
+	configs := len(m.managedConfigs) + len(m.externalConfigs)
+	state.devices = resetStateMap(state.devices, len(m.devices))
+	state.configurations = resetStateMap(state.configurations, configs)
+	state.operations = resetStateMap(state.operations, len(m.operations))
+	state.diagnostics = resetStateMap(state.diagnostics, 2+len(m.devices)+configs)
 	for id, device := range m.devices {
 		state.devices[id] = device
 	}

@@ -100,3 +100,17 @@ func BenchmarkReconcile(b *testing.B) {
 		})
 	}
 }
+
+func TestReusedPublicStateDoesNotResurrectRemovedDevices(t *testing.T) {
+	m := &manager{devices: map[string]Device{"first": {ID: "first"}}}
+	m.refreshPublicState()
+	delete(m.devices, "first")
+	m.refreshPublicState()
+	cursor := m.nextEventID
+	for range 3 {
+		state := m.refreshPublicState()
+		if len(state.devices) != 0 || m.nextEventID != cursor {
+			t.Fatal("removed device or its diagnostics reappeared")
+		}
+	}
+}

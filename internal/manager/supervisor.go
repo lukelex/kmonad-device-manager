@@ -29,12 +29,7 @@ var retryJitter = func(max time.Duration) time.Duration {
 }
 
 func (m *manager) reconcile(now time.Time) []statusConfig {
-	before := m.lastPublicState
-	defer func() {
-		after := m.capturePublicState()
-		m.lastPublicState = after
-		m.publishStateChangesBetween(before, after)
-	}()
+	defer m.refreshPublicState()
 	m.reconciles.Add(1)
 	m.refreshKMonadAvailability(now)
 	m.refreshInventory()
