@@ -57,6 +57,25 @@ func TestOwnerPollingDuringReadTraffic(t *testing.T) {
 	}
 }
 
+func BenchmarkConfigRead(b *testing.B) {
+	for _, layers := range []int{1, 512} {
+		b.Run(fmt.Sprint(layers), func(b *testing.B) {
+			path := filepath.Join(b.TempDir(), "board.kbd")
+			data := []byte(`input (device-file "/dev/null")` + strings.Repeat("\n(deflayer base a b c d e f g h)", layers))
+			if err := os.WriteFile(path, data, 0600); err != nil {
+				b.Fatal(err)
+			}
+			want := configurationDigest(data)
+			for b.Loop() {
+				device, digest, err := readConfig(path)
+				if err != nil || device != "/dev/null" || digest != want {
+					b.Fatal(device, digest, err)
+				}
+			}
+		})
+	}
+}
+
 func BenchmarkDeviceExtraction(b *testing.B) {
 	data := []byte(`input (device-file "/dev/null")` + strings.Repeat("\n(deflayer base a b c d e f g h)", 512))
 	for b.Loop() {
