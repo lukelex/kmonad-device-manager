@@ -296,7 +296,8 @@ func (m *manager) enumerateConfigurations(inputs map[string]parsedInput) ([]stri
 		if !configuration.Enabled {
 			continue
 		}
-		path, data, intact := m.readManagedRevision(configuration)
+		path := m.managedConfigurationPath(configuration)
+		data, intact := m.readManagedRevision(configuration, path)
 		if !intact {
 			continue
 		}

@@ -230,12 +230,11 @@ func (m *manager) clearExternalConfigurationAdoptionsForManaged(managedID string
 }
 
 func (m *manager) managedConfigurationIntact(configuration managedConfiguration) bool {
-	_, _, intact := m.readManagedRevision(configuration)
+	_, intact := m.readManagedRevision(configuration, m.managedConfigurationPath(configuration))
 	return intact
 }
 
-func (m *manager) readManagedRevision(configuration managedConfiguration) (string, []byte, bool) {
-	path := m.managedConfigurationPath(configuration)
+func (m *manager) readManagedRevision(configuration managedConfiguration, path string) ([]byte, bool) {
 	data, err := readFileLimited(path, m.configurationByteLimit())
 	intact := err == nil && matchesDigest(data, configuration.Digest)
 	if m.managedTampered == nil {
@@ -243,9 +242,9 @@ func (m *manager) readManagedRevision(configuration managedConfiguration) (strin
 	}
 	m.managedTampered[configuration.ID] = !intact
 	if !intact {
-		return "", nil, false
+		return nil, false
 	}
-	return path, data, true
+	return data, true
 }
 
 func (m *manager) configurationByteLimit() int64 {
@@ -290,8 +289,9 @@ func (m *manager) configurationList() []Configuration {
 }
 
 func (m *manager) managedConfigurationResource(configuration managedConfiguration) Configuration {
-	runtime := m.runtimeForConfiguration(m.managedConfigurationPath(configuration), configuration.Model.DeviceID, configuration.Enabled)
-	if !m.managedConfigurationIntact(configuration) {
+	path := m.managedConfigurationPath(configuration)
+	runtime := m.runtimeForConfiguration(path, configuration.Model.DeviceID, configuration.Enabled)
+	if _, intact := m.readManagedRevision(configuration, path); !intact {
 		runtime = RuntimeState{Phase: RuntimeFailed, ReasonCode: ReasonConfigurationChanged, Reason: "manager-owned revision was changed outside the manager"}
 	}
 	activeRevision := configuration.ActiveRevision
