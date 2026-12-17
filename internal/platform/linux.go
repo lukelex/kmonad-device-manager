@@ -296,7 +296,13 @@ func (defaultSystem) FileSignature(path string) (string, error) {
 	if !ok {
 		return "", fmt.Errorf("unsupported file stat")
 	}
-	return fmt.Sprintf("%d:%d:%d:%d:%d", stat.Dev, stat.Ino, info.ModTime().UnixNano(), info.Size(), info.Mode()), nil
+	var buf [96]byte
+	data := strconv.AppendUint(buf[:0], uint64(stat.Dev), 10)
+	data = strconv.AppendUint(append(data, ':'), uint64(stat.Ino), 10)
+	data = strconv.AppendInt(append(data, ':'), info.ModTime().UnixNano(), 10)
+	data = strconv.AppendInt(append(data, ':'), info.Size(), 10)
+	data = strconv.AppendUint(append(data, ':'), uint64(info.Mode()), 10)
+	return string(data), nil
 }
 
 func (defaultSystem) InGroup(name string) bool {
