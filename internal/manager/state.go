@@ -24,16 +24,15 @@ func (m *manager) writeStatusWithNames(names claimNames) []statusConfig {
 	if m.statusPath == "" {
 		return nil
 	}
-	inputs := make(map[string]parsedInput)
-	configs, err := m.enumerateConfigurations(inputs)
+	inputs, err := m.configurationInputs()
 	if err != nil && !os.IsNotExist(err) {
 		m.statusWriteFailed(err)
 		return nil
 	}
 	pid := os.Getpid()
 	status := statusFile{PID: pid, ProcessStart: processStartTime(pid), UpdatedAt: time.Now(), ConfigDir: m.configDir}
-	if len(configs) > 0 {
-		status.Configurations = make([]statusConfig, 0, len(configs))
+	if len(inputs.paths) > 0 {
+		status.Configurations = make([]statusConfig, 0, len(inputs.paths))
 	}
 	if names == nil {
 		names = m.claimNames()
@@ -42,12 +41,9 @@ func (m *manager) writeStatusWithNames(names claimNames) []statusConfig {
 	for _, state := range m.states {
 		owners[state.deviceID]++
 	}
-	for _, config := range configs {
+	for _, config := range inputs.paths {
 		item := statusConfig{Name: names.name(config), State: "waiting", Healthy: false, ReasonCode: ReasonConfigurationDiscovered, Reason: "configuration not loaded"}
-		input, ok := inputs[config]
-		if !ok {
-			input.device, input.err = readDeviceFileWithLimit(config, m.maxConfigBytes)
-		}
+		input := inputs.read(config, nil)
 		if input.err == nil {
 			item.Device = input.device
 			item.Availability, item.AvailabilityReasonCode, item.Reason = configuredDeviceAvailability(input.device)

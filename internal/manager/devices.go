@@ -165,24 +165,13 @@ func (m *manager) deviceClaims() map[string][]string {
 
 func (m *manager) collectDeviceClaims(sources map[string]externalSource) map[string][]string {
 	claims := make(map[string][]string)
-	inputs := make(map[string]parsedInput)
-	paths, err := m.enumerateConfigurations(inputs)
+	inputs, err := m.configurationInputs()
 	if err != nil {
 		return claims
 	}
 	names := m.claimNames()
-	for _, path := range paths {
-		input, ok := inputs[path]
-		if !ok {
-			data, err := readFileLimited(path, m.maxConfigBytes)
-			if err != nil {
-				continue
-			}
-			input.device, input.err = deviceFileFromData(data)
-			if sources != nil && filepath.Dir(path) == filepath.Clean(m.configDir) {
-				sources[path] = externalSource{device: input.device, digest: sha256.Sum256(data)}
-			}
-		}
+	for _, path := range inputs.paths {
+		input := inputs.read(path, sources)
 		if input.err != nil || input.device == "" {
 			continue
 		}

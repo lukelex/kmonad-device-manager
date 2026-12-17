@@ -242,6 +242,37 @@ type parsedInput struct {
 	err    error
 }
 
+type configurationInputs struct {
+	paths   []string
+	managed map[string]parsedInput
+	limit   int64
+}
+
+func (m *manager) configurationInputs() (configurationInputs, error) {
+	inputs := configurationInputs{limit: m.maxConfigBytes}
+	if len(m.managedConfigs) > 0 {
+		inputs.managed = make(map[string]parsedInput, len(m.managedConfigs))
+	}
+	paths, err := m.enumerateConfigurations(inputs.managed)
+	inputs.paths = paths
+	return inputs, err
+}
+
+func (inputs configurationInputs) read(path string, sources map[string]externalSource) parsedInput {
+	if input, ok := inputs.managed[path]; ok {
+		return input
+	}
+	data, err := readFileLimited(path, inputs.limit)
+	if err != nil {
+		return parsedInput{err: err}
+	}
+	device, err := deviceFileFromData(data)
+	if sources != nil {
+		sources[path] = externalSource{device: device, digest: sha256.Sum256(data)}
+	}
+	return parsedInput{device, err}
+}
+
 // Consumers that need a device can parse the bytes just checked for
 // integrity. Never retain source bytes or use these results for launch.
 func (m *manager) enumerateConfigurations(inputs map[string]parsedInput) ([]string, error) {

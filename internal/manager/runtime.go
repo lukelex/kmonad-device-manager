@@ -206,10 +206,10 @@ func (m *manager) refreshWatchesFromStatus(watcher *fsnotify.Watcher, status []s
 				desired[filepath.Dir(item.Device)] = struct{}{}
 			}
 		}
-	} else if configs, err := m.configurationPaths(); err == nil {
-		for _, config := range configs {
-			if device, err := readDeviceFileWithLimit(config, m.maxConfigBytes); err == nil && device != "" {
-				desired[filepath.Dir(device)] = struct{}{}
+	} else if inputs, err := m.configurationInputs(); err == nil {
+		for _, config := range inputs.paths {
+			if input := inputs.read(config, nil); input.err == nil && input.device != "" {
+				desired[filepath.Dir(input.device)] = struct{}{}
 			}
 		}
 	}
