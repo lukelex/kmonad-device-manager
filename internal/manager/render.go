@@ -69,20 +69,20 @@ func (m *manager) renderManagedConfigurationWithSourceMap(model ManagedConfigura
 }
 
 func containsManagerOwnedConfiguration(behavior string) bool {
-	tokens, err := tokenizeConfig([]byte(behavior))
+	found := false
+	err := scanConfig([]byte(behavior), func(kind byte, symbol []byte, _ string) bool {
+		if kind == 's' {
+			switch string(symbol) {
+			case "defcfg", "device-file", "uinput-sink":
+				found = true
+			}
+		}
+		return found
+	})
 	if err != nil {
 		return strings.Contains(behavior, "(defcfg") || strings.Contains(behavior, "device-file") || strings.Contains(behavior, "uinput-sink")
 	}
-	for _, token := range tokens {
-		if token.kind != 's' {
-			continue
-		}
-		switch token.value {
-		case "defcfg", "device-file", "uinput-sink":
-			return true
-		}
-	}
-	return false
+	return found
 }
 
 const managedOutputPrefix = "kmonad-device-manager-"
