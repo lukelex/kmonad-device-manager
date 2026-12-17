@@ -309,7 +309,6 @@ func readFileLimited(path string, maxBytes int64) ([]byte, error) {
 	if limit < int64(^uint64(0)>>1) {
 		limit++
 	}
-	reader := io.LimitReader(file, limit)
 	var data []byte
 	if info, err := file.Stat(); err == nil {
 		if info.Size() > maxBytes {
@@ -318,8 +317,9 @@ func readFileLimited(path string, maxBytes int64) ([]byte, error) {
 		// Leave room for an EOF probe. A changed size is only a hint:
 		// continue reading growing files under the original limit.
 		if size := info.Size(); size > 0 && size <= defaultMaxConfigBytes {
+			// size <= maxBytes, so this read already respects the probe limit.
 			data = make([]byte, size+1)
-			n, err := io.ReadFull(reader, data)
+			n, err := io.ReadFull(file, data)
 			if err == io.EOF || err == io.ErrUnexpectedEOF {
 				return data[:n], nil
 			}
@@ -328,7 +328,7 @@ func readFileLimited(path string, maxBytes int64) ([]byte, error) {
 			}
 		}
 	}
-	tail, err := io.ReadAll(reader)
+	tail, err := io.ReadAll(io.LimitReader(file, limit-int64(len(data))))
 	if err != nil {
 		return nil, err
 	}
