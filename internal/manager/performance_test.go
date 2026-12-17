@@ -78,7 +78,7 @@ func BenchmarkBehaviorCheck(b *testing.B) {
 	}
 }
 
-func BenchmarkManagedInputs(b *testing.B) {
+func managedBenchmarkManager(b *testing.B) *manager {
 	m := &manager{managedConfigDir: b.TempDir(), managedConfigs: make(map[string]managedConfiguration), maxConfigBytes: defaultMaxConfigBytes}
 	data := []byte(`input (device-file "/dev/null")`)
 	for i := range 32 {
@@ -93,6 +93,27 @@ func BenchmarkManagedInputs(b *testing.B) {
 			b.Fatal(err)
 		}
 	}
+	return m
+}
+
+func BenchmarkManagedState(b *testing.B) {
+	for _, count := range []int{0, 128} {
+		b.Run(fmt.Sprint(count), func(b *testing.B) {
+			m := managedBenchmarkManager(b)
+			m.operations = make(map[string]Operation)
+			for i := range count {
+				id := fmt.Sprint(i)
+				m.operations[id] = Operation{ID: id, Resource: ResourceRef{Kind: ResourceConfiguration, ID: fmt.Sprintf("cfg_%032x", i%32)}}
+			}
+			for b.Loop() {
+				m.refreshPublicState()
+			}
+		})
+	}
+}
+
+func BenchmarkManagedInputs(b *testing.B) {
+	m := managedBenchmarkManager(b)
 	for b.Loop() {
 		inputs, err := m.configurationInputs()
 		if err != nil || len(inputs.paths) != len(m.managedConfigs) {
