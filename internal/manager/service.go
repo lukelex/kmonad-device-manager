@@ -190,6 +190,6 @@ var (
 	errLockHeld                = platform.ErrLockHeld
 	errConfigChanged           = errors.New("configuration changed while it was being read")
 	logOutput        io.Writer = os.Stderr
-	newWatcher                 = fsnotify.NewWatcher
+	newWatcher                 = func() (*fsnotify.Watcher, error) { return fsnotify.NewBufferedWatcher(64) }
 	host                       = platform.Default()
 )

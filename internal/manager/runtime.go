@@ -55,6 +55,11 @@ func (m *manager) run(ctx context.Context, interval time.Duration) {
 		case command := <-m.commands:
 			reconcile = m.executeCommand(command)
 		case _, ok := <-watcherEvents(watcher):
+			// A full scan covers all events already queued. Snapshot the
+			// count so continuous writes cannot postpone reconciliation.
+			for remaining := len(watcher.Events); ok && remaining > 0; remaining-- {
+				_, ok = <-watcher.Events
+			}
 			if !ok {
 				if watcher != nil {
 					_ = watcher.Close()
