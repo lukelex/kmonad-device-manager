@@ -194,6 +194,9 @@ func (m *manager) collectDeviceClaims(sources map[string]externalSource) map[str
 type claimNames map[string]string
 
 func (m *manager) claimNames() claimNames {
+	if len(m.managedConfigs) == 0 {
+		return nil
+	}
 	names := make(claimNames, len(m.managedConfigs))
 	for id, configuration := range m.managedConfigs {
 		names[m.managedConfigurationPath(configuration)] = id
