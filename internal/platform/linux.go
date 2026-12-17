@@ -264,12 +264,9 @@ func (defaultSystem) UinputModuleLoaded() bool {
 	return err == nil
 }
 
-func (defaultSystem) WorldWritable(path string) (bool, error) {
-	info, err := os.Stat(path)
-	if err != nil {
-		return false, err
-	}
-	return info.Mode().Perm()&0o002 != 0, nil
+func (s defaultSystem) WorldWritable(path string) (bool, error) {
+	info, err := s.FileSignature(path)
+	return info.WorldWritable(), err
 }
 
 func (s FileSignature) WorldWritable() bool {
