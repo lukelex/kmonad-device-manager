@@ -127,7 +127,7 @@ func (m *manager) waitForIdentification(ctx context.Context, session *identifica
 	}
 	_ = m.submitCommand(parent, func(_ context.Context, owner *manager) commandResult {
 		owner.finishIdentification(session, err)
-		return commandResult{}
+		return commandResult{skipReconcile: true}
 	})
 }
 
@@ -185,7 +185,7 @@ func (m *manager) cancelIdentificationOperation(operationID string) commandResul
 	}
 	m.identification.cancel()
 	m.finishIdentification(m.identification, context.Canceled)
-	return commandResult{result: map[string]Operation{"operation": m.operations[operationID]}}
+	return commandResult{result: map[string]Operation{"operation": m.operations[operationID]}, skipReconcile: true}
 }
 
 func (m *manager) identificationOperation(operationID string) commandResult {

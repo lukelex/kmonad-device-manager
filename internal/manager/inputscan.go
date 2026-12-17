@@ -393,7 +393,7 @@ func (m *manager) waitForProbe(ctx context.Context, session *probeSession, obser
 	}
 	_ = m.submitCommand(parent, func(_ context.Context, owner *manager) commandResult {
 		owner.finishProbe(session, err)
-		return commandResult{}
+		return commandResult{skipReconcile: true}
 	})
 }
 
@@ -451,7 +451,7 @@ func (m *manager) cancelProbeOperation(operationID string) commandResult {
 	}
 	m.probe.cancel()
 	m.finishProbe(m.probe, context.Canceled)
-	return commandResult{result: map[string]Operation{"operation": m.operations[operationID]}}
+	return commandResult{result: map[string]Operation{"operation": m.operations[operationID]}, skipReconcile: true}
 }
 
 // probingDevice reports whether an interactive probe currently holds the given
