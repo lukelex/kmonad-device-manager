@@ -79,20 +79,24 @@ func (m *manager) refreshExternalRegistry(sources map[string]externalSource, ids
 				device = ids[identity]
 			}
 		}
+		id := opaqueExternalConfigurationID(path)
+		previous := m.externalConfigs[id]
+		var signature [sha256.Size * 2]byte
+		hex.Encode(signature[:], source.digest[:])
 		configuration := externalConfiguration{
-			ID: opaqueExternalConfigurationID(path), Ownership: ConfigurationExternal,
-			Path: path, Name: entry.Name(), Signature: hex.EncodeToString(source.digest[:]),
+			ID: id, Ownership: ConfigurationExternal,
+			Path: path, Name: entry.Name(), Signature: previous.Signature,
 			DeviceID: device, ContentRevision: revisionFromDigest(source.digest),
 		}
-		if previous, exists := m.externalConfigs[configuration.ID]; exists {
-			if previous.Signature == configuration.Signature {
-				if configuration.DeviceID == "" {
-					configuration.DeviceID = previous.DeviceID
-				}
-				if previous.AdoptedBy != "" && previous.AdoptedSignature == configuration.Signature {
-					configuration.AdoptedBy = previous.AdoptedBy
-					configuration.AdoptedSignature = previous.AdoptedSignature
-				}
+		if previous.Signature != string(signature[:]) {
+			configuration.Signature = string(signature[:])
+		} else {
+			if configuration.DeviceID == "" {
+				configuration.DeviceID = previous.DeviceID
+			}
+			if previous.AdoptedBy != "" && previous.AdoptedSignature == configuration.Signature {
+				configuration.AdoptedBy = previous.AdoptedBy
+				configuration.AdoptedSignature = previous.AdoptedSignature
 			}
 		}
 		configurations[configuration.ID] = configuration
