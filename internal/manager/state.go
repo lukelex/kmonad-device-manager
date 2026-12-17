@@ -431,6 +431,7 @@ func scanConfig[T string | []byte](data T, emit func(byte, T, string) bool) erro
 			}
 		default:
 			start := i
+			i++
 			for i < len(data) && !symbolDelimiter[data[i]] {
 				i++
 			}
