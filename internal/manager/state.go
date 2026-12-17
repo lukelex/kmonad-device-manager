@@ -348,7 +348,7 @@ func deviceFileFromData(data []byte) (string, error) {
 	err := scanConfig(data, func(kind byte, symbol []byte, quoted string) bool {
 		switch {
 		case matched == 4:
-			return false
+			return true
 		case kind == 's' && string(symbol) == "input":
 			matched = 1
 		case matched == 1 && kind == '(':

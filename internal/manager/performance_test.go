@@ -76,6 +76,16 @@ func BenchmarkConfigRead(b *testing.B) {
 	}
 }
 
+func BenchmarkDeviceWithOutput(b *testing.B) {
+	data := []byte(`(defcfg input (device-file "/dev/null") output (uinput-sink "keyboard"))` +
+		strings.Repeat("\n(deflayer base a b c d e f g h)", 512))
+	for b.Loop() {
+		if device, err := deviceFileFromData(data); err != nil || device != "/dev/null" {
+			b.Fatal(device, err)
+		}
+	}
+}
+
 func BenchmarkDeviceExtraction(b *testing.B) {
 	data := []byte(`input (device-file "/dev/null")` + strings.Repeat("\n(deflayer base a b c d e f g h)", 512))
 	for b.Loop() {
