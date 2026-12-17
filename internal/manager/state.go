@@ -24,7 +24,8 @@ func (m *manager) writeStatusWithNames(names claimNames) []statusConfig {
 	if m.statusPath == "" {
 		return nil
 	}
-	configs, err := m.configurationPaths()
+	inputs := make(map[string]parsedInput)
+	configs, err := m.enumerateConfigurations(inputs)
 	if err != nil && !os.IsNotExist(err) {
 		m.statusWriteFailed(err)
 		return nil
@@ -43,9 +44,13 @@ func (m *manager) writeStatusWithNames(names claimNames) []statusConfig {
 	}
 	for _, config := range configs {
 		item := statusConfig{Name: names.name(config), State: "waiting", Healthy: false, ReasonCode: ReasonConfigurationDiscovered, Reason: "configuration not loaded"}
-		if device, readErr := readDeviceFileWithLimit(config, m.maxConfigBytes); readErr == nil {
-			item.Device = device
-			item.Availability, item.AvailabilityReasonCode, item.Reason = configuredDeviceAvailability(device)
+		input, ok := inputs[config]
+		if !ok {
+			input.device, input.err = readDeviceFileWithLimit(config, m.maxConfigBytes)
+		}
+		if input.err == nil {
+			item.Device = input.device
+			item.Availability, item.AvailabilityReasonCode, item.Reason = configuredDeviceAvailability(input.device)
 			item.Connected = item.Availability == DeviceConnected
 			if !item.Connected {
 				item.ReasonCode = item.AvailabilityReasonCode
@@ -53,7 +58,7 @@ func (m *manager) writeStatusWithNames(names claimNames) []statusConfig {
 				item.Reason = "configuration not loaded"
 			}
 		} else {
-			item.FailureReason = fmt.Sprintf("cannot read configuration %s: %v", config, readErr)
+			item.FailureReason = fmt.Sprintf("cannot read configuration %s: %v", config, input.err)
 		}
 		if identity, err := deviceID(item.Device); err == nil {
 			others := owners[identity]

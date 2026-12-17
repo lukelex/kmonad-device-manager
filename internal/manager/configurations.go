@@ -215,13 +215,21 @@ func (m *manager) clearExternalConfigurationAdoptionsForManaged(managedID string
 }
 
 func (m *manager) managedConfigurationIntact(configuration managedConfiguration) bool {
+	_, intact := m.readManagedRevision(configuration)
+	return intact
+}
+
+func (m *manager) readManagedRevision(configuration managedConfiguration) ([]byte, bool) {
 	data, err := readFileLimited(m.managedConfigurationPath(configuration), m.configurationByteLimit())
 	intact := err == nil && configurationDigest(data) == configuration.Digest
 	if m.managedTampered == nil {
 		m.managedTampered = make(map[string]bool)
 	}
 	m.managedTampered[configuration.ID] = !intact
-	return intact
+	if !intact {
+		return nil, false
+	}
+	return data, true
 }
 
 func (m *manager) configurationByteLimit() int64 {

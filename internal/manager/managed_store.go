@@ -234,6 +234,17 @@ func syncDirectory(path string) error {
 }
 
 func (m *manager) configurationPaths() ([]string, error) {
+	return m.enumerateConfigurations(nil)
+}
+
+type parsedInput struct {
+	device string
+	err    error
+}
+
+// Consumers that need a device can parse the bytes just checked for
+// integrity. Never retain source bytes or use these results for launch.
+func (m *manager) enumerateConfigurations(inputs map[string]parsedInput) ([]string, error) {
 	paths := make([]string, 0)
 	if m.configDir != "" {
 		entries, err := os.ReadDir(m.configDir)
@@ -250,8 +261,18 @@ func (m *manager) configurationPaths() ([]string, error) {
 		}
 	}
 	for _, configuration := range m.managedConfigs {
-		if configuration.Enabled && m.managedConfigurationIntact(configuration) {
-			paths = append(paths, m.managedConfigurationPath(configuration))
+		if !configuration.Enabled {
+			continue
+		}
+		data, intact := m.readManagedRevision(configuration)
+		if !intact {
+			continue
+		}
+		path := m.managedConfigurationPath(configuration)
+		paths = append(paths, path)
+		if inputs != nil && m.maxConfigBytes > 0 {
+			device, err := deviceFileFromData(data)
+			inputs[path] = parsedInput{device, err}
 		}
 	}
 	sort.Strings(paths)
