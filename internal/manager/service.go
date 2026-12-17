@@ -132,6 +132,7 @@ type manager struct {
 	managedTampered       map[string]bool
 	externalConfigs       map[string]externalConfiguration
 	spareExternalConfigs  map[string]externalConfiguration
+	inventorySources      map[string]externalSource
 	externalRegistryPath  string
 	events                []Event
 	eventStart            int
