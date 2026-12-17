@@ -296,11 +296,10 @@ func (m *manager) enumerateConfigurations(inputs map[string]parsedInput) ([]stri
 		if !configuration.Enabled {
 			continue
 		}
-		data, intact := m.readManagedRevision(configuration)
+		path, data, intact := m.readManagedRevision(configuration)
 		if !intact {
 			continue
 		}
-		path := m.managedConfigurationPath(configuration)
 		paths = append(paths, path)
 		if inputs != nil && m.maxConfigBytes > 0 {
 			device, err := deviceFileFromData(data)
