@@ -282,10 +282,11 @@ func (m *manager) enumerateConfigurations(inputs map[string]parsedInput) ([]stri
 		if err != nil && !os.IsNotExist(err) {
 			return nil, err
 		}
+		checkAdoption := m.hasAdoptions()
 		for _, entry := range entries {
 			if !entry.IsDir() && strings.HasSuffix(entry.Name(), ".kbd") {
 				path := filepath.Join(m.configDir, entry.Name())
-				if !m.externalConfigurationIsAdopted(path) {
+				if !checkAdoption || !m.externalConfigurationIsAdopted(path) {
 					paths = append(paths, path)
 				}
 			}

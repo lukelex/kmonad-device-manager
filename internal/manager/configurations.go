@@ -149,6 +149,16 @@ func (m *manager) writeExternalConfigurationRegistry() error {
 	return writeRegistry(m.externalRegistryPath, append(data, '\n'))
 }
 
+// Avoid hashing every path for adoption checks on external-only installations.
+func (m *manager) hasAdoptions() bool {
+	for _, configuration := range m.externalConfigs {
+		if configuration.AdoptedBy != "" && configuration.AdoptedSignature == configuration.Signature {
+			return true
+		}
+	}
+	return false
+}
+
 func (m *manager) externalConfigurationIsAdopted(path string) bool {
 	configuration, exists := m.externalConfigs[opaqueExternalConfigurationID(path)]
 	return exists && configuration.AdoptedBy != "" && configuration.AdoptedSignature == configuration.Signature
