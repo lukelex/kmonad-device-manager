@@ -55,7 +55,7 @@ func (m *manager) refreshExternalRegistry(sources map[string]externalSource, ids
 	if err != nil {
 		return
 	}
-	configurations := make(map[string]externalConfiguration)
+	configurations := make(map[string]externalConfiguration, len(m.externalConfigs))
 	for _, entry := range entries {
 		if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".kbd") {
 			continue

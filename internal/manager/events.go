@@ -172,7 +172,7 @@ func (m *manager) capturePublicState() publicState {
 		devices:        make(map[string]Device, len(m.devices)),
 		configurations: make(map[string]Configuration, len(m.managedConfigs)+len(m.externalConfigs)),
 		operations:     make(map[string]Operation, len(m.operations)),
-		diagnostics:    make(map[string]Diagnostic),
+		diagnostics:    make(map[string]Diagnostic, 2+len(m.devices)+len(m.managedConfigs)+len(m.externalConfigs)),
 	}
 	for id, device := range m.devices {
 		state.devices[id] = device

@@ -27,6 +27,9 @@ func (m *manager) writeStatus() {
 	}
 	pid := os.Getpid()
 	status := statusFile{PID: pid, ProcessStart: processStartTime(pid), UpdatedAt: time.Now(), ConfigDir: m.configDir}
+	if len(configs) > 0 {
+		status.Configurations = make([]statusConfig, 0, len(configs))
+	}
 	names := m.claimNames()
 	owners := make(map[string]int, len(m.states))
 	for _, state := range m.states {

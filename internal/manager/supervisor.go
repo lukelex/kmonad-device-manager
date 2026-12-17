@@ -38,8 +38,6 @@ func (m *manager) reconcile(now time.Time) {
 	m.reconciles.Add(1)
 	m.refreshKMonadAvailability(now)
 	m.refreshInventory()
-	activeConfigs := make(map[string]struct{})
-	activeDevices := make(map[string]string)
 	stopDeadline := now.Add(m.stopTimeout)
 	configCount := 0
 	if unsafe, err := worldWritable(m.configDir); err != nil && !os.IsNotExist(err) {
@@ -61,6 +59,8 @@ func (m *manager) reconcile(now time.Time) {
 	}
 
 	names := m.claimNames()
+	activeConfigs := make(map[string]struct{}, len(configs))
+	activeDevices := make(map[string]string, min(len(configs), m.maxConfigs))
 	for _, config := range configs {
 		name := names.name(config)
 		activeConfigs[config] = struct{}{}
