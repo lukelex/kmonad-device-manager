@@ -38,7 +38,7 @@ type externalSource struct {
 }
 
 func (m *manager) refreshInventory() {
-	sources := make(map[string]externalSource)
+	sources := make(map[string]externalSource, len(m.externalConfigs))
 	ids := m.refreshDevicesWithSources(sources)
 	m.refreshExternalRegistry(sources, ids)
 }
