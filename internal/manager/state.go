@@ -27,8 +27,13 @@ func (m *manager) writeStatus() {
 	}
 	pid := os.Getpid()
 	status := statusFile{PID: pid, ProcessStart: processStartTime(pid), UpdatedAt: time.Now(), ConfigDir: m.configDir}
+	names := m.claimNames()
+	owners := make(map[string]int, len(m.states))
+	for _, state := range m.states {
+		owners[state.deviceID]++
+	}
 	for _, config := range configs {
-		item := statusConfig{Name: m.configurationClaimName(config), State: "waiting", Healthy: false, ReasonCode: ReasonConfigurationDiscovered, Reason: "configuration not loaded"}
+		item := statusConfig{Name: names.name(config), State: "waiting", Healthy: false, ReasonCode: ReasonConfigurationDiscovered, Reason: "configuration not loaded"}
 		if device, readErr := readDeviceFileWithLimit(config, m.maxConfigBytes); readErr == nil {
 			item.Device = device
 			item.Availability, item.AvailabilityReasonCode, item.Reason = configuredDeviceAvailability(device)
@@ -42,13 +47,11 @@ func (m *manager) writeStatus() {
 			item.FailureReason = fmt.Sprintf("cannot read configuration %s: %v", config, readErr)
 		}
 		if identity, err := deviceID(item.Device); err == nil {
-			if _, duplicate := m.duplicates[config]; duplicate {
-				item.State = "duplicate"
-				item.Availability = DeviceConflicting
-				item.AvailabilityReasonCode = ReasonDeviceConflicting
-				item.ReasonCode = ReasonDeviceConflicting
-				item.Reason = "duplicate device claim"
-			} else if primary, exists := findPrimary(m, identity, config); exists && primary != config {
+			others := owners[identity]
+			if state := m.states[config]; state != nil && state.deviceID == identity {
+				others--
+			}
+			if _, duplicate := m.duplicates[config]; duplicate || others > 0 {
 				item.State = "duplicate"
 				item.Availability = DeviceConflicting
 				item.AvailabilityReasonCode = ReasonDeviceConflicting
@@ -136,15 +139,6 @@ func (m *manager) restoreBackoff(status *statusFile) {
 			lastKnownGoodSignature: item.LastKnownGoodSignature,
 		}
 	}
-}
-
-func findPrimary(m *manager, identity, current string) (string, bool) {
-	for config, state := range m.states {
-		if config != current && state.deviceID == identity {
-			return config, true
-		}
-	}
-	return "", false
 }
 
 func readDeviceFile(config string) (string, error) {

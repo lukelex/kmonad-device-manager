@@ -60,8 +60,9 @@ func (m *manager) reconcile(now time.Time) {
 		configs = nil
 	}
 
+	names := m.claimNames()
 	for _, config := range configs {
-		name := m.configurationClaimName(config)
+		name := names.name(config)
 		activeConfigs[config] = struct{}{}
 		configCount++
 		if configCount > m.maxConfigs {

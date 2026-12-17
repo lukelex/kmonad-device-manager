@@ -169,6 +169,7 @@ func (m *manager) collectDeviceClaims(sources map[string]externalSource) map[str
 	if err != nil {
 		return claims
 	}
+	names := m.claimNames()
 	for _, path := range paths {
 		data, err := readFileLimited(path, m.maxConfigBytes)
 		if err != nil {
@@ -183,7 +184,7 @@ func (m *manager) collectDeviceClaims(sources map[string]externalSource) map[str
 		}
 		id, err := deviceID(device)
 		if err == nil {
-			claims[id] = append(claims[id], m.configurationClaimName(path))
+			claims[id] = append(claims[id], names.name(path))
 		}
 	}
 	for id := range claims {
@@ -192,11 +193,19 @@ func (m *manager) collectDeviceClaims(sources map[string]externalSource) map[str
 	return claims
 }
 
-func (m *manager) configurationClaimName(path string) string {
+type claimNames map[string]string
+
+func (m *manager) claimNames() claimNames {
+	names := make(claimNames, len(m.managedConfigs))
 	for id, configuration := range m.managedConfigs {
-		if m.managedConfigurationPath(configuration) == path {
-			return id
-		}
+		names[m.managedConfigurationPath(configuration)] = id
+	}
+	return names
+}
+
+func (names claimNames) name(path string) string {
+	if name, ok := names[path]; ok {
+		return name
 	}
 	return filepath.Base(path)
 }
