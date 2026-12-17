@@ -1,6 +1,8 @@
 package manager
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"strings"
 
@@ -87,7 +89,12 @@ func managedOutputName(deviceID string) string {
 	// Use a bounded digest of the opaque manager ID. It is stable across model
 	// updates, unique enough for independently supervised devices, and does not
 	// disclose the private input node to KMonad's virtual-device name.
-	return "kmonad-device-manager-" + configurationDigest([]byte(deviceID))[:16]
+	const prefix = "kmonad-device-manager-"
+	digest := sha256.Sum256([]byte(deviceID))
+	var name [len(prefix) + 16]byte
+	copy(name[:], prefix)
+	hex.Encode(name[len(prefix):], digest[:8])
+	return string(name[:])
 }
 
 func renderRejected(code ReasonCode, reason, remediation string, resource *ResourceRef) ValidationResult {
