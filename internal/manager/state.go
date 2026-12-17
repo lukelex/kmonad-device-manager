@@ -287,22 +287,40 @@ func readFileLimited(path string, maxBytes int64) ([]byte, error) {
 		return nil, err
 	}
 	defer file.Close()
-	if info, err := file.Stat(); err == nil && info.Size() > maxBytes {
-		return nil, fmt.Errorf("configuration exceeds %d-byte limit", maxBytes)
-	}
 	limit := maxBytes
-	maxInt64 := int64(^uint64(0) >> 1)
-	if limit < maxInt64 {
+	if limit < int64(^uint64(0)>>1) {
 		limit++
 	}
-	data, err := io.ReadAll(io.LimitReader(file, limit))
+	reader := io.LimitReader(file, limit)
+	var data []byte
+	if info, err := file.Stat(); err == nil {
+		if info.Size() > maxBytes {
+			return nil, fmt.Errorf("configuration exceeds %d-byte limit", maxBytes)
+		}
+		// Leave room for an EOF probe. A changed size is only a hint:
+		// continue reading growing files under the original limit.
+		if size := info.Size(); size > 0 && size <= defaultMaxConfigBytes {
+			data = make([]byte, size+1)
+			n, err := io.ReadFull(reader, data)
+			if err == io.EOF || err == io.ErrUnexpectedEOF {
+				return data[:n], nil
+			}
+			if err != nil {
+				return nil, err
+			}
+		}
+	}
+	tail, err := io.ReadAll(reader)
 	if err != nil {
 		return nil, err
 	}
-	if int64(len(data)) > maxBytes {
+	if int64(len(data))+int64(len(tail)) > maxBytes {
 		return nil, fmt.Errorf("configuration exceeds %d-byte limit", maxBytes)
 	}
-	return data, nil
+	if data == nil {
+		return tail, nil
+	}
+	return append(data, tail...), nil
 }
 
 func deviceFileFromData(data []byte) (string, error) {
