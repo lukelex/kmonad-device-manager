@@ -112,7 +112,7 @@ func (m *manager) writeExternalConfigurationRegistry() error {
 	if err != nil {
 		return err
 	}
-	return writeAtomicPrivateFile(m.externalRegistryPath, append(data, '\n'), 0o600)
+	return writeRegistry(m.externalRegistryPath, append(data, '\n'))
 }
 
 func (m *manager) externalConfigurationIsAdopted(path string) bool {

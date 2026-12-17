@@ -189,7 +189,7 @@ func (m *manager) writeDeviceRegistry() {
 	if err != nil {
 		return
 	}
-	_ = writeAtomicFile(m.deviceRegistryPath, append(data, '\n'), 0o600)
+	_ = writeRegistry(m.deviceRegistryPath, append(data, '\n'))
 }
 
 func (m *manager) deviceList() []Device {

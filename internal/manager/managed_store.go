@@ -1,6 +1,7 @@
 package manager
 
 import (
+	"bytes"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
@@ -206,6 +207,17 @@ func writeAtomicFile(path string, data []byte, mode os.FileMode) error {
 	}
 	remove = false
 	return syncDirectory(filepath.Dir(path))
+}
+
+// Compare the actual sidecar so missing, damaged or mispermissioned
+// registries are repaired even when the in-memory inventory is unchanged.
+func writeRegistry(path string, data []byte) error {
+	if info, err := os.Lstat(path); err == nil && info.Mode() == 0o600 && info.Size() == int64(len(data)) {
+		if current, err := readFileLimited(path, info.Size()); err == nil && bytes.Equal(current, data) {
+			return nil
+		}
+	}
+	return writeAtomicPrivateFile(path, data, 0o600)
 }
 
 func writeAtomicPrivateFile(path string, data []byte, mode os.FileMode) error {

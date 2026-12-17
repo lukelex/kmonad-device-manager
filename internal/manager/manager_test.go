@@ -172,6 +172,21 @@ func TestDeviceRegistryRetainsDisconnectedDeviceAcrossReload(t *testing.T) {
 	if len(m.deviceList()) != 1 {
 		t.Fatalf("connected keyboard was not retained")
 	}
+	first, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.refreshDevices()
+	if next, err := os.Stat(path); err != nil || !os.SameFile(first, next) {
+		t.Fatalf("unchanged registry was replaced: %v", err)
+	}
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	m.refreshDevices()
+	if _, err := os.Stat(path); err != nil {
+		t.Fatalf("missing registry was not restored: %v", err)
+	}
 	listKeyboards = func() ([]platform.KeyboardDevice, error) { return nil, nil }
 	m.refreshDevices()
 	device := m.deviceList()[0]
