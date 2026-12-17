@@ -63,17 +63,18 @@ func (m *manager) reconcile(now time.Time) []statusConfig {
 			m.stopAndDelete(config, stopDeadline)
 			continue
 		}
-		if unsafe, err := worldWritable(config); err != nil {
+		before, err := fileSignature(config)
+		if err != nil {
 			logf("cannot inspect %s; stopping it: %v", name, err)
 			m.stopAndDelete(config, stopDeadline)
 			continue
-		} else if unsafe {
+		} else if before.WorldWritable() {
 			logf("configuration %s is writable by other users; refusing to run it", name)
 			m.stopAndDelete(config, stopDeadline)
 			continue
 		}
 
-		device, signature, data, err := readConfigDataWithLimit(config, m.maxConfigBytes)
+		device, signature, data, err := readConfigAfterStat(config, m.maxConfigBytes, before)
 		if err != nil {
 			if errors.Is(err, errConfigChanged) {
 				logf("configuration %s changed while it was being read; retrying", name)

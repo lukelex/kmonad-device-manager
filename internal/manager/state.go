@@ -183,6 +183,10 @@ func readConfigDataWithLimit(path string, maxBytes int64) (string, string, []byt
 	if err != nil {
 		return "", "", nil, err
 	}
+	return readConfigAfterStat(path, maxBytes, before)
+}
+
+func readConfigAfterStat(path string, maxBytes int64, before platform.FileSignature) (string, string, []byte, error) {
 	data, err := readFileLimited(path, maxBytes)
 	if err != nil {
 		return "", "", nil, err

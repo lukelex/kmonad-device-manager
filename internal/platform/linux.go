@@ -272,6 +272,10 @@ func (defaultSystem) WorldWritable(path string) (bool, error) {
 	return info.Mode().Perm()&0o002 != 0, nil
 }
 
+func (s FileSignature) WorldWritable() bool {
+	return s.Mode.Perm()&0o002 != 0
+}
+
 func (defaultSystem) DeviceID(path string) (string, error) {
 	info, err := os.Stat(path)
 	if err != nil {
