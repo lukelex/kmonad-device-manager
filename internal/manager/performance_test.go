@@ -57,6 +57,29 @@ func TestOwnerPollingDuringReadTraffic(t *testing.T) {
 	}
 }
 
+func BenchmarkManagedInputs(b *testing.B) {
+	m := &manager{managedConfigDir: b.TempDir(), managedConfigs: make(map[string]managedConfiguration), maxConfigBytes: defaultMaxConfigBytes}
+	data := []byte(`input (device-file "/dev/null")`)
+	for i := range 32 {
+		id := fmt.Sprintf("cfg_%032x", i)
+		config := managedConfiguration{ID: id, Enabled: true, ContentRevision: uint64(i + 1), Digest: configurationDigest(data)}
+		m.managedConfigs[id] = config
+		path := m.managedConfigurationPath(config)
+		if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
+			b.Fatal(err)
+		}
+		if err := os.WriteFile(path, data, 0600); err != nil {
+			b.Fatal(err)
+		}
+	}
+	for b.Loop() {
+		inputs, err := m.configurationInputs()
+		if err != nil || len(inputs.paths) != len(m.managedConfigs) {
+			b.Fatal(len(inputs.paths), err)
+		}
+	}
+}
+
 func BenchmarkConfigRead(b *testing.B) {
 	for _, layers := range []int{1, 512} {
 		b.Run(fmt.Sprint(layers), func(b *testing.B) {
