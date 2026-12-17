@@ -454,6 +454,6 @@ func deviceID(path string) (string, error) {
 	return host.DeviceID(path)
 }
 
-func fileSignature(path string) (string, error) {
+func fileSignature(path string) (platform.FileSignature, error) {
 	return host.FileSignature(path)
 }

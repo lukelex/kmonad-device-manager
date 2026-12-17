@@ -22,6 +22,13 @@ var (
 	ErrKMonadOutputUnavailable = errors.New("KMonad output is unavailable on this platform")
 )
 
+// FileSignature contains the metadata compared across a configuration read.
+type FileSignature struct {
+	Device, Inode  uint64
+	Modified, Size int64
+	Mode           os.FileMode
+}
+
 type Signal uint8
 
 const (
@@ -143,7 +150,7 @@ type System interface {
 	UinputModuleLoaded() bool
 	WorldWritable(path string) (bool, error)
 	DeviceID(path string) (string, error)
-	FileSignature(path string) (string, error)
+	FileSignature(path string) (FileSignature, error)
 	InGroup(name string) bool
 	ListKeyboards() ([]KeyboardDevice, error)
 	KeyboardParent(KeyboardDevice) USBKeyboardParent

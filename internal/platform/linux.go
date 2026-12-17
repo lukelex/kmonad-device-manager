@@ -287,22 +287,19 @@ func (defaultSystem) DeviceID(path string) (string, error) {
 	return strconv.FormatUint(uint64(stat.Rdev), 10), nil
 }
 
-func (defaultSystem) FileSignature(path string) (string, error) {
+func (defaultSystem) FileSignature(path string) (FileSignature, error) {
 	info, err := os.Stat(path)
 	if err != nil {
-		return "", err
+		return FileSignature{}, err
 	}
 	stat, ok := info.Sys().(*syscall.Stat_t)
 	if !ok {
-		return "", fmt.Errorf("unsupported file stat")
+		return FileSignature{}, fmt.Errorf("unsupported file stat")
 	}
-	var buf [96]byte
-	data := strconv.AppendUint(buf[:0], uint64(stat.Dev), 10)
-	data = strconv.AppendUint(append(data, ':'), uint64(stat.Ino), 10)
-	data = strconv.AppendInt(append(data, ':'), info.ModTime().UnixNano(), 10)
-	data = strconv.AppendInt(append(data, ':'), info.Size(), 10)
-	data = strconv.AppendUint(append(data, ':'), uint64(info.Mode()), 10)
-	return string(data), nil
+	return FileSignature{
+		Device: uint64(stat.Dev), Inode: uint64(stat.Ino),
+		Modified: info.ModTime().UnixNano(), Size: info.Size(), Mode: info.Mode(),
+	}, nil
 }
 
 func (defaultSystem) InGroup(name string) bool {

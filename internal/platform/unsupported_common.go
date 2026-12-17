@@ -64,8 +64,8 @@ func (unsupportedSystem) UinputDevice() string                         { return 
 func (unsupportedSystem) UinputModuleLoaded() bool                     { return false }
 func (unsupportedSystem) WorldWritable(string) (bool, error)           { return false, unsupported() }
 func (unsupportedSystem) DeviceID(string) (string, error)              { return "", unsupported() }
-func (unsupportedSystem) FileSignature(string) (string, error) {
-	return "", unsupported()
+func (unsupportedSystem) FileSignature(string) (FileSignature, error) {
+	return FileSignature{}, unsupported()
 }
 func (unsupportedSystem) InGroup(string) bool                             { return false }
 func (unsupportedSystem) ListKeyboards() ([]KeyboardDevice, error)        { return nil, unsupported() }
