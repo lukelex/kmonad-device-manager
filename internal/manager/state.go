@@ -324,23 +324,47 @@ func readFileLimited(path string, maxBytes int64) ([]byte, error) {
 }
 
 func deviceFileFromData(data []byte) (string, error) {
-	tokens, err := tokenizeConfig(data)
+	// Track the prefix input ( device-file, but keep scanning after a match
+	// so malformed strings later in the file still reject the whole input.
+	var device string
+	matched := 0
+	err := scanConfig(data, func(kind byte, symbol []byte, quoted string) {
+		switch {
+		case matched == 4:
+			return
+		case kind == 's' && string(symbol) == "input":
+			matched = 1
+		case matched == 1 && kind == '(':
+			matched = 2
+		case matched == 2 && kind == 's' && string(symbol) == "device-file":
+			matched = 3
+		case matched == 3 && kind == 'q':
+			device, matched = quoted, 4
+		default:
+			matched = 0
+		}
+	})
 	if err != nil {
 		return "", err
 	}
-	for i := 0; i+3 < len(tokens); i++ {
-		if tokens[i].kind == 's' && tokens[i].value == "input" &&
-			tokens[i+1].kind == '(' &&
-			tokens[i+2].kind == 's' && tokens[i+2].value == "device-file" &&
-			tokens[i+3].kind == 'q' {
-			return tokens[i+3].value, nil
-		}
-	}
-	return "", nil
+	return device, nil
 }
 
 func tokenizeConfig(data []byte) ([]configToken, error) {
 	tokens := make([]configToken, 0)
+	err := scanConfig(data, func(kind byte, symbol []byte, value string) {
+		if kind == 's' {
+			value = string(symbol)
+		}
+		tokens = append(tokens, configToken{kind: kind, value: value})
+	})
+	if err != nil {
+		return nil, err
+	}
+	return tokens, nil
+}
+
+func scanConfig(data []byte, emit func(byte, []byte, string)) error {
 	for i := 0; i < len(data); {
 		switch data[i] {
 		case ';':
@@ -350,7 +374,7 @@ func tokenizeConfig(data []byte) ([]configToken, error) {
 		case ' ', '\t', '\r', '\n':
 			i++
 		case '(', ')':
-			tokens = append(tokens, configToken{kind: data[i]})
+			emit(data[i], nil, "")
 			i++
 		case '"':
 			start := i
@@ -365,26 +389,26 @@ func tokenizeConfig(data []byte) ([]configToken, error) {
 					i++
 					value, err := strconv.Unquote(string(data[start:i]))
 					if err != nil {
-						return nil, fmt.Errorf("invalid quoted string: %w", err)
+						return fmt.Errorf("invalid quoted string: %w", err)
 					}
-					tokens = append(tokens, configToken{kind: 'q', value: value})
+					emit('q', nil, value)
 					closed = true
 					break
 				}
 				i++
 			}
 			if !closed {
-				return nil, fmt.Errorf("unterminated quoted string")
+				return fmt.Errorf("unterminated quoted string")
 			}
 		default:
 			start := i
 			for i < len(data) && !strings.ContainsRune("();\t\r\n ", rune(data[i])) {
 				i++
 			}
-			tokens = append(tokens, configToken{kind: 's', value: string(data[start:i])})
+			emit('s', data[start:i], "")
 		}
 	}
-	return tokens, nil
+	return nil
 }
 
 func deviceReady(path string) bool {

@@ -20,6 +20,32 @@ func BenchmarkDeviceExtraction(b *testing.B) {
 	}
 }
 
+func FuzzDeviceExtraction(f *testing.F) {
+	f.Add(`input input (device-file "first") input (device-file "second")`)
+	f.Add(`input (device-file "") input (device-file "second")`)
+	f.Add(`input (device-file "valid") "unterminated`)
+	f.Add("input ; comment\n(device-file \"a\\tb\")")
+	f.Fuzz(func(t *testing.T, text string) {
+		data := []byte(text)
+		tokens, err := tokenizeConfig(data)
+		got, gotErr := deviceFileFromData(data)
+		if fmt.Sprint(err) != fmt.Sprint(gotErr) {
+			t.Fatalf("error %v, want %v", gotErr, err)
+		}
+		want := ""
+		for i := 0; i+3 < len(tokens); i++ {
+			if tokens[i] == (configToken{'s', "input"}) && tokens[i+1].kind == '(' &&
+				tokens[i+2] == (configToken{'s', "device-file"}) && tokens[i+3].kind == 'q' {
+				want = tokens[i+3].value
+				break
+			}
+		}
+		if got != want {
+			t.Fatalf("device %q, want %q", got, want)
+		}
+	})
+}
+
 func BenchmarkReplayTail(b *testing.B) {
 	m := &manager{}
 	for range maxRetainedEvents + 3 {
