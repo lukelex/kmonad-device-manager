@@ -1,15 +1,61 @@
 package manager
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/lukelex/kmonad-device-manager/internal/platform"
 )
+
+func TestOwnerPollingDuringReadTraffic(t *testing.T) {
+	m := testManager(t, t.TempDir(), fakeKMonad(t))
+	previous := listKeyboards
+	defer func() { listKeyboards = previous }()
+	var reads atomic.Int64
+	progress := make(chan struct{}, 1)
+	listKeyboards = func() ([]platform.KeyboardDevice, error) {
+		if reads.Load() >= managerCommandQueueSize {
+			select {
+			case progress <- struct{}{}:
+			default:
+			}
+		}
+		return nil, nil
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	var workers sync.WaitGroup
+	defer func() {
+		cancel()
+		workers.Wait()
+	}()
+	workers.Go(func() { m.run(ctx, 10*time.Millisecond) })
+	for range 8 {
+		workers.Go(func() {
+			for ctx.Err() == nil {
+				result := m.submitCommand(ctx, func(context.Context, *manager) commandResult {
+					reads.Add(1)
+					return commandResult{followUp: noFollowUp}
+				})
+				if result.err != nil && ctx.Err() == nil {
+					t.Errorf("read failed: %v", result.err)
+					return
+				}
+			}
+		})
+	}
+	select {
+	case <-progress:
+	case <-ctx.Done():
+		t.Fatalf("polling stalled under load after %d reads", reads.Load())
+	}
+}
 
 func BenchmarkDeviceExtraction(b *testing.B) {
 	data := []byte(`input (device-file "/dev/null")` + strings.Repeat("\n(deflayer base a b c d e f g h)", 512))
