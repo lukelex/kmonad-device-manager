@@ -386,7 +386,8 @@ func tokenizeConfig(data []byte) ([]configToken, error) {
 }
 
 // A true result from emit means only lexical errors matter from here on.
-func scanConfig(data []byte, emit func(byte, []byte, string) bool) error {
+func scanConfig[T string | []byte](data T, emit func(byte, T, string) bool) error {
+	var empty T
 	for i := 0; i < len(data); {
 		switch data[i] {
 		case ';':
@@ -396,7 +397,7 @@ func scanConfig(data []byte, emit func(byte, []byte, string) bool) error {
 		case ' ', '\t', '\r', '\n':
 			i++
 		case '(', ')':
-			emit(data[i], nil, "")
+			emit(data[i], empty, "")
 			i++
 		case '"':
 			start := i
@@ -415,7 +416,7 @@ func scanConfig(data []byte, emit func(byte, []byte, string) bool) error {
 					}
 					// Only quoted strings can fail lexing. If another quote
 					// exists, keep scanning with normal comment and token rules.
-					if emit('q', nil, value) && bytes.IndexByte(data[i:], '"') < 0 {
+					if emit('q', empty, value) && bytes.IndexByte([]byte(data[i:]), '"') < 0 {
 						return nil
 					}
 					closed = true

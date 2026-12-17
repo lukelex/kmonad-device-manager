@@ -70,9 +70,9 @@ func (m *manager) renderManagedConfigurationWithSourceMap(model ManagedConfigura
 
 func containsManagerOwnedConfiguration(behavior string) bool {
 	found := false
-	err := scanConfig([]byte(behavior), func(kind byte, symbol []byte, _ string) bool {
+	err := scanConfig(behavior, func(kind byte, symbol string, _ string) bool {
 		if kind == 's' {
-			switch string(symbol) {
+			switch symbol {
 			case "defcfg", "device-file", "uinput-sink":
 				found = true
 			}
