@@ -20,6 +20,20 @@ func BenchmarkDeviceExtraction(b *testing.B) {
 	}
 }
 
+func TestDeviceExtractionAllocationGrowth(t *testing.T) {
+	allocations := func(layers int) float64 {
+		data := []byte(`input (device-file "/dev/null")` + strings.Repeat("\n(deflayer base a b c)", layers))
+		return testing.AllocsPerRun(10, func() {
+			if device, err := deviceFileFromData(data); err != nil || device != "/dev/null" {
+				t.Fatal(device, err)
+			}
+		})
+	}
+	if small, large := allocations(1), allocations(512); large > small+2 {
+		t.Fatalf("allocations grew with unrelated layers: %.0f to %.0f", small, large)
+	}
+}
+
 func FuzzDeviceExtraction(f *testing.F) {
 	f.Add(`input input (device-file "first") input (device-file "second")`)
 	f.Add(`input (device-file "") input (device-file "second")`)
