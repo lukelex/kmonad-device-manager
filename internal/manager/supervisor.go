@@ -223,7 +223,7 @@ func (m *manager) reconcile(now time.Time) []statusConfig {
 			delete(m.duplicates, config)
 		}
 	}
-	return m.writeStatus()
+	return m.writeStatusWithNames(names)
 }
 
 func (m *manager) takePrevalidated(config, signature string) *validatedConfig {

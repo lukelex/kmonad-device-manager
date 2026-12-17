@@ -17,6 +17,10 @@ import (
 )
 
 func (m *manager) writeStatus() []statusConfig {
+	return m.writeStatusWithNames(nil)
+}
+
+func (m *manager) writeStatusWithNames(names claimNames) []statusConfig {
 	if m.statusPath == "" {
 		return nil
 	}
@@ -30,7 +34,9 @@ func (m *manager) writeStatus() []statusConfig {
 	if len(configs) > 0 {
 		status.Configurations = make([]statusConfig, 0, len(configs))
 	}
-	names := m.claimNames()
+	if names == nil {
+		names = m.claimNames()
+	}
 	owners := make(map[string]int, len(m.states))
 	for _, state := range m.states {
 		owners[state.deviceID]++
@@ -80,7 +86,12 @@ func (m *manager) writeStatus() []statusConfig {
 					item.Reason = "process ownership or health check failed"
 				}
 				item.ProcessID = state.process.pid
-				item.ProcessStart = processStartTime(item.ProcessID)
+				// Healthy means ownership just verified this exact start tick.
+				// Still report the observed tick for an unowned or exited PID.
+				item.ProcessStart = state.process.startTick
+				if !item.Healthy {
+					item.ProcessStart = processStartTime(item.ProcessID)
+				}
 				item.ProcessGroupID = state.process.processGroupID
 				item.LaunchPath = state.process.launchPath
 			} else if time.Now().Before(state.retryAfter) {
