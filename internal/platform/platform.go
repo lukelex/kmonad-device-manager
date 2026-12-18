@@ -66,6 +66,11 @@ type ChildProcess interface {
 	Wait() error
 }
 
+// ResourcePolicy attaches configured isolation to a newly started mapping.
+// A nil policy means no isolation was requested. A successful attachment
+// returns a release function owned by the supervisor until child teardown.
+type ResourcePolicy func(name string, pid int) (release func() error, err error)
+
 type ProcessInfo struct {
 	Handle    ProcessHandle
 	StartTick uint64
@@ -189,8 +194,7 @@ type System interface {
 	SignalProcessGroup(groupID int, signal Signal) error
 	SignalProcessHandle(handle ProcessHandle, signal Signal) error
 	SignalProcess(pid int, signal Signal) error
-	ConfigureCgroup(root, name string, pid int, memoryMax, cpuMax string) (string, error)
-	CleanupCgroup(path string) error
+	ResourcePolicy() ResourcePolicy
 	UserServiceStatus(name string) (available, enabled, active bool)
 	ListenAPISocket(path string) (APIListener, error)
 

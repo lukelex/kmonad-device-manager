@@ -61,7 +61,7 @@ func TestConfigureCgroupCleansEachFailedFileOperation(t *testing.T) {
 				}
 				return nil
 			}
-			if _, err := (defaultSystem{}).ConfigureCgroup(root, "keyboard.kbd", 1234, "64M", "50000 100000"); err == nil {
+			if _, err := (defaultSystem{}).configureCgroup(root, "keyboard.kbd", 1234, "64M", "50000 100000"); err == nil {
 				t.Fatal("injected cgroup failure unexpectedly succeeded")
 			}
 			if _, err := os.Stat(filepath.Join(root, "keyboard.kbd")); !os.IsNotExist(err) {
@@ -383,5 +383,59 @@ func TestContainsKeyCodeMatchesOnlyRequestedCode(t *testing.T) {
 	binary.NativeEndian.PutUint32(event[timevalSize+4:], 1)
 	if containsKeyCode(event, timevalSize, KeyA) || containsKeypress(event, timevalSize) {
 		t.Fatal("a non-key event was treated as a keypress")
+	}
+}
+
+func TestAttachProcessCgroupWritesLimitsAndPID(t *testing.T) {
+	root := t.TempDir()
+	child := filepath.Join(root, "keyboard.kbd")
+	if err := os.Mkdir(child, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"memory.max", "cpu.max", "cgroup.procs"} {
+		if err := os.WriteFile(filepath.Join(child, name), nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Setenv("KMONAD_CGROUP_ROOT", root)
+	t.Setenv("KMONAD_PROCESS_MEMORY_MAX", "64M")
+	t.Setenv("KMONAD_PROCESS_CPU_MAX", "50000 100000")
+	if _, err := Default().ResourcePolicy()("keyboard.kbd", 1234); err != nil {
+		t.Fatal(err)
+	}
+	for name, expected := range map[string]string{"memory.max": "64M\n", "cpu.max": "50000 100000\n", "cgroup.procs": "1234\n"} {
+		data, err := os.ReadFile(filepath.Join(child, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if string(data) != expected {
+			t.Fatalf("%s: expected %q, got %q", name, expected, data)
+		}
+	}
+}
+
+func TestAttachProcessCgroupCleansPartialSetup(t *testing.T) {
+	root := t.TempDir()
+	t.Setenv("KMONAD_CGROUP_ROOT", root)
+	t.Setenv("KMONAD_PROCESS_MEMORY_MAX", "64M")
+	path := filepath.Join(root, "keyboard.kbd")
+	if _, err := Default().ResourcePolicy()("keyboard.kbd", 1234); err == nil {
+		t.Fatal("partial cgroup setup unexpectedly succeeded")
+	}
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
+		t.Fatalf("partial cgroup was not removed: %v", err)
+	}
+}
+
+func TestCleanupCgroupRefusesNonemptyCgroup(t *testing.T) {
+	path := t.TempDir()
+	if err := os.WriteFile(filepath.Join(path, "cgroup.procs"), []byte("1234\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := (defaultSystem{}).cleanupCgroup(path); err == nil {
+		t.Fatal("nonempty cgroup was removed")
+	}
+	if _, err := os.Stat(path); err != nil {
+		t.Fatalf("nonempty cgroup disappeared: %v", err)
 	}
 }

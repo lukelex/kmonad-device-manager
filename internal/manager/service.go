@@ -31,9 +31,7 @@ type settings struct {
 	watchdogTimeoutRaw string
 	metricsAddr        string
 	metricsAllowRemote bool
-	cgroupRoot         string
-	processMemoryMax   string
-	processCPUQuota    string
+	resourcePolicy     platform.ResourcePolicy
 	pollInterval       time.Duration
 	stopTimeout        time.Duration
 	dryRunTimeout      time.Duration
@@ -43,17 +41,17 @@ type settings struct {
 }
 
 type processState struct {
-	child          platform.ChildProcess
-	pid            int
-	pidfd          platform.ProcessHandle
-	done           chan struct{}
-	exitResult     chan error
-	startedAt      time.Time
-	startTick      uint64
-	processGroupID int
-	launchPath     string
-	unhealthySince time.Time
-	cgroupPath     string
+	child            platform.ChildProcess
+	pid              int
+	pidfd            platform.ProcessHandle
+	done             chan struct{}
+	exitResult       chan error
+	startedAt        time.Time
+	startTick        uint64
+	processGroupID   int
+	launchPath       string
+	unhealthySince   time.Time
+	releaseResources func() error
 }
 
 type configState struct {
@@ -113,9 +111,7 @@ type manager struct {
 	stopTimeout           time.Duration
 	dryRunTimeout         time.Duration
 	watchdogTimeout       time.Duration
-	cgroupRoot            string
-	processMemoryMax      string
-	processCPUQuota       string
+	resourcePolicy        platform.ResourcePolicy
 	statusPath            string
 	maxConfigs            int
 	maxConfigBytes        int64

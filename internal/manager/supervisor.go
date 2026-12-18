@@ -182,9 +182,7 @@ func (m *manager) reconcile(now time.Time) []statusConfig {
 					logConfigEvent("process_exited", config, "KMonad process exited", map[string]any{"error": exitErr.Error()})
 				}
 				signalProcessGroup(process, platform.SignalKill)
-				if err := cleanupCgroup(process.cgroupPath); err != nil {
-					logConfigEvent("cgroup_cleanup_failed", config, "failed to remove KMonad cgroup", map[string]any{"error": err.Error()})
-				}
+				releaseProcessResources(config, process)
 				closeProcessFD(process)
 				cleanupLaunchSnapshot(config, process)
 				state.process = nil
@@ -305,21 +303,21 @@ func (m *manager) startConfig(config string, state *configState, now time.Time, 
 		return
 	}
 	process := newProcessState(child)
-	if err := m.attachProcessCgroup(config, process.pid); err != nil {
-		logConfigEvent("cgroup_attach_failed", config, "failed to isolate KMonad process", map[string]any{"error": err.Error()})
-		signalProcess(process, platform.SignalKill)
-		_ = child.Wait()
-		closeProcessFD(process)
-		m.failures.Add(1)
-		m.scheduleRetry(config, state, now, "cgroup attach failed: "+err.Error())
-		return
+	if m.resourcePolicy != nil {
+		process.releaseResources, err = m.resourcePolicy(filepath.Base(config), process.pid)
+		if err != nil {
+			logConfigEvent("resource_attach_failed", config, "failed to isolate KMonad process", map[string]any{"error": err.Error()})
+			signalProcess(process, platform.SignalKill)
+			_ = child.Wait()
+			closeProcessFD(process)
+			m.failures.Add(1)
+			m.scheduleRetry(config, state, now, "resource isolation failed: "+err.Error())
+			return
+		}
 	}
 	process.done = make(chan struct{})
 	process.exitResult = make(chan error, 1)
 	process.startedAt = now
-	if m.cgroupRoot != "" {
-		process.cgroupPath = filepath.Join(m.cgroupRoot, filepath.Base(config))
-	}
 	process.launchPath = validation.launchPath
 	state.process = process
 	cleanupValidation = false
@@ -351,13 +349,14 @@ func (m *manager) validateConfigSnapshot(config, device, signature string, data 
 	return validation, nil
 }
 
-func (m *manager) attachProcessCgroup(config string, pid int) error {
-	_, err := host.ConfigureCgroup(m.cgroupRoot, filepath.Base(config), pid, m.processMemoryMax, m.processCPUQuota)
-	return err
-}
-
-func cleanupCgroup(path string) error {
-	return host.CleanupCgroup(path)
+func releaseProcessResources(config string, process *processState) {
+	if process.releaseResources == nil {
+		return
+	}
+	if err := process.releaseResources(); err != nil {
+		logConfigEvent("resource_cleanup_failed", config, "failed to release KMonad process resources", map[string]any{"error": err.Error()})
+	}
+	process.releaseResources = nil
 }
 
 func (m *manager) dryRun(config string) error {
@@ -481,9 +480,7 @@ func (m *manager) stopProcess(config string, state *configState, deadline time.T
 		state.process = nil
 		closeProcessFD(process)
 		cleanupLaunchSnapshot(config, process)
-		if err := cleanupCgroup(process.cgroupPath); err != nil {
-			logConfigEvent("cgroup_cleanup_failed", config, "failed to remove KMonad cgroup", map[string]any{"error": err.Error()})
-		}
+		releaseProcessResources(config, process)
 		transitionPhase(state, phaseStopped)
 		return
 	}
@@ -496,17 +493,13 @@ func (m *manager) stopProcess(config string, state *configState, deadline time.T
 		state.process = nil
 		closeProcessFD(process)
 		cleanupLaunchSnapshot(config, process)
-		if err := cleanupCgroup(process.cgroupPath); err != nil {
-			logConfigEvent("cgroup_cleanup_failed", config, "failed to remove KMonad cgroup", map[string]any{"error": err.Error()})
-		}
+		releaseProcessResources(config, process)
 		return
 	}
 	state.process = nil
 	closeProcessFD(process)
 	cleanupLaunchSnapshot(config, process)
-	if err := cleanupCgroup(process.cgroupPath); err != nil {
-		logConfigEvent("cgroup_cleanup_failed", config, "failed to remove KMonad cgroup", map[string]any{"error": err.Error()})
-	}
+	releaseProcessResources(config, process)
 	transitionPhase(state, phaseStopped)
 }
 

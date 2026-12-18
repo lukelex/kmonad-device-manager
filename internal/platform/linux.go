@@ -877,7 +877,22 @@ func (defaultSystem) SignalProcess(pid int, signal Signal) error {
 	return nil
 }
 
-func (defaultSystem) ConfigureCgroup(root, name string, pid int, memoryMax, cpuMax string) (string, error) {
+func (system defaultSystem) ResourcePolicy() ResourcePolicy {
+	root := os.Getenv("KMONAD_CGROUP_ROOT")
+	if root == "" {
+		return nil
+	}
+	memory, cpu := os.Getenv("KMONAD_PROCESS_MEMORY_MAX"), os.Getenv("KMONAD_PROCESS_CPU_MAX")
+	return func(name string, pid int) (func() error, error) {
+		path, err := system.configureCgroup(root, name, pid, memory, cpu)
+		if err != nil {
+			return nil, err
+		}
+		return func() error { return system.cleanupCgroup(path) }, nil
+	}
+}
+
+func (defaultSystem) configureCgroup(root, name string, pid int, memoryMax, cpuMax string) (string, error) {
 	if root == "" {
 		return "", nil
 	}
@@ -893,7 +908,7 @@ func (defaultSystem) ConfigureCgroup(root, name string, pid int, memoryMax, cpuM
 	completed := false
 	defer func() {
 		if !completed && created {
-			_ = (defaultSystem{}).CleanupCgroup(path)
+			_ = (defaultSystem{}).cleanupCgroup(path)
 		}
 	}()
 	for _, limit := range []struct {
@@ -925,7 +940,7 @@ func (defaultSystem) ConfigureCgroup(root, name string, pid int, memoryMax, cpuM
 	return path, nil
 }
 
-func (defaultSystem) CleanupCgroup(path string) error {
+func (defaultSystem) cleanupCgroup(path string) error {
 	if path == "" {
 		return nil
 	}

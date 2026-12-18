@@ -4,6 +4,11 @@ All notable changes to KMonad Device Manager are documented here.
 
 ## [Unreleased]
 
+### Changed
+
+- Process isolation failures now use `resource_attach_failed` and
+  `resource_cleanup_failed` log events instead of the `cgroup_` equivalents.
+
 ### Security
 
 - Local API clients now verify the server's user identity before sending requests.

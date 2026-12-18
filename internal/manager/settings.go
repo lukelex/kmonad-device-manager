@@ -36,9 +36,7 @@ func loadSettings() settings {
 		watchdogTimeoutRaw: valueOr("KMONAD_WATCHDOG_TIMEOUT", "60"),
 		metricsAddr:        os.Getenv("KMONAD_METRICS_ADDR"),
 		metricsAllowRemote: os.Getenv("KMONAD_METRICS_ALLOW_REMOTE") == "1",
-		cgroupRoot:         os.Getenv("KMONAD_CGROUP_ROOT"),
-		processMemoryMax:   os.Getenv("KMONAD_PROCESS_MEMORY_MAX"),
-		processCPUQuota:    os.Getenv("KMONAD_PROCESS_CPU_MAX"),
+		resourcePolicy:     host.ResourcePolicy(),
 	}
 	s.pollInterval = seconds(s.pollIntervalRaw)
 	s.stopTimeout = seconds(s.stopTimeoutRaw)

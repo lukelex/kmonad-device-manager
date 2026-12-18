@@ -1967,7 +1967,7 @@ func TestLoadSettingsReadsEnvironment(t *testing.T) {
 	t.Setenv("KMONAD_PROCESS_MEMORY_MAX", "64M")
 	t.Setenv("KMONAD_PROCESS_CPU_MAX", "50%")
 	s := loadSettings()
-	if s.configDir != "/tmp/kmonad" || s.kmonadCommand != "kmonad-test" || s.pollInterval != 3*time.Second || s.stopTimeout != 4*time.Second || s.dryRunTimeout != 5*time.Second || s.watchdogTimeout != 6*time.Second || s.maxConfigs != 7 || s.maxConfigBytes != 2048 || s.metricsAddr != "127.0.0.1:9090" || s.cgroupRoot != "/tmp/cgroup" || s.processMemoryMax != "64M" || s.processCPUQuota != "50%" {
+	if s.configDir != "/tmp/kmonad" || s.kmonadCommand != "kmonad-test" || s.pollInterval != 3*time.Second || s.stopTimeout != 4*time.Second || s.dryRunTimeout != 5*time.Second || s.watchdogTimeout != 6*time.Second || s.maxConfigs != 7 || s.maxConfigBytes != 2048 || s.metricsAddr != "127.0.0.1:9090" || s.resourcePolicy == nil {
 		t.Fatalf("unexpected settings: %#v", s)
 	}
 }
@@ -3004,62 +3004,6 @@ func TestWorkspaceAndSourceErrorsAreDistinguishable(t *testing.T) {
 	}
 }
 
-func TestAttachProcessCgroupWritesLimitsAndPID(t *testing.T) {
-	root := t.TempDir()
-	child := filepath.Join(root, "keyboard.kbd")
-	if err := os.Mkdir(child, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	for _, name := range []string{"memory.max", "cpu.max", "cgroup.procs"} {
-		if err := os.WriteFile(filepath.Join(child, name), nil, 0o600); err != nil {
-			t.Fatal(err)
-		}
-	}
-	m := testManager(t, t.TempDir(), fakeKMonad(t))
-	m.cgroupRoot = root
-	m.processMemoryMax = "64M"
-	m.processCPUQuota = "50000 100000"
-	if err := m.attachProcessCgroup(filepath.Join(m.configDir, "keyboard.kbd"), 1234); err != nil {
-		t.Fatal(err)
-	}
-	for name, expected := range map[string]string{"memory.max": "64M\n", "cpu.max": "50000 100000\n", "cgroup.procs": "1234\n"} {
-		data, err := os.ReadFile(filepath.Join(child, name))
-		if err != nil {
-			t.Fatal(err)
-		}
-		if string(data) != expected {
-			t.Fatalf("%s: expected %q, got %q", name, expected, data)
-		}
-	}
-}
-
-func TestAttachProcessCgroupCleansPartialSetup(t *testing.T) {
-	root := t.TempDir()
-	m := testManager(t, t.TempDir(), fakeKMonad(t))
-	m.cgroupRoot = root
-	m.processMemoryMax = "64M"
-	path := filepath.Join(root, "keyboard.kbd")
-	if err := m.attachProcessCgroup(filepath.Join(m.configDir, "keyboard.kbd"), 1234); err == nil {
-		t.Fatal("partial cgroup setup unexpectedly succeeded")
-	}
-	if _, err := os.Stat(path); !os.IsNotExist(err) {
-		t.Fatalf("partial cgroup was not removed: %v", err)
-	}
-}
-
-func TestCleanupCgroupRefusesNonemptyCgroup(t *testing.T) {
-	path := t.TempDir()
-	if err := os.WriteFile(filepath.Join(path, "cgroup.procs"), []byte("1234\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if err := cleanupCgroup(path); err == nil {
-		t.Fatal("nonempty cgroup was removed")
-	}
-	if _, err := os.Stat(path); err != nil {
-		t.Fatalf("nonempty cgroup disappeared: %v", err)
-	}
-}
-
 func TestAttachProcessCgroupIntegration(t *testing.T) {
 	root := os.Getenv("KMONAD_TEST_CGROUP_ROOT")
 	if root == "" {
@@ -3071,13 +3015,18 @@ func TestAttachProcessCgroupIntegration(t *testing.T) {
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
 	}
+	t.Setenv("KMONAD_CGROUP_ROOT", root)
+	release, err := host.ResourcePolicy()("keyboard.kbd", cmd.Process.Pid)
 	t.Cleanup(func() {
 		signalProcessID(cmd.Process.Pid, platform.SignalKill)
 		_ = cmd.Wait()
+		if release != nil {
+			if err := release(); err != nil {
+				t.Error(err)
+			}
+		}
 	})
-	m := testManager(t, t.TempDir(), command)
-	m.cgroupRoot = root
-	if err := m.attachProcessCgroup("keyboard.kbd", cmd.Process.Pid); err != nil {
+	if err != nil {
 		t.Fatalf("cannot attach process to delegated cgroup: %v", err)
 	}
 }

@@ -87,10 +87,7 @@ func (unsupportedSystem) StartedProcess(int) ProcessInfo                  { retu
 func (unsupportedSystem) SignalProcessGroup(int, Signal) error            { return unsupported() }
 func (unsupportedSystem) SignalProcessHandle(ProcessHandle, Signal) error { return unsupported() }
 func (unsupportedSystem) SignalProcess(int, Signal) error                 { return unsupported() }
-func (unsupportedSystem) ConfigureCgroup(string, string, int, string, string) (string, error) {
-	return "", unsupported()
-}
-func (unsupportedSystem) CleanupCgroup(string) error { return unsupported() }
+func (unsupportedSystem) ResourcePolicy() ResourcePolicy                  { return nil }
 func (unsupportedSystem) UserServiceStatus(string) (bool, bool, bool) {
 	return false, false, false
 }
