@@ -16,16 +16,27 @@ and [upstream dependencies](kmonad-platform-gaps.md).
   IOKit (cgo) or Raw Input identification, HID capability scans and named key
   probes. Reconciliation polls inventory and named product availability.
   `scope:all` and `scope:product:NAME` are not physical device IDs.
-- **Evidence:** [native CI at 1efbf06](https://github.com/lukelex/kmonad-device-manager/actions/runs/50280801674)
-  passed both desktop inventory jobs. That run predates desktop supervision,
-  observation and installation. `TestPortableDesktopService` exercises a real
+- **Evidence:** [shared desktop CI at abd256d](https://github.com/lukelex/kmonad-device-manager/actions/runs/50286833740)
+  passed all six jobs including both Mac architectures and Windows.
+  `TestPortableDesktopService` exercises a real
   child, invalid edits, adoption, conflicting claims, revisions, disable/enable,
   deletion, crash recovery without IPC and shutdown. `TestPortableApprovedLease`
   checks wrong-user and altered-content rejection and cleanup on disconnect.
-- **Release gates still open:** execute the new contracts on native runners,
+- **macOS lab:** `kdm_serial_lab` plus cgo enables serial rendering, adoption,
+  export and independent supervision for the [fork](kmonad-platform-gaps.md).
+  `TestPortableIndependentSerialRecovery` runs two real children with
+  synthetic keyboard inventory. The API fixture exercises two managed
+  revisions. Observed duplicate tuples are quarantined across restarts.
+  Standard desktop builds still expose shared supervision only.
+- **Packaging:** [desktop CI](https://github.com/lukelex/kmonad-device-manager/actions/runs/50301092846)
+  builds unsigned kits. Installer tests stage two versions from the same
+  source, use temporary user directories and intercept login registration.
+  They test binary replacement, state retention and repeated uninstall.
+  They do not exercise actual login sessions or upgrades from old schemas.
+- **Release gates still open:** complete native runner verification,
   test installation, upgrade, crash recovery, session switching, permissions
-  and real hardware, and verify signed distribution. Integrate exact selectors
-  once KM-MAC and KM-WIN specify their identity and disconnect contracts.
+  and [real hardware](../tests/acceptance/desktop.md), and verify signed
+  distribution. Windows still needs a proven exact input backend.
   Keep per-device capabilities disabled until those gates pass.
 
 ## Phase A — Improve the abstraction on Linux
