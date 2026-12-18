@@ -345,7 +345,7 @@ func (m *manager) startProbe(ctx context.Context, params probeStartParams) comma
 	if timeout < minProbeTimeout || timeout > maxProbeTimeout {
 		return commandResult{err: &apiError{Code: "invalid_request", Message: "timeout_ms must be between 1000 and 30000"}}
 	}
-	if m.probe != nil {
+	if m.probe != nil || (host.Features().SharedSupervision && m.identification != nil) {
 		return commandResult{err: &apiError{Code: "conflict", Message: "a probe session is already running"}}
 	}
 	target, platformID, apiErr := m.inputDeviceTarget(params.DeviceID)
@@ -457,7 +457,7 @@ func (m *manager) cancelProbeOperation(operationID string) commandResult {
 // probingDevice reports whether an interactive probe currently holds the given
 // node identity; reconciliation must keep its configurations paused while so.
 func (m *manager) probingDevice(platformID string) bool {
-	return m.probe != nil && m.probe.platformID == platformID
+	return m.probe != nil && (host.Features().SharedSupervision || m.probe.platformID == platformID)
 }
 
 func (m *manager) cancelProbe() {

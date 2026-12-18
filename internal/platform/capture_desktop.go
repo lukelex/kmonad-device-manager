@@ -18,6 +18,9 @@ func (s defaultSystem) Readiness() []ReadinessCheck {
 // A shared source is never a physical device ID. Use one collision domain
 // per session, including named sources, so a reload cannot race a global grab.
 func (s defaultSystem) DeviceID(target string) (string, error) {
+	if observable(target) {
+		return target, nil
+	}
 	form := s.KMonadForms().SharedInput
 	if target == form || (form == "iokit-name" && strings.HasPrefix(target, form+":") && len(target) > len(form)+1) {
 		return "shared-session", nil
@@ -26,6 +29,18 @@ func (s defaultSystem) DeviceID(target string) (string, error) {
 }
 
 func (s defaultSystem) DeviceAvailability(target string) DeviceAvailability {
+	if observable(target) {
+		devices, err := s.ListKeyboards()
+		if err != nil {
+			return DeviceInaccessible
+		}
+		for _, d := range devices {
+			if d.NodePath == target {
+				return d.Availability
+			}
+		}
+		return DeviceDisconnected
+	}
 	if _, err := s.DeviceID(target); err != nil {
 		return DeviceUnsupported
 	}

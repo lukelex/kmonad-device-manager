@@ -6,6 +6,8 @@ All notable changes to KMonad Device Manager are documented here.
 
 ### Added
 
+- Desktop identification and single-key probes use macOS IOKit or Windows Raw Input. Capability scans require a readable HID descriptor.
+
 - Experimental read-only `devices` inventory on macOS and Windows, including
   `--json` and `--tree` (standalone leaves when ancestry is unknown).
 - Experimental shared-input supervision on macOS and Windows for one external

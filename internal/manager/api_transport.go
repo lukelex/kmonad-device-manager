@@ -553,6 +553,10 @@ func handleSessionHello(request apiRequest, writer *apiResponseWriter, serverID,
 
 func sharedMethod(method string) bool {
 	switch method {
+	case "device.identify.start", "device.identify.cancel":
+		return host.Features().Identification
+	case "device.inputscan.get", "device.inputscan.probe", "device.inputscan.cancel":
+		return host.Features().InputScan
 	case "manager.get", "snapshot.get", "device.list", "configuration.list", "configuration.content.get", "events.subscribe", "operation.get":
 		return true
 	}

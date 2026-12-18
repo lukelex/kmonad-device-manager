@@ -140,3 +140,22 @@ func TestPortableSharedInput(t *testing.T) {
 		t.Fatalf("got %s %v", got, err)
 	}
 }
+
+func TestPortableSharedObservationPausesSession(t *testing.T) {
+	previous := host
+	host = sessionFixture{previous}
+	t.Cleanup(func() { host = previous })
+	m := &manager{identification: &identificationSession{platformID: "one physical device"}}
+	if !m.identifyingDevice("shared-session") {
+		t.Fatal("shared mapping would restart during identification")
+	}
+	m.identification = nil
+	m.probe = &probeSession{platformID: "one physical device"}
+	if !m.probingDevice("shared-session") {
+		t.Fatal("shared mapping would restart during a probe")
+	}
+	m.probe = nil
+	if m.probingDevice("shared-session") || m.identifyingDevice("shared-session") {
+		t.Fatal("mapping remains paused after cancellation")
+	}
+}

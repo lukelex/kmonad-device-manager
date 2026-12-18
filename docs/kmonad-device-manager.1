@@ -247,8 +247,8 @@ kmonad-device-manager ps --json
 .RI [ --tree ] " [" --json ]
 .PP
 List keyboard interfaces. On macOS and Windows, experimental read-only
-inventory lists present interfaces only. The status \fBunsupported\fR means
-the manager cannot map that interface. IDs may change after reconnect.
+inventory lists present interfaces only. Connected interfaces can be used for
+observation, not individual mapping. IDs may change after reconnect.
 With \fB--tree\fR, unknown USB ancestry produces standalone leaves. Linux also lists known disconnected
 devices. This command does not
 require the manager service to be running. It reports opaque manager device IDs,
@@ -384,6 +384,13 @@ The command exits 0 after a normal stream close or
 \fBmanager.resync_required\fR, 1 if the manager is unavailable or rejects the
 request, and 2 for invalid arguments.
 .SS IDENTIFY
+
+On desktop shared backends, identify and inputscan probe temporarily pause the
+shared mapping. Only one interactive observation may run at once. macOS needs
+an IOKit-enabled build and Input Monitoring. Windows requires a Raw Input
+interface. Scans need a readable HID descriptor; missing capabilities return
+an error rather than a guessed layout.
+
 .B kmonad-device-manager identify start
 .I DEVICE_ID
 .RI [ --timeout " SECONDS ] [ --json ]

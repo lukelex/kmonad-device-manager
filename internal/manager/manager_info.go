@@ -69,7 +69,7 @@ func managerLimitations() []FeatureLimitation {
 		}
 	}
 	return []FeatureLimitation{
-		{ID: "platform.linux_evdev_only", ReasonCode: ReasonPlatformUnsupported, Summary: "Only the Linux evdev backend is currently supported.", Remediation: "Use the manager on Linux with evdev input devices."},
+		{ID: "platform.linux_evdev_only", ReasonCode: ReasonPlatformUnsupported, Summary: "Per-device mappings currently require the Linux evdev backend.", Remediation: "Use the manager on Linux with evdev input devices."},
 		{ID: "input.device_file_only", ReasonCode: ReasonCandidateUnsupported, Summary: "Only KMonad device-file input targets are supported.", Remediation: "Use a device-file input or a manager-owned configuration model."},
 		{ID: "configuration.external_read_only", ReasonCode: ReasonConfigurationExternalReadOnly, Summary: "External configurations remain read-only until explicitly adopted.", Remediation: "Adopt a representable external configuration before editing it through the manager."},
 		{ID: "api.local_same_user_only", ReasonCode: ReasonOperationUnsupported, Summary: "The manager API is available only through the same-user local Unix socket.", Remediation: "Run a client as the manager user on the same host."},

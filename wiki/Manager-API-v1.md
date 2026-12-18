@@ -5,7 +5,10 @@ below are implemented on the Linux backend. Capability responses describe
 runtime availability. Experimental macOS (Unix socket) and Windows (local
 user-restricted named pipe) shared capture supports `manager.get`, `snapshot.get`,
 `device.list`, `configuration.list`, `configuration.content.get`, `operation.get`
-and `events.subscribe`. Device-bound methods return `operation_unsupported`.
+and `events.subscribe`. Check `manager.get` for `device_identification` and
+`device_input_scan` before using `device.identify.*` and `device.inputscan.*`.
+Interactive observation pauses the shared mapping for the session. A missing HID
+descriptor returns `temporary_unavailable`, not an inferred list of keys.
 The Linux transport and per-device contracts below apply to Linux.
 
 This specifies the local control plane between clients and

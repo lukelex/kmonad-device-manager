@@ -158,8 +158,8 @@ kmonad-device-manager devices [--tree] [--json]
 ```
 
 List keyboard interfaces. On macOS and Windows, experimental read-only
-inventory lists present interfaces only. `unsupported` means the manager
-cannot map that interface; IDs may change after reconnect. `--tree` lists standalone leaves when USB ancestry is unknown.
+inventory lists present interfaces only. Connected interfaces can be used for
+observation, not individual mapping. IDs may change after reconnect. `--tree` lists standalone leaves when USB ancestry is unknown.
 On Linux, the list includes known disconnected devices. The command does not
 require the manager service to be running. It reports opaque manager device IDs,
 display name, vendor, product, serial when available, availability, identity
@@ -280,6 +280,13 @@ The command exits 0 after a normal stream close or `manager.resync_required`,
 arguments.
 
 ## Identify
+
+On desktop shared backends, identify and inputscan probe temporarily pause the
+shared mapping. Only one interactive observation may run at once. macOS needs
+an IOKit-enabled build and Input Monitoring. Windows requires a Raw Input
+interface. Scans need a readable HID descriptor; missing capabilities return
+an error rather than a guessed layout.
+
 
 ```text
 kmonad-device-manager identify { start DEVICE_ID [--timeout SECONDS] | status OPERATION_ID | cancel OPERATION_ID } [--json]

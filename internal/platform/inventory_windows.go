@@ -8,7 +8,7 @@ import (
 )
 
 func (defaultSystem) Features() Features {
-	return Features{Description: "Windows SetupAPI", Discovery: true, SharedSupervision: true}
+	return Features{Description: "Windows SetupAPI", Discovery: true, SharedSupervision: true, Identification: true, InputScan: true}
 }
 
 func (defaultSystem) ListKeyboards() ([]KeyboardDevice, error) {
@@ -23,6 +23,7 @@ func (defaultSystem) ListKeyboards() ([]KeyboardDevice, error) {
 		return nil, err
 	}
 	defer set.Close()
+	raw := rawKeyboards()
 	var devices []KeyboardDevice
 	for index := 0; ; index++ {
 		info, err := set.EnumDeviceInfo(index)
@@ -44,9 +45,14 @@ func (defaultSystem) ListKeyboards() ([]KeyboardDevice, error) {
 				break
 			}
 		}
-		devices = append(devices, KeyboardDevice{
+		device := KeyboardDevice{
 			Identity: "pnp:" + strings.ToUpper(id), DisplayName: name,
 			Availability: DeviceUnsupported,
-		})
+		}
+		if path := raw[device.Identity]; path != "" {
+			device.NodePath = path
+			device.Availability = DeviceConnected
+		}
+		devices = append(devices, device)
 	}
 }

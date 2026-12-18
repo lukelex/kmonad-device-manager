@@ -12,6 +12,7 @@ import (
 type hidRegistryEntry struct {
 	ID                             uint64 `plist:"IORegistryEntryID"`
 	Product                        string
+	Transport                      string
 	VendorID, ProductID            uint64
 	PrimaryUsagePage, PrimaryUsage uint64
 	DeviceUsagePairs               []struct {
@@ -50,6 +51,7 @@ func registryKeyboards(data []byte) ([]KeyboardDevice, error) {
 			name = "Keyboard"
 		}
 		device := KeyboardDevice{
+			Virtual:  entry.Transport == "Virtual",
 			Identity: "ioreg:" + strconv.FormatUint(entry.ID, 10), DisplayName: name,
 			Availability: DeviceUnsupported,
 		}

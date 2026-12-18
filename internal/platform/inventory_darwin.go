@@ -7,7 +7,7 @@ import (
 )
 
 func (defaultSystem) Features() Features {
-	return Features{Description: "macOS IORegistry", Discovery: true, SharedSupervision: true}
+	return Features{Description: "macOS IORegistry", Discovery: true, SharedSupervision: true, Identification: hidObservation, InputScan: hidObservation}
 }
 
 func (defaultSystem) ListKeyboards() ([]KeyboardDevice, error) {
@@ -18,5 +18,12 @@ func (defaultSystem) ListKeyboards() ([]KeyboardDevice, error) {
 	if err != nil {
 		return nil, err
 	}
-	return registryKeyboards(data)
+	devices, err := registryKeyboards(data)
+	for i := range devices {
+		if observable(devices[i].Identity) && !devices[i].Virtual {
+			devices[i].NodePath = devices[i].Identity
+			devices[i].Availability = DeviceConnected
+		}
+	}
+	return devices, err
 }
