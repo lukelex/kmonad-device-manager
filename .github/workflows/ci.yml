@@ -18,6 +18,7 @@ jobs:
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
           go-version: stable
+          check-latest: true
       - run: go build ./cmd/kmonad-device-manager
       - run: go test -v -run '^TestPortable' ./...
       - name: Enumerate present keyboard interfaces
@@ -42,6 +43,7 @@ jobs:
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
           go-version: ${{ matrix.go }}
+          check-latest: true
           cache: true
       - name: Test with race detection
         run: go test -race ./...
