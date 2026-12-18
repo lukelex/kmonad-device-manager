@@ -16,7 +16,13 @@ type desktopClaims struct {
 func (m *manager) desktopClaims(paths []string, deadline time.Time) desktopClaims {
 	c := desktopClaims{wanted: make(map[string]string, len(paths)), running: make(map[string]string), established: make(map[string]string)}
 	for _, path := range paths {
-		target, _ := readDeviceFileWithLimit(path, m.maxConfigBytes)
+		// refreshInventory already parsed external files this cycle. This
+		// is only a plan: conflicts checks the independently read snapshot.
+		source, inspected := m.inventorySources[path]
+		target := source.device
+		if !inspected {
+			target, _ = readDeviceFileWithLimit(path, m.maxConfigBytes)
+		}
 		c.wanted[path] = target
 		// An unchanged exact owner keeps priority over rejected edits even
 		// while its child is absent. Never infer ownership on cold start.
