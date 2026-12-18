@@ -3,8 +3,9 @@
 package platform
 
 import (
-	"golang.org/x/sys/unix"
 	"path/filepath"
+
+	"golang.org/x/sys/unix"
 )
 
 // defaultSystem identifies macOS explicitly while its native backend remains

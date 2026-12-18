@@ -3,10 +3,13 @@
 package manager
 
 import (
+	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -23,6 +26,44 @@ type portableHost struct {
 }
 
 type portableChild struct{ exit chan error }
+
+type inventoryFixture struct{ unsupportedTestSystem }
+
+func (inventoryFixture) Features() platform.Features { return platform.Features{Discovery: true} }
+func (inventoryFixture) ListKeyboards() ([]platform.KeyboardDevice, error) {
+	return []platform.KeyboardDevice{
+		{Identity: "private-A", DisplayName: "Same", Availability: platform.DeviceUnsupported},
+		{Identity: "private-B", DisplayName: "Same", Availability: platform.DeviceUnsupported},
+	}, nil
+}
+
+func TestPortableInventoryWithoutService(t *testing.T) {
+	previous := host
+	host = inventoryFixture{unsupportedTestSystem{previous}}
+	t.Cleanup(func() { host = previous })
+	output := captureStdout(t, func() {
+		if code := Run(context.Background(), []string{"devices", "--json"}, "test"); code != 0 {
+			t.Fatalf("inventory exit %d", code)
+		}
+	})
+	var result deviceRegistryFile
+	if err := json.Unmarshal([]byte(output), &result); err != nil || len(result.Devices) != 2 || strings.Contains(output, "private-") {
+		t.Fatalf("unexpected inventory: %s", output)
+	}
+	if result.Devices[0].ID == result.Devices[1].ID || result.Devices[0].Availability != DeviceUnsupported {
+		t.Fatalf("misrepresented same-name keyboards: %s", output)
+	}
+	for _, args := range [][]string{{"devices", "--tree", "--json"}, {"--json"}} {
+		output := captureStderr(t, func() {
+			if code := Run(context.Background(), args, "test"); code != 2 {
+				t.Fatalf("unexpected exit %d", code)
+			}
+		})
+		if !strings.Contains(output, "unsupported_platform") {
+			t.Fatal(output)
+		}
+	}
+}
 
 type syntaxFixture struct{ platform.System }
 

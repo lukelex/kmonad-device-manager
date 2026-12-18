@@ -58,7 +58,8 @@ func (process testChildProcess) Wait() error { return process.command.Wait() }
 
 type unsupportedTestSystem struct{ platform.System }
 
-func (unsupportedTestSystem) Supported() bool { return false }
+func (unsupportedTestSystem) Supported() bool             { return false }
+func (unsupportedTestSystem) Features() platform.Features { return platform.Features{} }
 
 type outputUnavailableTestSystem struct{ platform.System }
 
@@ -1558,6 +1559,9 @@ func TestPublicCommandDocumentationSurfacesStayIndexed(t *testing.T) {
 		}
 	}
 	for name, data := range map[string][]byte{"GitHub Wiki": wiki, "man page": manual} {
+		if !bytes.Contains(data, []byte("macOS and Windows, experimental read-only")) {
+			t.Errorf("%s is missing standalone desktop inventory limits", name)
+		}
 		if !bytes.Contains(data, []byte("devices --tree --json")) {
 			t.Errorf("%s is missing the device tree example", name)
 		}

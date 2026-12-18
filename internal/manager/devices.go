@@ -10,6 +10,7 @@ import (
 	"sort"
 	"strings"
 	"text/tabwriter"
+	"unicode"
 
 	"github.com/lukelex/kmonad-device-manager/internal/platform"
 )
@@ -299,6 +300,25 @@ func opaqueDeviceID(identity string) string {
 	return "dev_" + hex.EncodeToString(digest[:16])
 }
 
+// Inventory-only adapters cannot reconcile configurations or persist claims.
+// Query the host directly so a failed scan never looks like an empty registry.
+func showPresentDevices(jsonOutput bool) int {
+	devices, err := discoverDevices()
+	if err != nil {
+		writeCLIError(os.Stderr, jsonOutput, "discovery_failed", "could not enumerate keyboard interfaces")
+		return 1
+	}
+	for i := range devices {
+		devices[i].DisplayName = strings.Map(func(r rune) rune {
+			if unicode.IsControl(r) {
+				return ' '
+			}
+			return r
+		}, devices[i].DisplayName)
+	}
+	return printDevices(devices, jsonOutput)
+}
+
 func showDevices(jsonOutput bool) int {
 	base, err := runtimeDir()
 	if err != nil {
@@ -312,7 +332,10 @@ func showDevices(jsonOutput bool) int {
 	}
 	m.loadDeviceRegistry()
 	m.refreshDevices()
-	devices := m.deviceList()
+	return printDevices(m.deviceList(), jsonOutput)
+}
+
+func printDevices(devices []Device, jsonOutput bool) int {
 	if jsonOutput {
 		if err := json.NewEncoder(os.Stdout).Encode(map[string]any{"devices": devices}); err != nil {
 			writeCLIError(os.Stderr, true, "output_failed", err.Error())

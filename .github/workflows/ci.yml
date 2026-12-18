@@ -20,6 +20,8 @@ jobs:
           go-version: stable
       - run: go build ./cmd/kmonad-device-manager
       - run: go test -v -run '^TestPortable' ./...
+      - name: Enumerate present keyboard interfaces
+        run: go run ./cmd/kmonad-device-manager devices --json
 
   test:
     strategy:

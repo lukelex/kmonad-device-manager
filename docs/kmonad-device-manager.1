@@ -91,8 +91,7 @@ syntax and remapping behavior are provided by KMonad.
 The service requires the Linux evdev backend. On an unsupported platform
 backend, it exits with a structured \fBunsupported_platform\fR error rather
 than simulating device or process-management capabilities. macOS and Windows
-are identified explicitly but remain unavailable until their separate native
-backends are complete.
+support standalone inventory but cannot run the service.
 .PP
 Configuration files are read transactionally. The manager validates each file
 with \fBkmonad --dry-run\fR, refuses insecure world-writable paths, prevents
@@ -244,7 +243,11 @@ kmonad-device-manager ps --json
 .B kmonad-device-manager devices
 .RI [ --tree ] " [" --json ]
 .PP
-List known keyboard-capable Linux input interfaces. This command does not
+List keyboard interfaces. On macOS and Windows, experimental read-only
+inventory lists present interfaces only. The status \fBunsupported\fR means
+the manager cannot map that interface. IDs may change after reconnect.
+The \fB--tree\fR option is Linux-only. Linux also lists known disconnected
+devices. This command does not
 require the manager service to be running. It reports opaque manager device IDs,
 available display metadata, availability, and stable reason codes, but never
 prints platform input paths. Availability is \fBconnected\fR,

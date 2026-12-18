@@ -4,6 +4,11 @@ All notable changes to KMonad Device Manager are documented here.
 
 ## [Unreleased]
 
+### Added
+
+- Experimental read-only `devices` inventory on macOS and Windows, including
+  `--json`. Mapping, the device tree and service mode still require Linux.
+
 ### Changed
 
 - Process isolation failures now use `resource_attach_failed` and

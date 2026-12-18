@@ -5,6 +5,22 @@ all three systems. Linux is the reference. Native configuration syntax,
 permissions and installation may differ. See the [audit](cross-os-discovery.md)
 and [upstream dependencies](kmonad-platform-gaps.md).
 
+## Implementation status
+
+- **Available for native testing:** `devices [--json]` queries IORegistry on
+  macOS and SetupAPI on Windows. This is a present-only inventory. It bypasses
+  configuration claims and persistence. Neither identity is a capture selector.
+- **Implemented behind the service gate:** instance locking, runtime locations,
+  snapshot directory protection, authenticated Unix sockets and Windows pipes.
+  Native CI exercises the portable contracts; cross-compilation alone is not
+  evidence that they work on hardware.
+- **Shared changes:** adapter feature and readiness reports, exact vs shared
+  input forms, optional process resource policy, readiness and watchdog hooks.
+  Portable fake-child tests cover validation, source edits, detach and cleanup.
+- **Remaining:** native key observation, child ownership and recovery,
+  durable managed state, login integration, installation, native acceptance
+  and full lifecycle coverage. Exact mapping also requires KM-MAC and KM-WIN.
+
 ## Phase A — Improve the abstraction on Linux
 
 Land each step as a reviewable change. Keep `platform.System` as the manager's

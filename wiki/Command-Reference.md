@@ -53,8 +53,8 @@ available keyboard. It watches configuration and device directories while
 retaining polling as a fallback. The process runs until `SIGINT` or `SIGTERM`;
 this is the invocation used by the supplied systemd user unit. It requires the
 Linux evdev backend and otherwise exits with the structured
-`unsupported_platform` error. macOS and Windows are identified explicitly but
-remain unavailable until their separate native backends are complete.
+`unsupported_platform` error. macOS and Windows support standalone inventory
+but cannot run the service.
 
 ### Options
 
@@ -152,7 +152,10 @@ kmonad-device-manager ps --json
 kmonad-device-manager devices [--tree] [--json]
 ```
 
-List known keyboard-capable Linux input interfaces. The command does not
+List keyboard interfaces. On macOS and Windows, experimental read-only
+inventory lists present interfaces only. `unsupported` means the manager
+cannot map that interface; IDs may change after reconnect. `--tree` is Linux-only.
+On Linux, the list includes known disconnected devices. The command does not
 require the manager service to be running. It reports opaque manager device IDs,
 display name, vendor, product, serial when available, availability, identity
 stability, and a reason code; it never prints platform input paths. Availability

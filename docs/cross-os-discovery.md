@@ -20,7 +20,10 @@ Run [`kmonad --dry-run <snapshot>`](https://github.com/kmonad/kmonad/blob/30b970
 - **Linux and Windows:** Upstream documents [64-bit Linux and Windows downloads with uneven release availability](https://github.com/kmonad/kmonad/blob/30b9705fb56059483969624d58cad077d5c62300/doc/installation.md#L30-L36) and a [Windows source build](https://github.com/kmonad/kmonad/blob/30b9705fb56059483969624d58cad077d5c62300/doc/installation.md#L301-L338). Linux also needs input and uinput access; [upstream’s NixOS example grants both via groups](https://github.com/kmonad/kmonad/blob/30b9705fb56059483969624d58cad077d5c62300/doc/installation.md#L149-L175).
 - **macOS:** Match the [Karabiner virtual HID extension](https://github.com/kmonad/kmonad/blob/30b9705fb56059483969624d58cad077d5c62300/doc/installation.md#L339-L357) to the KMonad build. The [DriverKit instructions](https://github.com/kmonad/kmonad/blob/30b9705fb56059483969624d58cad077d5c62300/doc/installation.md#L413-L480) require activation and separate daemon startup from dext 4.0.0 onward. Upstream [requires root for KMonad and Input Monitoring approval for the launching app on Catalina and later](https://github.com/kmonad/kmonad/blob/30b9705fb56059483969624d58cad077d5c62300/doc/installation.md#L481-L492). A user-session launcher alone is insufficient.
 
-## Manager audit (2026-12-18)
+## Manager audit (2026-12-18, before porting)
+
+This section records the starting point. For current support see the
+[README](../README.md#os-support) and [implementation status](manager-platform-plan.md#implementation-status).
 
 **Linux is the only working runtime.** On macOS and Windows, help, version and
 completion bypass the platform gate. Doctor reports the unsupported host.

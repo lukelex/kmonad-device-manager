@@ -23,11 +23,11 @@ This is a companion service, not a KMonad replacement. All remapping behavior an
 | OS | Device Manager | KMonad input selection |
 | --- | --- | --- |
 | Linux | Supported: discovery, hotplug, supervision, CLI and local API | Individual keyboards via evdev |
-| macOS | Builds, but no device commands, supervision or API | All keyboards or by product name; identical names share a mapping |
-| Windows | Builds, but no device commands, supervision or API | All keyboards together |
+| macOS | Experimental `devices` inventory only; no supervision or API | All keyboards or by product name |
+| Windows | Experimental `devices` inventory only; no supervision or API | All keyboards together |
 
-On macOS and Windows, help, version and completions work; `--doctor` reports
-the unsupported platform. See the [porting plan](docs/manager-platform-plan.md).
+On macOS and Windows, `devices --json` lists present interfaces as `unsupported`
+for mapping. `--tree` is Linux-only. See the [porting plan](docs/manager-platform-plan.md).
 
 ## How it works
 

@@ -103,7 +103,7 @@ var commandHelp = []cliCommandHelp{
 		Name:        "devices",
 		Invocation:  "kmonad-device-manager devices [--tree] [--json]",
 		Summary:     "List known physical keyboard interfaces.",
-		Description: "Enumerate known keyboard-capable Linux input interfaces. Device IDs are opaque manager identifiers; platform input paths are never displayed. This command does not require the manager service to be running. Availability is connected, disconnected, inaccessible, unsupported, or conflicting.",
+		Description: "List keyboard interfaces without a running service. Linux includes known disconnected devices. On macOS and Windows, experimental read-only inventory lists present interfaces only, marked unsupported for mapping. IDs may change after reconnect. --tree is Linux-only. Device IDs are opaque; platform paths are never displayed. Exit 0 on success, 1 on discovery or output failure, 2 on invalid usage or unsupported platform.",
 		Options:     []cliOptionHelp{{"--tree", "Show present keyboards grouped by physical USB parent, including USB interfaces with no keyboard input. Inputs without a known USB parent stand alone."}, jsonOptionHelp},
 		JSONOutput:  "Returns a devices array. Each device contains an opaque ID, display name, vendor, product, serial when available, availability, identity stability, configuration claim data, and a stable reason code. With --tree, returns parents with nested interfaces and keyboard IDs. Use the leaf keyboard ID for mapping.",
 		Examples: []string{
