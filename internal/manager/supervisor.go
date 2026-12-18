@@ -242,6 +242,9 @@ func (m *manager) reconcile(now time.Time) []statusConfig {
 			continue
 		}
 		m.startConfig(config, state, now, device, signature, data, validation)
+		if shared && state.process != nil && host.KMonadForms().IsBinding(device) {
+			m.desktopOwners[config] = device
+		}
 	}
 
 	for config := range m.states {

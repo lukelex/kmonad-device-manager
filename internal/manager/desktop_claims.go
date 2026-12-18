@@ -10,15 +10,21 @@ func desktopOverlap(a, b string) bool {
 }
 
 type desktopClaims struct {
-	wanted, running map[string]string
+	wanted, running, established map[string]string
 }
 
 func (m *manager) desktopClaims(paths []string, deadline time.Time) desktopClaims {
-	c := desktopClaims{make(map[string]string, len(paths)), make(map[string]string)}
+	c := desktopClaims{wanted: make(map[string]string, len(paths)), running: make(map[string]string), established: make(map[string]string)}
 	for _, path := range paths {
 		target, _ := readDeviceFileWithLimit(path, m.maxConfigBytes)
 		c.wanted[path] = target
+		// An unchanged exact owner keeps priority over rejected edits even
+		// while its child is absent. Never infer ownership on cold start.
+		if host.KMonadForms().IsBinding(target) && m.desktopOwners[path] == target {
+			c.established[path] = target
+		}
 	}
+	m.desktopOwners = c.established
 	for path, state := range m.states {
 		if state.process == nil {
 			continue
@@ -30,6 +36,9 @@ func (m *manager) desktopClaims(paths []string, deadline time.Time) desktopClaim
 		}
 		if processStillRunning(state.process) {
 			c.running[path] = state.process.inputTarget
+			if c.running[path] == c.wanted[path] && host.KMonadForms().IsBinding(c.running[path]) {
+				c.established[path] = c.running[path]
+			}
 		}
 	}
 	return c
@@ -48,6 +57,9 @@ func (c desktopClaims) conflicts(path, target string) bool {
 		if other != path && desktopOverlap(target, active) {
 			return true
 		}
+	}
+	if c.established[path] == target {
+		return false
 	}
 	for other, wanted := range c.wanted {
 		if other == path || (wanted == "" && host.KMonadForms().IsBinding(target)) {

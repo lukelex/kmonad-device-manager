@@ -93,6 +93,28 @@ func TestPortableIndependentSerialRecovery(t *testing.T) {
 		return state.process.launchPath
 	}
 	first, second := running(a), running(b)
+	write(a, right)
+	reconcile()
+	crash := m.states[b].process
+	signalProcess(crash, platform.SignalKill)
+	select {
+	case <-crash.done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("second child did not exit")
+	}
+	reconcile()
+	m.reconcile(time.Now().Add(time.Hour))
+	if running(b) == second || running(a) != first {
+		t.Fatal("rejected edit blocked sibling crash recovery")
+	}
+	s.devices[1].Availability = platform.DeviceDisconnected
+	reconcile()
+	if m.states[b] != nil || running(a) != first {
+		t.Fatal("sibling disconnect displaced original owner")
+	}
+	s.devices[1].Availability = platform.DeviceConnected
+	reconcile()
+	second = running(b)
 	for _, edit := range []string{right, "(defcfg input (iokit-name))", `(defcfg input (iokit-name "Twin"))`, left + "\nINVALID"} {
 		write(a, edit)
 		reconcile()
