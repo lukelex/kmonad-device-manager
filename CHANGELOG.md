@@ -33,6 +33,8 @@ All notable changes to KMonad Device Manager are documented here.
 
 - A rejected serial edit no longer blocks another keyboard's crash recovery
   or reconnect. Desktop claim checks respect the configuration count limit.
+- Serial lab builds reject zero vendor or product IDs in external selectors,
+  matching the requirements for inventory and managed mappings.
 - macOS capture processes stop on controller death even before status is
   written. Broker activation requires acknowledgement of the approved launch.
 
