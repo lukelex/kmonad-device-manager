@@ -14,10 +14,15 @@ func (defaultSystem) ConfigureChild(cmd *exec.Cmd) {
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 }
 
-func containChild(pid int) (func(), error) {
-	return func() {
-		_ = (defaultSystem{}).CleanupDescendants(pid, ProcessInfo{GroupID: pid})
-	}, nil
+func startDesktopCommand(cmd *exec.Cmd) (func(), error) {
+	if len(cmd.Args) == 2 && cmd.Args[1] != "--version" {
+		return startLeasedCommand(cmd)
+	}
+	if err := cmd.Start(); err != nil {
+		return nil, err
+	}
+	pid := cmd.Process.Pid
+	return func() { _ = (defaultSystem{}).CleanupDescendants(pid, ProcessInfo{GroupID: pid}) }, nil
 }
 
 func (defaultSystem) TerminationSignals() []os.Signal {

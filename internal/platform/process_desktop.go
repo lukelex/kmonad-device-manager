@@ -6,7 +6,6 @@ import (
 	"bytes"
 	"context"
 	"errors"
-	"fmt"
 	"io"
 	"os"
 	"os/exec"
@@ -17,6 +16,7 @@ import (
 
 type desktopChild struct {
 	cmd     *exec.Cmd
+	args    []string
 	start   uint64
 	release func()
 }
@@ -61,19 +61,15 @@ func (s defaultSystem) StartKMonad(command string, args []string, stdout, stderr
 	cmd.Stdout, cmd.Stderr = stdout, stderr
 	cmd.WaitDelay = 2 * time.Second
 	s.ConfigureChild(cmd)
-	if err := cmd.Start(); err != nil {
+	original := cmd.Args
+	release, err := startDesktopCommand(cmd)
+	if err != nil {
 		if errors.Is(err, exec.ErrNotFound) || errors.Is(err, os.ErrNotExist) {
 			return nil, ErrCommandNotFound
 		}
 		return nil, err
 	}
-	release, err := containChild(cmd.Process.Pid)
-	if err != nil {
-		_ = cmd.Process.Kill()
-		_ = cmd.Wait()
-		return nil, fmt.Errorf("contain KMonad child: %w", err)
-	}
-	child := &desktopChild{cmd: cmd, start: s.ProcessStartTime(cmd.Process.Pid), release: release}
+	child := &desktopChild{cmd: cmd, args: original, start: s.ProcessStartTime(cmd.Process.Pid), release: release}
 	desktopChildren.Store(child.PID(), child)
 	return child, nil
 }
@@ -81,7 +77,7 @@ func (s defaultSystem) StartKMonad(command string, args []string, stdout, stderr
 func (s defaultSystem) ProcessMatchesCommand(pid int, command, config string) bool {
 	if raw, ok := desktopChildren.Load(pid); ok {
 		child := raw.(*desktopChild)
-		args := child.cmd.Args
+		args := child.args
 		return child.start != 0 && child.start == s.ProcessStartTime(pid) && len(args) == 2 && args[0] == command && args[1] == config
 	}
 	return recoveredCommandMatches(pid, command, config)

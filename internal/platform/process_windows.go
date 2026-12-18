@@ -2,6 +2,7 @@ package platform
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"syscall"
@@ -16,6 +17,19 @@ func (defaultSystem) ConfigureChild(cmd *exec.Cmd) {
 
 // The child must not run user code or create descendants before it belongs
 // to the job. Closing the last job handle also covers manager crashes.
+func startDesktopCommand(cmd *exec.Cmd) (func(), error) {
+	if err := cmd.Start(); err != nil {
+		return nil, err
+	}
+	release, err := containChild(cmd.Process.Pid)
+	if err != nil {
+		_ = cmd.Process.Kill()
+		_ = cmd.Wait()
+		return nil, fmt.Errorf("contain KMonad child: %w", err)
+	}
+	return release, nil
+}
+
 func containChild(pid int) (func(), error) {
 	job, err := windows.CreateJobObject(nil, nil)
 	if err != nil {

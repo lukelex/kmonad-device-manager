@@ -1,3 +1,5 @@
+//go:build darwin || linux
+
 package platform
 
 import (
@@ -70,9 +72,11 @@ func (b launchBroker) serve(ctx context.Context, conn net.Conn, uid string) erro
 		return err
 	}
 	cmd := exec.CommandContext(ctx, b.command, launch.Snapshot.path)
-	if err := cmd.Start(); err != nil {
+	release, err := startLeasedCommand(cmd)
+	if err != nil {
 		return err
 	}
+	defer release()
 	if _, err := io.WriteString(conn, "started\n"); err != nil {
 		cancel()
 	}
