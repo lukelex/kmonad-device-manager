@@ -49,20 +49,24 @@ func openStateReader(path string) (*os.File, error) {
 // like Unix, so request write-through on the rename itself.
 func (defaultSystem) CommitFile(staged, path string) error {
 	err := moveState(staged, path, windows.MOVEFILE_REPLACE_EXISTING)
-	if !errors.Is(err, windows.ERROR_ACCESS_DENIED) {
+	if !errors.Is(err, windows.ERROR_ACCESS_DENIED) && !errors.Is(err, windows.ERROR_SHARING_VIOLATION) {
 		return err
 	}
-	// An interrupted transaction can leave an unreferenced, read-only .kbd
-	// at the next revision number. Replace it atomically without first
-	// changing permissions or deleting the prior bytes.
+	// MoveFileEx can reject a destination with open readers even when all
+	// readers share deletion. POSIX rename keeps their old handles valid.
 	info, statErr := os.Lstat(path)
-	if statErr != nil || !info.Mode().IsRegular() || info.Mode().Perm()&0200 != 0 {
+	if statErr != nil || !info.Mode().IsRegular() {
 		return err
 	}
-	return replaceReadOnly(staged, path)
+	flags := uint32(windows.FILE_RENAME_REPLACE_IF_EXISTS | windows.FILE_RENAME_POSIX_SEMANTICS)
+	if info.Mode().Perm()&0200 == 0 {
+		// An interrupted revision commit may leave a read-only orphan.
+		flags |= windows.FILE_RENAME_IGNORE_READONLY_ATTRIBUTE
+	}
+	return replaceState(staged, path, flags)
 }
 
-func replaceReadOnly(staged, path string) error {
+func replaceState(staged, path string, flags uint32) error {
 	from, err := windows.UTF16PtrFromString(staged)
 	if err != nil {
 		return err
@@ -89,7 +93,7 @@ func replaceReadOnly(staged, path string) error {
 	}
 	buf := make([]byte, int(unsafe.Sizeof(renameInfo{}))+2*len(name))
 	header := (*renameInfo)(unsafe.Pointer(&buf[0]))
-	header.Flags = windows.FILE_RENAME_REPLACE_IF_EXISTS | windows.FILE_RENAME_IGNORE_READONLY_ATTRIBUTE
+	header.Flags = flags
 	header.Length = uint32(2 * (len(name) - 1))
 	copy(unsafe.Slice(&header.Name[0], len(name)), name)
 	return windows.SetFileInformationByHandle(handle, windows.FileRenameInfoEx, &buf[0], uint32(len(buf)))
