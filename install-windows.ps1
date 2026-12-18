@@ -21,8 +21,14 @@ New-Item -ItemType Directory -Force -Path $dir, (Join-Path $env:APPDATA 'kmonad'
 $stage = Join-Path $dir "manager-$([guid]::NewGuid()).exe"
 Push-Location $PSScriptRoot
 try {
-    go build -trimpath -ldflags '-s -w' -o $stage ./cmd/kmonad-device-manager
-    if ($LASTEXITCODE -ne 0) { throw 'Manager build failed' }
+    if (Test-Path -LiteralPath (Join-Path $PSScriptRoot 'go.mod')) {
+        go build -trimpath -ldflags '-s -w' -o $stage ./cmd/kmonad-device-manager
+        if ($LASTEXITCODE -ne 0) { throw 'Manager build failed' }
+    } else {
+        Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'bin\kmonad-device-manager.exe') -Destination $stage
+    }
+    & $stage --version --json | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw 'Manager executable failed its startup check' }
     if ($existing) { Stop-ScheduledTask -TaskName $task }
     Move-Item -LiteralPath $stage -Destination $binary -Force
 } finally {

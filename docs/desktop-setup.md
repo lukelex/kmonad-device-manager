@@ -1,6 +1,6 @@
 # macOS and Windows setup (experimental)
 
-Use Go 1.27+ and an installed KMonad executable. Start with **one** external
+Install KMonad first. Source builds also need Go 1.27+. Start with **one** external
 `.kbd` in the directory below. The manager does not convert Linux mappings.
 Check the file with `kmonad --dry-run FILE`. Stop any other instance before
 starting the manager. A dry run does not test capture or output.
@@ -13,10 +13,34 @@ starting the manager. A dry run does not test capture or output.
 | Start at login | `./install-macos.sh` | `.\install-windows.ps1` in PowerShell |
 | Remove login registration and manager | `./install-macos.sh uninstall` | `.\install-windows.ps1 -Uninstall` |
 
-Run the scripts from this checkout as the user who will remap keyboards.
+Run the scripts from this checkout or the extracted desktop kit as the user who will remap keyboards.
 Re-run to upgrade. Removal preserves configuration and state. For an executable
 outside `PATH`, set `KMONAD_COMMAND` before the macOS install or pass
 `-KMonad 'C:\path\to\kmonad.exe'` to the Windows script.
+
+## Development packages
+
+The desktop CI job produces unsigned, unnotarized kits for each native
+runner. Download the artifact for your OS and CPU, verify the inner archive
+against its `.sha256` file, and extract the entire directory. Keep `bin/`
+next to the installer. The kit includes neither KMonad nor a driver. The
+privileged macOS broker requires a separate source installation. To create a
+kit locally, run `python3 packaging/desktop.py dist dev` at the repository
+root (use `python` on Windows).
+
+For a foreground macOS build via Homebrew, from the checkout:
+
+```sh
+brew tap-new local/kdm
+cp packaging/homebrew/Formula/kmonad-device-manager.rb "$(brew --repository local/kdm)/Formula/"
+brew install --HEAD local/kdm/kmonad-device-manager
+brew test local/kdm/kmonad-device-manager
+```
+
+This development formula follows the desktop CI branch. It installs the CLI
+and man page without registering a login task. Use `brew uninstall
+local/kdm/kmonad-device-manager` to remove it. Choose one installation
+method to avoid multiple copies on `PATH`.
 
 macOS uses a LaunchAgent and writes errors to
 `~/Library/Logs/kmonad-device-manager.log`. Follow the

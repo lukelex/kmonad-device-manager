@@ -6,6 +6,9 @@ All notable changes to KMonad Device Manager are documented here.
 
 ### Added
 
+- Unsigned desktop archives include a native manager and per-user installer.
+  A development Homebrew formula builds the macOS command from source.
+
 - macOS hardware-test builds (`kdm_serial_lab`) can supervise distinct
   unique-serial mappings with the KMonad fork. Standard builds retain the
   single shared mapping limit.

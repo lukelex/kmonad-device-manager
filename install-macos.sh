@@ -25,7 +25,12 @@ kmonad=$(command -v "${KMONAD_COMMAND:-kmonad}")
 mkdir -p "${agent%/*}" "${bin%/*}" "$HOME/Library/Application Support/kmonad" "$HOME/Library/Logs"
 tmp=$(mktemp -d "${bin%/*}/.kdm.XXXXXX")
 trap 'rm -rf "$tmp"' EXIT
-CGO_ENABLED=1 go build -trimpath -ldflags='-s -w' -o "$tmp/manager" ./cmd/kmonad-device-manager
+if [[ -f go.mod ]]; then
+  CGO_ENABLED=1 go build -trimpath -ldflags='-s -w' -o "$tmp/manager" ./cmd/kmonad-device-manager
+else
+  install -m 700 ./bin/kmonad-device-manager "$tmp/manager"
+fi
+"$tmp/manager" --version --json >/dev/null
 plist="$tmp/agent.plist"
 plutil -create xml1 "$plist"
 plutil -insert Label -string "$label" "$plist"
