@@ -249,11 +249,13 @@ func serveAPIClient(serverContext context.Context, connection platform.APIConnec
 				_ = writer.error(request.ID, apiError{Code: "invalid_request", Message: "session.hello may only be sent once"})
 				return
 			}
-			if !knownAPIMethod(request.Method) {
+			features := host.Features()
+			known, available := apiMethodSupport(request.Method, features)
+			if !known {
 				_ = writer.error(request.ID, apiError{Code: "invalid_request", Message: "unknown API method"})
 				return
 			}
-			if host.Features().SharedSupervision && !sharedMethod(request.Method) {
+			if features.SharedSupervision && !available {
 				_ = writer.error(request.ID, apiError{Code: "operation_unsupported", Message: "this operation requires a per-device keyboard backend"})
 				return
 			}
@@ -551,33 +553,22 @@ func handleSessionHello(request apiRequest, writer *apiResponseWriter, serverID,
 	return &apiError{Code: "unsupported_version", Message: "no supported API version was offered"}
 }
 
-func sharedMethod(method string) bool {
+func apiMethodSupport(method string, features platform.Features) (known, shared bool) {
 	switch method {
 	case "validation.preview":
-		return host.Features().Validation
+		return true, features.Validation
 	case "configuration.apply", "configuration.create", "configuration.update", "configuration.set_enabled", "configuration.delete", "configuration.export":
-		return host.Features().Rendering
+		return true, features.Rendering
 	case "configuration.adopt":
-		return host.Features().Adoption
+		return true, features.Adoption
 	case "device.identify.start", "device.identify.cancel":
-		return host.Features().Identification
+		return true, features.Identification
 	case "device.inputscan.get", "device.inputscan.probe", "device.inputscan.cancel":
-		return host.Features().InputScan
+		return true, features.InputScan
 	case "manager.get", "snapshot.get", "device.list", "configuration.list", "configuration.content.get", "events.subscribe", "operation.get":
-		return true
-	}
-	return false
-}
-
-func knownAPIMethod(method string) bool {
-	switch method {
-	case "manager.get", "snapshot.get", "device.list", "configuration.list", "device.identify.start", "device.identify.cancel",
-		"device.inputscan.get", "device.inputscan.probe", "device.inputscan.cancel",
-		"validation.preview", "configuration.apply", "configuration.create", "configuration.update", "configuration.set_enabled",
-		"configuration.delete", "configuration.adopt", "configuration.content.get", "configuration.export", "operation.get", "events.subscribe":
-		return true
+		return true, true
 	default:
-		return false
+		return false, false
 	}
 }
 
