@@ -93,3 +93,5 @@ Save this as `shared.json`. With no other active configuration, run
 `kmonad-device-manager validate model shared.json --json`, then
 `kmonad-device-manager apply shared.json --name Shared --json`. The example
 swaps A and B. Use `config list --json` to find its ID and revision.
+
+For native verification, follow the [two-keyboard acceptance run](../tests/acceptance/desktop.md).

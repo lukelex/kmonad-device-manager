@@ -27,6 +27,9 @@ func TestPortableNativeChild(t *testing.T) {
 		t.Fatal(err)
 	}
 	system := Default()
+	if !system.ManagerProcessExists(os.Getpid()) {
+		t.Fatal("status cannot verify the running manager executable")
+	}
 	child, err := system.StartKMonad(command, []string{arg}, io.Discard, io.Discard)
 	if err != nil {
 		t.Fatal(err)
