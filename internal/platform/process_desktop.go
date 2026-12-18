@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -19,6 +20,7 @@ type desktopChild struct {
 	args    []string
 	start   uint64
 	release func()
+	ready   *atomic.Bool
 }
 
 // Keep the exact argument vector we launched. Never infer ownership from a
@@ -61,7 +63,8 @@ func (s defaultSystem) StartKMonad(command string, args []string, stdout, stderr
 	cmd.Stdout, cmd.Stderr = stdout, stderr
 	cmd.WaitDelay = 2 * time.Second
 	s.ConfigureChild(cmd)
-	original := cmd.Args
+	child := &desktopChild{cmd: cmd, args: cmd.Args}
+	child.configureReadiness()
 	release, err := startDesktopCommand(cmd)
 	if err != nil {
 		if errors.Is(err, exec.ErrNotFound) || errors.Is(err, os.ErrNotExist) {
@@ -69,7 +72,7 @@ func (s defaultSystem) StartKMonad(command string, args []string, stdout, stderr
 		}
 		return nil, err
 	}
-	child := &desktopChild{cmd: cmd, args: original, start: s.ProcessStartTime(cmd.Process.Pid), release: release}
+	child.start, child.release = s.ProcessStartTime(cmd.Process.Pid), release
 	desktopChildren.Store(child.PID(), child)
 	return child, nil
 }
@@ -83,8 +86,15 @@ func (s defaultSystem) ProcessMatchesCommand(pid int, command, config string) bo
 	return recoveredCommandMatches(pid, command, config)
 }
 
-func (s defaultSystem) PIDExists(pid int) bool         { return pid > 0 && s.ProcessStartTime(pid) != 0 }
-func (s defaultSystem) ProcessResponsive(pid int) bool { return s.PIDExists(pid) }
+func (s defaultSystem) PIDExists(pid int) bool { return pid > 0 && s.ProcessStartTime(pid) != 0 }
+func (s defaultSystem) ProcessResponsive(pid int) bool {
+	if raw, ok := desktopChildren.Load(pid); ok {
+		if ready := raw.(*desktopChild).ready; ready != nil && !ready.Load() {
+			return false
+		}
+	}
+	return s.PIDExists(pid)
+}
 func (s defaultSystem) ManagerProcessExists(pid int) bool {
 	self, err := os.Executable()
 	if err != nil {

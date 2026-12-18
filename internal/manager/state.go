@@ -82,6 +82,9 @@ func (m *manager) writeStatusWithNames(names claimNames) []statusConfig {
 				item.ReasonCode = ReasonRuntimeRunning
 				item.Reason = "process healthy"
 				if !item.Healthy {
+					if host.Features().SharedSupervision {
+						item.State = "waiting"
+					}
 					item.ReasonCode = ReasonRuntimeProcessUnhealthy
 					item.Reason = "process ownership or health check failed"
 				}

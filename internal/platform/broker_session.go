@@ -10,8 +10,35 @@ import (
 	"io"
 	"net"
 	"os/exec"
+	"sync/atomic"
 	"time"
 )
+
+const brokerStarted = "started\n"
+
+// os/exec copies the adapter's stdout on one goroutine. A partial frame,
+// diagnostics or an early EOF must never count as a successful launch.
+type brokerAcknowledgement struct {
+	matched int
+	ready   atomic.Bool
+}
+
+func (a *brokerAcknowledgement) Write(p []byte) (int, error) {
+	for _, b := range p {
+		if a.matched < 0 || a.matched == len(brokerStarted) {
+			break
+		}
+		if brokerStarted[a.matched] != b {
+			a.matched = -1
+			break
+		}
+		a.matched++
+		if a.matched == len(brokerStarted) {
+			a.ready.Store(true)
+		}
+	}
+	return len(p), nil
+}
 
 // An administrator stages approved files in the broker store, indexed by
 // SHA-256. No controller-supplied file is ever opened by the broker.
@@ -19,6 +46,7 @@ type launchBroker struct {
 	store   *BrokerSnapshotStore
 	auth    *BrokerAuthorizer
 	command string
+	confirm func(context.Context, int, string, string) error
 }
 
 func (b launchBroker) serve(ctx context.Context, conn net.Conn, uid string) error {
@@ -77,7 +105,12 @@ func (b launchBroker) serve(ctx context.Context, conn net.Conn, uid string) erro
 		return err
 	}
 	defer release()
-	if _, err := io.WriteString(conn, "started\n"); err != nil {
+	if err := b.confirm(ctx, cmd.Process.Pid, b.command, launch.Snapshot.path); err != nil {
+		cancel()
+		_ = cmd.Wait()
+		return err
+	}
+	if _, err := io.WriteString(conn, brokerStarted); err != nil {
 		cancel()
 	}
 	return cmd.Wait()

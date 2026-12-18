@@ -332,6 +332,9 @@ func (m *manager) runtimeForConfiguration(path, deviceID string, enabled bool) R
 			return RuntimeState{Phase: RuntimeRunning, ReasonCode: ReasonRuntimeRunning, Reason: "process healthy", Connected: true, Healthy: true, FailureCount: state.failures}
 		}
 		phase := runtimePhase(state.phase)
+		if phase == RuntimeRunning {
+			return RuntimeState{Phase: RuntimeWaiting, ReasonCode: ReasonRuntimeStarting, Reason: "waiting for a healthy mapping process", FailureCount: state.failures}
+		}
 		code, reason := ReasonRuntimeWaitingForDevice, "configuration is waiting for its keyboard"
 		if phase == RuntimeFailed {
 			code, reason = ReasonRuntimeActivationFailed, "configuration is waiting to retry after a failed activation"

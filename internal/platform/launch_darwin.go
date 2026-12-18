@@ -74,8 +74,12 @@ func RunLaunchAdapter() error {
 	go func() {
 		reader := bufio.NewReader(conn)
 		_ = conn.SetReadDeadline(time.Now().Add(40 * time.Second))
-		if line, err := reader.ReadString('\n'); err != nil || line != "started\n" {
+		if line, err := reader.ReadString('\n'); err != nil || line != brokerStarted {
 			ended <- ErrBrokerUnauthorized
+			return
+		}
+		if _, err := os.Stdout.WriteString(brokerStarted); err != nil {
+			ended <- err
 			return
 		}
 		_ = conn.SetReadDeadline(time.Time{})
@@ -96,6 +100,28 @@ func RunLaunchAdapter() error {
 	}
 }
 
+// Start initially returns the lease shell's PID. Require exec of the
+// administrator-installed KMonad with this snapshot before acknowledging.
+func confirmBrokerExec(ctx context.Context, pid int, command, snapshot string) error {
+	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+	tick := time.NewTicker(10 * time.Millisecond)
+	defer tick.Stop()
+	for {
+		if recoveredCommandMatches(pid, command, snapshot) {
+			return nil
+		}
+		if !(defaultSystem{}).PIDExists(pid) {
+			return ErrProcessGone
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-tick.C:
+		}
+	}
+}
+
 func serveLaunchDaemon() error {
 	raw, err := os.ReadFile(launchRoot + "/uid")
 	if err != nil {
@@ -109,7 +135,7 @@ func serveLaunchDaemon() error {
 	if err != nil {
 		return err
 	}
-	b := launchBroker{store: store, auth: NewBrokerAuthorizer(nil), command: launchBinary}
+	b := launchBroker{store: store, auth: NewBrokerAuthorizer(nil), command: launchBinary, confirm: confirmBrokerExec}
 	if err := os.Remove(launchSocket); err != nil && !os.IsNotExist(err) {
 		return err
 	}

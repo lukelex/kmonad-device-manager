@@ -27,6 +27,36 @@ type portableHost struct {
 
 type portableChild struct{ exit chan error }
 
+type pendingHost struct {
+	*portableHost
+	ready bool
+}
+
+func (h *pendingHost) ProcessResponsive(int) bool { return h.ready }
+
+func TestPortablePendingActivation(t *testing.T) {
+	previous := host
+	h := &pendingHost{portableHost: &portableHost{System: previous, launched: "snapshot"}}
+	host = h
+	defer func() { host = previous }()
+	m := &manager{kmonadCommand: "fixture", managedConfigDir: t.TempDir()}
+	cfg := managedConfiguration{ID: "cfg_test", Enabled: true, ContentRevision: 2, ActiveRevision: 1}
+	path := m.managedConfigurationPath(cfg)
+	m.states = map[string]*configState{path: {phase: phaseRunning, process: &processState{
+		pid: 42, launchPath: h.launched, info: h.StartedProcess(42), done: make(chan struct{}),
+	}}}
+	if runtime := m.runtimeForConfiguration(path, "", true); runtime.Phase == RuntimeRunning || runtime.Healthy {
+		t.Fatalf("unacknowledged adapter advertised as active: %+v", runtime)
+	}
+	if m.waitForManagedActivation(path, 150*time.Millisecond) {
+		t.Fatal("confirmed before the lease was acknowledged")
+	}
+	h.ready = true
+	if !m.waitForManagedActivation(path, time.Second) || m.runtimeForConfiguration(path, "", true).Phase != RuntimeRunning {
+		t.Fatal("acknowledged adapter failed activation")
+	}
+}
+
 func TestPortableStateCommit(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "state")
 	if err := host.PrepareStateDirectory(dir); err != nil {

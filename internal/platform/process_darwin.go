@@ -14,6 +14,26 @@ func (defaultSystem) ConfigureChild(cmd *exec.Cmd) {
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 }
 
+func (child *desktopChild) configureReadiness() {
+	if len(child.args) != 2 || child.args[1] == "--version" {
+		return
+	}
+	const adapter = launchRoot + "/kdm-launch"
+	if child.cmd.Path != adapter {
+		expected, err := os.Stat(adapter)
+		if err != nil {
+			return
+		}
+		actual, err := os.Stat(child.cmd.Path)
+		if err != nil || !os.SameFile(expected, actual) {
+			return
+		}
+	}
+	// Only the installed adapter reserves stdout for the launch protocol.
+	ack := &brokerAcknowledgement{}
+	child.cmd.Stdout, child.ready = ack, &ack.ready
+}
+
 func startDesktopCommand(cmd *exec.Cmd) (func(), error) {
 	if len(cmd.Args) == 2 && cmd.Args[1] != "--version" {
 		return startLeasedCommand(cmd)

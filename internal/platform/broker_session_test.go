@@ -15,6 +15,20 @@ import (
 	"time"
 )
 
+func TestPortableBrokerAcknowledgement(t *testing.T) {
+	for _, prefix := range []string{"", "denied\n", "not started\n"} {
+		ack := &brokerAcknowledgement{}
+		_, _ = ack.Write([]byte(prefix + "start"))
+		if ack.ready.Load() {
+			t.Fatal("partial or invalid start confirmed")
+		}
+		_, _ = ack.Write([]byte("ed\n"))
+		if ack.ready.Load() != (prefix == "") {
+			t.Fatalf("unexpected activation after prefix %q", prefix)
+		}
+	}
+}
+
 func TestPortableApprovedLease(t *testing.T) {
 	root := t.TempDir()
 	store, err := NewBrokerSnapshotStore(filepath.Join(root, "approved"), 1024, nil)
@@ -25,7 +39,7 @@ func TestPortableApprovedLease(t *testing.T) {
 	if err := os.WriteFile(command, []byte("#!/bin/sh\nif [ \"$1\" = --dry-run ]; then exit 0; fi\nexec sleep 15\n"), 0700); err != nil {
 		t.Fatal(err)
 	}
-	b := launchBroker{store, NewBrokerAuthorizer(nil), command}
+	b := launchBroker{store: store, auth: NewBrokerAuthorizer(nil), command: command}
 	digest, err := approvedDigest(strings.NewReader("approved"), 1024)
 	if err != nil {
 		t.Fatal(err)
@@ -60,6 +74,11 @@ func TestPortableApprovedLease(t *testing.T) {
 	if err := run("502", false); !errors.Is(err, ErrBrokerSnapshotMissing) {
 		t.Fatal(err)
 	}
+	b.confirm = func(context.Context, int, string, string) error { return ErrProcessGone }
+	if err := run("501", false); !errors.Is(err, ErrProcessGone) {
+		t.Fatalf("failed exec acknowledged: %v", err)
+	}
+	b.confirm = func(context.Context, int, string, string) error { return nil }
 	run("501", true)
 	run("501", true)
 	if err := os.Remove(snapshot.path); err != nil {
