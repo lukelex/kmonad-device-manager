@@ -3,6 +3,8 @@ package platform
 import (
 	"crypto/sha256"
 	"fmt"
+	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"unicode"
@@ -33,4 +35,38 @@ func (f KMonadForms) BindingDefcfg(device KeyboardDevice) (string, error) {
 		return "", fmt.Errorf("keyboard has no unique serial binding")
 	}
 	return "(defcfg\n  input (" + device.CaptureInput + ")\n  output (" + f.Output + ")\n)", nil
+}
+
+func (d *KeyboardDevice) dropBinding() {
+	d.Identity, d.FallbackIdentity = d.FallbackIdentity, ""
+	d.IdentityStability, d.CaptureInput = "", ""
+}
+
+// If two services ever present the same tuple, either could be the sole
+// survivor on the next scan. Keep a create-only marker across restarts;
+// concurrent discovery clients must never overwrite each other's evidence.
+func quarantineBindings(dir string, devices []KeyboardDevice) error {
+	for i := range devices {
+		d := &devices[i]
+		if d.CaptureInput == "" && d.ambiguousBinding == "" {
+			continue
+		}
+		target := d.Identity
+		if d.ambiguousBinding != "" {
+			target = d.ambiguousBinding
+		}
+		path := filepath.Join(dir, fmt.Sprintf("%x", sha256.Sum256([]byte(target))))
+		if d.ambiguousBinding != "" {
+			if err := os.Mkdir(path, 0700); err != nil && !os.IsExist(err) {
+				return err
+			}
+			continue
+		}
+		if _, err := os.Lstat(path); err == nil {
+			d.dropBinding()
+		} else if !os.IsNotExist(err) {
+			return err
+		}
+	}
+	return nil
 }

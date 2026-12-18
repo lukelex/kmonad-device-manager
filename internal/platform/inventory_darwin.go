@@ -3,6 +3,7 @@ package platform
 import (
 	"context"
 	"os/exec"
+	"path/filepath"
 	"time"
 )
 
@@ -19,6 +20,22 @@ func (s defaultSystem) ListKeyboards() ([]KeyboardDevice, error) {
 		return nil, err
 	}
 	devices, err := registryBindings(data, s.KMonadForms())
+	if err != nil {
+		return nil, err
+	}
+	if s.KMonadForms().SerialInput != "" {
+		state, err := s.StateDir()
+		if err != nil {
+			return nil, err
+		}
+		dir := filepath.Join(state, "ambiguous-serials")
+		if err := s.EnsurePrivateDirectory(dir); err != nil {
+			return nil, err
+		}
+		if err := quarantineBindings(dir, devices); err != nil {
+			return nil, err
+		}
+	}
 	for i := range devices {
 		node := devices[i].Identity
 		if devices[i].FallbackIdentity != "" {

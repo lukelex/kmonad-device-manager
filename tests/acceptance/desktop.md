@@ -48,3 +48,33 @@ serials, configuration content, home directories and other private paths.
 Record failures and skipped steps separately. These checks cover shared
 capture only; the [upstream isolation scenarios](../../docs/kmonad-platform-gaps.md)
 require a different KMonad selector and two independent mappings.
+
+## macOS exact capture lab (separate build)
+
+Use the [fork's exact selector checks](https://github.com/lukelex/kmonad/blob/feature/device-isolation/doc/quick-reference.md)
+first. Verify each service's decimal VID, PID and serial across reconnect,
+port swap and reboot. Use two keyboards with distinct stable serials and
+nonzero IDs. A single inventory cannot establish serial uniqueness. Do not
+use duplicate, synthetic or absent serials, or restore registry IDs.
+
+1. Stop the installed manager and direct KMonad processes. Build on macOS
+   with `CGO_ENABLED=1 go build -tags kdm_serial_lab -o ./kdm-lab ./cmd/kmonad-device-manager`.
+   Put only the two tested `iokit-serial` configurations in an isolated
+   private directory. Set `KMONAD_CONFIG_DIR` to that directory and
+   `KMONAD_COMMAND` to the fork or approved broker client. Start `./kdm-lab`.
+2. Check `./kdm-lab devices --json`, `./kdm-lab config list --json` and
+   `./kdm-lab ps --json`. Expect distinct opaque serial-based IDs and two
+   healthy PIDs. Use the opaque IDs for managed models, never the serials.
+   Exercise adoption, export, revision rollback, disable and enable against
+   each. Standard builds reject these bindings. Capability flags remain off.
+3. Repeat the upstream simultaneous and Shift-unplug checks. Kill just one
+   child. The sibling PID and output must remain unchanged throughout.
+   Repeat identification and probes, checking the unrelated PID. Change
+   one selector to the other's, a product scope, and a global grab. None
+   may replace either owner. Restart with duplicate targets; expect neither.
+4. In a disposable state, attach two services with a matching serial tuple.
+   Both must lose binding eligibility. Disconnect either and restart:
+   neither survivor may inherit the mapping. Inventory records a marker
+   under `~/Library/Application Support/kmonad-device-manager/state/ambiguous-serials/`.
+   Do not clear it to force a match. Rebind to a different verified unique
+   device. An unobserved duplicate is still indistinguishable.

@@ -11,7 +11,8 @@ All notable changes to KMonad Device Manager are documented here.
 
 - macOS hardware-test builds (`kdm_serial_lab`) can supervise distinct
   unique-serial mappings with the KMonad fork. Standard builds retain the
-  single shared mapping limit.
+  single shared mapping limit. A duplicate seen in inventory permanently
+  disqualifies that serial tuple from automatic rebinding in the same state.
 
 - Desktop identification and single-key probes use macOS IOKit or Windows Raw Input. Capability scans require a readable HID descriptor.
 - Experimental read-only `devices` inventory on macOS and Windows, including

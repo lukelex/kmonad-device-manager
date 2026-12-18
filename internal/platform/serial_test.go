@@ -43,10 +43,19 @@ func TestPortableSerialBindings(t *testing.T) {
 	}
 	twin := entry
 	twin.ID = 2
-	for _, d := range scan(entry, twin) {
+	duplicates := scan(entry, twin)
+	for _, d := range duplicates {
 		if _, err := forms.BindingDefcfg(d); err == nil || forms.IsBinding(d.Identity) {
 			t.Fatal("ambiguous serial accepted")
 		}
+	}
+	state := t.TempDir()
+	if err := quarantineBindings(state, duplicates); err != nil {
+		t.Fatal(err)
+	}
+	survivor := scan(twin)
+	if err := quarantineBindings(state, survivor); err != nil || survivor[0].Identity != "ioreg:2" || survivor[0].CaptureInput != "" {
+		t.Fatalf("silently selected survivor: %v %v", survivor, err)
 	}
 	twin.SerialNumber = "other"
 	if pair := scan(entry, twin); pair[0].Identity == pair[1].Identity || pair[0].Identity != first.Identity {

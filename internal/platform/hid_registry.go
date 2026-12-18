@@ -81,8 +81,8 @@ func registryBindings(data []byte, forms KMonadForms) ([]KeyboardDevice, error) 
 	for i := range devices {
 		d := &devices[i]
 		if counts[d.Identity] > 1 {
-			d.Identity, d.FallbackIdentity = d.FallbackIdentity, ""
-			d.IdentityStability, d.CaptureInput = "", ""
+			d.ambiguousBinding = d.Identity
+			d.dropBinding()
 		}
 	}
 	return devices, nil
