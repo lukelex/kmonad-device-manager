@@ -1104,7 +1104,10 @@ func linuxPeerUID(connection *net.UnixConn) (int, error) {
 	return peerUID, nil
 }
 
-func (defaultSystem) NotifyService(message string) {
+func (defaultSystem) NotifyReady()    { notifySystemd("READY=1\nSTATUS=KMonad device manager is running") }
+func (defaultSystem) NotifyProgress() { notifySystemd("WATCHDOG=1") }
+
+func notifySystemd(message string) {
 	socket := os.Getenv("NOTIFY_SOCKET")
 	if socket == "" {
 		return

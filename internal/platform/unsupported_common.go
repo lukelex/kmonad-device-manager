@@ -95,7 +95,8 @@ func (unsupportedSystem) UserServiceStatus(string) (bool, bool, bool) {
 	return false, false, false
 }
 func (unsupportedSystem) ListenAPISocket(string) (APIListener, error) { return nil, unsupported() }
-func (unsupportedSystem) NotifyService(string)                        {}
+func (unsupportedSystem) NotifyReady()                                {}
+func (unsupportedSystem) NotifyProgress()                             {}
 func (unsupportedSystem) WatchdogInterval() time.Duration             { return 0 }
 
 type unsupportedKeypressObserver struct{}

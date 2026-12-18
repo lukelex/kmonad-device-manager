@@ -2878,7 +2878,7 @@ func TestSystemdNotifySendsDatagram(t *testing.T) {
 	}
 	defer listener.Close()
 	t.Setenv("NOTIFY_SOCKET", socketPath)
-	systemdNotify("READY=1")
+	host.NotifyReady()
 	if err := listener.SetReadDeadline(time.Now().Add(time.Second)); err != nil {
 		t.Fatal(err)
 	}
@@ -2887,7 +2887,7 @@ func TestSystemdNotifySendsDatagram(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if string(buffer[:n]) != "READY=1\n" {
+	if string(buffer[:n]) != "READY=1\nSTATUS=KMonad device manager is running\n" {
 		t.Fatalf("unexpected notification: %q", buffer[:n])
 	}
 }
@@ -2905,7 +2905,7 @@ func TestSystemdWatchdogSendsHeartbeat(t *testing.T) {
 	progress.Store(time.Now().UnixNano())
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	go systemdWatchdog(ctx, &progress)
+	go serviceWatchdog(ctx, &progress)
 	if err := listener.SetReadDeadline(time.Now().Add(time.Second)); err != nil {
 		t.Fatal(err)
 	}
@@ -2932,7 +2932,7 @@ func TestSystemdWatchdogSuppressesStaleProgress(t *testing.T) {
 	progress.Store(time.Now().Add(-time.Second).UnixNano())
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	go systemdWatchdog(ctx, &progress)
+	go serviceWatchdog(ctx, &progress)
 	if err := listener.SetReadDeadline(time.Now().Add(100 * time.Millisecond)); err != nil {
 		t.Fatal(err)
 	}

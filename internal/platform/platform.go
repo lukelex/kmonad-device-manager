@@ -194,7 +194,8 @@ type System interface {
 	UserServiceStatus(name string) (available, enabled, active bool)
 	ListenAPISocket(path string) (APIListener, error)
 
-	NotifyService(message string)
+	NotifyReady()
+	NotifyProgress()
 	WatchdogInterval() time.Duration
 }
 

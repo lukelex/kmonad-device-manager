@@ -145,11 +145,7 @@ func writePrometheusGauge(w io.Writer, name, help string, value uint64) {
 	fmt.Fprintf(w, "# HELP %s %s\n# TYPE %s gauge\n%s %d\n", name, help, name, name, value)
 }
 
-func systemdNotify(message string) {
-	host.NotifyService(message)
-}
-
-func systemdWatchdog(ctx context.Context, lastProgress *atomic.Int64) {
+func serviceWatchdog(ctx context.Context, lastProgress *atomic.Int64) {
 	watchdogPeriod := host.WatchdogInterval()
 	if watchdogPeriod <= 0 {
 		return
@@ -167,7 +163,7 @@ func systemdWatchdog(ctx context.Context, lastProgress *atomic.Int64) {
 		case <-ticker.C:
 			progressAt := time.Unix(0, lastProgress.Load())
 			if time.Since(progressAt) <= watchdogPeriod {
-				systemdNotify("WATCHDOG=1")
+				host.NotifyProgress()
 			}
 		}
 	}

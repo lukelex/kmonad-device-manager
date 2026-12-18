@@ -75,8 +75,8 @@ func runService(ctx context.Context, jsonOutput bool, buildVersion string) int {
 	} else {
 		go serveAPISocket(ctx, apiSocketPath, buildVersion, m)
 	}
-	systemdNotify("READY=1\nSTATUS=KMonad device manager is running")
-	go systemdWatchdog(ctx, &m.lastProgress)
+	host.NotifyReady()
+	go serviceWatchdog(ctx, &m.lastProgress)
 	if s.metricsAddr != "" {
 		server, err := startMetricsServer(m, s.metricsAddr)
 		if err != nil {
