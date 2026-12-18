@@ -181,9 +181,9 @@ func (m *manager) reconcile(now time.Time) []statusConfig {
 				if exitErr != nil {
 					logConfigEvent("process_exited", config, "KMonad process exited", map[string]any{"error": exitErr.Error()})
 				}
-				signalProcessGroup(process, platform.SignalKill)
+				_ = host.CleanupDescendants(process.pid, process.info)
 				releaseProcessResources(config, process)
-				closeProcessFD(process)
+				closeProcessHandle(process)
 				cleanupLaunchSnapshot(config, process)
 				state.process = nil
 				reason := "process exited"
@@ -309,7 +309,7 @@ func (m *manager) startConfig(config string, state *configState, now time.Time, 
 			logConfigEvent("resource_attach_failed", config, "failed to isolate KMonad process", map[string]any{"error": err.Error()})
 			signalProcess(process, platform.SignalKill)
 			_ = child.Wait()
-			closeProcessFD(process)
+			closeProcessHandle(process)
 			m.failures.Add(1)
 			m.scheduleRetry(config, state, now, "resource isolation failed: "+err.Error())
 			return
@@ -384,7 +384,7 @@ func dryRunContextWithWriters(ctx context.Context, command string, timeout time.
 		return err
 	}
 	process := newProcessState(child)
-	defer closeProcessFD(process)
+	defer closeProcessHandle(process)
 	done := make(chan error, 1)
 	go func() { done <- child.Wait() }()
 	if timeout <= 0 {
@@ -478,7 +478,7 @@ func (m *manager) stopProcess(config string, state *configState, deadline time.T
 	if !m.ownsProcess(config, process) {
 		logConfigEvent("ownership_lost", config, "refusing to signal a process that no longer matches", map[string]any{"pid": process.pid})
 		state.process = nil
-		closeProcessFD(process)
+		closeProcessHandle(process)
 		cleanupLaunchSnapshot(config, process)
 		releaseProcessResources(config, process)
 		transitionPhase(state, phaseStopped)
@@ -491,13 +491,13 @@ func (m *manager) stopProcess(config string, state *configState, deadline time.T
 		_ = waitForProcess(process.done, time.Now().Add(100*time.Millisecond))
 	} else {
 		state.process = nil
-		closeProcessFD(process)
+		closeProcessHandle(process)
 		cleanupLaunchSnapshot(config, process)
 		releaseProcessResources(config, process)
 		return
 	}
 	state.process = nil
-	closeProcessFD(process)
+	closeProcessHandle(process)
 	cleanupLaunchSnapshot(config, process)
 	releaseProcessResources(config, process)
 	transitionPhase(state, phaseStopped)
@@ -538,14 +538,14 @@ func (m *manager) ownsProcess(config string, process *processState) bool {
 	if launchPath == "" {
 		launchPath = config
 	}
-	return process.startTick != 0 && processStartTime(pid) == process.startTick && processMatchesCommand(pid, m.kmonadCommand, launchPath)
+	return process.info.StartTick != 0 && processStartTime(pid) == process.info.StartTick && processMatchesCommand(pid, m.kmonadCommand, launchPath)
 }
 
 func (m *manager) processHealthy(config string, process *processState) bool {
 	if !m.ownsProcess(config, process) {
 		return false
 	}
-	return processStateCode(process.pid) != "D"
+	return host.ProcessResponsive(process.pid)
 }
 
 func processStillRunning(process *processState) bool {
@@ -561,33 +561,7 @@ func signalProcess(process *processState, signal platform.Signal) {
 	if process == nil || process.pid <= 0 {
 		return
 	}
-	if err := signalProcessGroup(process, signal); err == nil {
-		return
-	}
-	pid := process.pid
-	if process.pidfd != nil {
-		if err := signalProcessHandle(process.pidfd, signal); err == nil || errors.Is(err, platform.ErrProcessGone) {
-			return
-		}
-	}
-	if process.startTick != 0 && processStartTime(pid) != process.startTick {
-		return
-	}
-	_ = host.SignalProcess(pid, signal)
-}
-
-func signalProcessGroup(process *processState, signal platform.Signal) error {
-	if process == nil || process.pid <= 0 {
-		return platform.ErrProcessGone
-	}
-	groupID := process.processGroupID
-	if groupID == 0 {
-		groupID = process.pid
-	}
-	if groupID <= 0 {
-		return platform.ErrProcessGone
-	}
-	return host.SignalProcessGroup(groupID, signal)
+	_ = host.SignalChild(process.pid, process.info, signal)
 }
 
 func (m *manager) cleanup() {

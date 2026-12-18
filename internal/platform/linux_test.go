@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"syscall"
 	"testing"
 	"time"
@@ -437,5 +438,33 @@ func TestCleanupCgroupRefusesNonemptyCgroup(t *testing.T) {
 	}
 	if _, err := os.Stat(path); err != nil {
 		t.Fatalf("nonempty cgroup disappeared: %v", err)
+	}
+}
+
+func TestPidfdSignalTracksTheStartedProcess(t *testing.T) {
+	host := defaultSystem{}
+	cmd := exec.Command("sleep", "10")
+	host.ConfigureChild(cmd)
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	processInfo := host.StartedProcess(cmd.Process.Pid)
+	if processInfo.Handle == nil {
+		_ = cmd.Process.Kill()
+		_ = cmd.Wait()
+		t.Skip("pidfds are unavailable on this kernel")
+	}
+	t.Cleanup(func() {
+		_ = cmd.Process.Kill()
+		_ = cmd.Wait()
+		_ = processInfo.Handle.Close()
+	})
+	if err := host.SignalProcessHandle(processInfo.Handle, SignalTerminate); err != nil {
+		t.Fatalf("pidfd signal failed: %v", err)
+	}
+	if err := cmd.Wait(); err != nil {
+		if !strings.Contains(err.Error(), "signal: terminated") {
+			t.Fatalf("unexpected process exit: %v", err)
+		}
 	}
 }

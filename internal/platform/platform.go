@@ -202,13 +202,14 @@ type System interface {
 	ManagerProcessExists(pid int) bool
 	PIDExists(pid int) bool
 	ProcessStartTime(pid int) uint64
-	ProcessState(pid int) string
+	ProcessResponsive(pid int) bool
 	ProcessCommandLine(pid int) string
 	ProcessMatchesCommand(pid int, command, config string) bool
 	StartedProcess(pid int) ProcessInfo
-	SignalProcessGroup(groupID int, signal Signal) error
-	SignalProcessHandle(handle ProcessHandle, signal Signal) error
-	SignalProcess(pid int, signal Signal) error
+	// SignalChild targets only the original child and its owned descendants.
+	SignalChild(pid int, info ProcessInfo, signal Signal) error
+	// CleanupDescendants runs after Wait; the original PID may already be reused.
+	CleanupDescendants(pid int, info ProcessInfo) error
 	ResourcePolicy() ResourcePolicy
 	UserServiceStatus(name string) (available, enabled, active bool)
 	ListenAPISocket(path string) (APIListener, error)

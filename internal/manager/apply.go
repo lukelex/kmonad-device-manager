@@ -252,7 +252,7 @@ func (m *manager) finishManagedApply(ctx context.Context, preparation managedApp
 	operation.UpdatedAt = time.Now()
 	operation.Validation = &validation
 	state := m.states[path]
-	if confirmed && state != nil && state.process != nil && processStillRunning(state.process) && processStartTime(state.process.pid) == state.process.startTick {
+	if confirmed && state != nil && state.process != nil && processStillRunning(state.process) && processStartTime(state.process.pid) == state.process.info.StartTick {
 		snapshotAdopted = state.process.launchPath == preparation.snapshotPath
 		operation.State = OperationSucceeded
 		operation.ReasonCode = ReasonOperationSucceeded
@@ -307,7 +307,7 @@ func (m *manager) rollbackManagedApply(preparation managedApplyPreparation, oper
 	previousPath := m.managedConfigurationPath(*preparation.previous)
 	restarted := m.waitForManagedActivation(previousPath, 500*time.Millisecond)
 	state := m.states[previousPath]
-	if !preparation.previousLive || (restarted && state != nil && state.process != nil && processStillRunning(state.process) && processStartTime(state.process.pid) == state.process.startTick) {
+	if !preparation.previousLive || (restarted && state != nil && state.process != nil && processStillRunning(state.process) && processStartTime(state.process.pid) == state.process.info.StartTick) {
 		operation.State = OperationRolledBack
 		operation.ReasonCode = ReasonRuntimeRollbackSucceeded
 		operation.Reason = "activation failed; the previous revision was restored"
@@ -338,7 +338,7 @@ func (m *manager) waitForManagedActivation(path string, timeout time.Duration) b
 		// briefly before recording the new revision as active; a later process
 		// identity check can transiently miss a still-running child.
 		if !firstHealthy.IsZero() && time.Since(firstHealthy) >= 100*time.Millisecond {
-			return processStillRunning(state.process) && processStartTime(state.process.pid) == state.process.startTick
+			return processStillRunning(state.process) && processStartTime(state.process.pid) == state.process.info.StartTick
 		}
 		time.Sleep(5 * time.Millisecond)
 	}

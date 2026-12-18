@@ -88,11 +88,11 @@ func (m *manager) writeStatusWithNames(names claimNames) []statusConfig {
 				item.ProcessID = state.process.pid
 				// Healthy means ownership just verified this exact start tick.
 				// Still report the observed tick for an unowned or exited PID.
-				item.ProcessStart = state.process.startTick
+				item.ProcessStart = state.process.info.StartTick
 				if !item.Healthy {
 					item.ProcessStart = processStartTime(item.ProcessID)
 				}
-				item.ProcessGroupID = state.process.processGroupID
+				item.ProcessGroupID = state.process.info.GroupID
 				item.LaunchPath = state.process.launchPath
 			} else if time.Now().Before(state.retryAfter) {
 				item.State = "backoff"

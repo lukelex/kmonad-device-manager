@@ -841,6 +841,44 @@ func linuxSignal(signal Signal) syscall.Signal {
 	}
 }
 
+func (system defaultSystem) ProcessResponsive(pid int) bool {
+	switch system.ProcessState(pid) {
+	case "", "Z", "D":
+		return false
+	default:
+		return true
+	}
+}
+
+func (system defaultSystem) SignalChild(pid int, info ProcessInfo, signal Signal) error {
+	if pid <= 0 || (info.StartTick != 0 && system.ProcessStartTime(pid) != info.StartTick) {
+		return ErrProcessGone
+	}
+	// ConfigureChild gives every child its own group. Never trust a different
+	// group ID from a persisted status record.
+	if info.GroupID == pid || info.GroupID == 0 {
+		if err := system.SignalProcessGroup(pid, signal); err == nil {
+			return nil
+		}
+	}
+	if info.Handle != nil {
+		if err := system.SignalProcessHandle(info.Handle, signal); err == nil || errors.Is(err, ErrProcessGone) {
+			return err
+		}
+	}
+	if info.StartTick != 0 && system.ProcessStartTime(pid) != info.StartTick {
+		return ErrProcessGone
+	}
+	return system.SignalProcess(pid, signal)
+}
+
+func (system defaultSystem) CleanupDescendants(pid int, info ProcessInfo) error {
+	if pid <= 0 || (info.GroupID != 0 && info.GroupID != pid) || system.ProcessStartTime(pid) != 0 {
+		return ErrProcessGone
+	}
+	return system.SignalProcessGroup(pid, SignalKill)
+}
+
 func (defaultSystem) SignalProcessGroup(groupID int, signal Signal) error {
 	if groupID <= 0 {
 		return ErrProcessGone

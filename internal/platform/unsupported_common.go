@@ -76,18 +76,17 @@ func (unsupportedSystem) RenderKMonadInput(string) (string, error)  { return "",
 func (unsupportedSystem) RenderKMonadDefcfg(string, string) (string, error) {
 	return "", ErrKMonadOutputUnavailable
 }
-func (unsupportedSystem) TerminationSignals() []os.Signal                 { return []os.Signal{os.Interrupt} }
-func (unsupportedSystem) ManagerProcessExists(int) bool                   { return false }
-func (unsupportedSystem) PIDExists(int) bool                              { return false }
-func (unsupportedSystem) ProcessStartTime(int) uint64                     { return 0 }
-func (unsupportedSystem) ProcessState(int) string                         { return "" }
-func (unsupportedSystem) ProcessCommandLine(int) string                   { return "" }
-func (unsupportedSystem) ProcessMatchesCommand(int, string, string) bool  { return false }
-func (unsupportedSystem) StartedProcess(int) ProcessInfo                  { return ProcessInfo{} }
-func (unsupportedSystem) SignalProcessGroup(int, Signal) error            { return unsupported() }
-func (unsupportedSystem) SignalProcessHandle(ProcessHandle, Signal) error { return unsupported() }
-func (unsupportedSystem) SignalProcess(int, Signal) error                 { return unsupported() }
-func (unsupportedSystem) ResourcePolicy() ResourcePolicy                  { return nil }
+func (unsupportedSystem) TerminationSignals() []os.Signal                { return []os.Signal{os.Interrupt} }
+func (unsupportedSystem) ManagerProcessExists(int) bool                  { return false }
+func (unsupportedSystem) PIDExists(int) bool                             { return false }
+func (unsupportedSystem) ProcessStartTime(int) uint64                    { return 0 }
+func (unsupportedSystem) ProcessResponsive(int) bool                     { return false }
+func (unsupportedSystem) ProcessCommandLine(int) string                  { return "" }
+func (unsupportedSystem) ProcessMatchesCommand(int, string, string) bool { return false }
+func (unsupportedSystem) StartedProcess(int) ProcessInfo                 { return ProcessInfo{} }
+func (unsupportedSystem) SignalChild(int, ProcessInfo, Signal) error     { return unsupported() }
+func (unsupportedSystem) CleanupDescendants(int, ProcessInfo) error      { return unsupported() }
+func (unsupportedSystem) ResourcePolicy() ResourcePolicy                 { return nil }
 func (unsupportedSystem) UserServiceStatus(string) (bool, bool, bool) {
 	return false, false, false
 }

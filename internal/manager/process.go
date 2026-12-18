@@ -2,7 +2,6 @@ package manager
 
 import (
 	"encoding/json"
-	"errors"
 	"os"
 	"path/filepath"
 	"time"
@@ -14,10 +13,6 @@ import (
 // handles, process groups, and parent-death details live behind internal/platform.
 func processExists(pid int) bool {
 	return host.ManagerProcessExists(pid)
-}
-
-func processStateCode(pid int) string {
-	return host.ProcessState(pid)
 }
 
 func pidExists(pid int) bool {
@@ -38,14 +33,7 @@ func processMatchesCommand(pid int, command, config string) bool {
 
 func newProcessState(child platform.ChildProcess) *processState {
 	pid := child.PID()
-	info := host.StartedProcess(pid)
-	return &processState{
-		child:          child,
-		pid:            pid,
-		pidfd:          info.Handle,
-		startTick:      info.StartTick,
-		processGroupID: info.GroupID,
-	}
+	return &processState{child: child, pid: pid, info: host.StartedProcess(pid)}
 }
 
 func recoverOwnedProcesses(statusPath, kmonadCommand string) {
@@ -102,29 +90,24 @@ func signalOwnedProcessIDWithGroup(pid int, startTick uint64, groupID int, signa
 		return
 	}
 	info := host.StartedProcess(pid)
-	process := &processState{pid: pid, pidfd: info.Handle, startTick: info.StartTick, processGroupID: info.GroupID}
-	process.startTick = startTick
-	if groupID != 0 {
-		process.processGroupID = groupID
+	process := &processState{pid: pid, info: info}
+	if startTick != 0 {
+		process.info.StartTick = startTick
 	}
-	defer closeProcessFD(process)
+	if groupID != 0 {
+		process.info.GroupID = groupID
+	}
+	defer closeProcessHandle(process)
 	if startTick != 0 && processStartTime(pid) != startTick {
 		return
 	}
 	signalProcess(process, signal)
 }
 
-func closeProcessFD(process *processState) {
-	if process == nil || process.pidfd == nil {
+func closeProcessHandle(process *processState) {
+	if process == nil || process.info.Handle == nil {
 		return
 	}
-	_ = process.pidfd.Close()
-	process.pidfd = nil
-}
-
-func signalProcessHandle(handle platform.ProcessHandle, signal platform.Signal) error {
-	if handle == nil {
-		return errors.New("process handle is unavailable")
-	}
-	return host.SignalProcessHandle(handle, signal)
+	_ = process.info.Handle.Close()
+	process.info.Handle = nil
 }

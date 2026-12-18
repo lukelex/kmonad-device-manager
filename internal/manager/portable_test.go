@@ -115,8 +115,8 @@ func (*portableHost) ProcessStartTime(int) uint64 { return 1 }
 func (h *portableHost) ProcessMatchesCommand(pid int, command, path string) bool {
 	return pid == 42 && command == "fixture" && path == h.launched
 }
-func (h *portableHost) SignalProcessGroup(group int, signal platform.Signal) error {
-	if group != 42 || signal != platform.SignalTerminate {
+func (h *portableHost) SignalChild(pid int, info platform.ProcessInfo, signal platform.Signal) error {
+	if pid != 42 || info.GroupID != 42 || signal != platform.SignalTerminate {
 		return errors.New("unexpected stop")
 	}
 	close(h.exit)

@@ -2242,11 +2242,11 @@ func TestStopProcessKillsTERMResistantProcessGroup(t *testing.T) {
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
 	}
-	process := &processState{pid: cmd.Process.Pid, done: make(chan struct{}), startTick: processStartTime(cmd.Process.Pid)}
+	process := &processState{pid: cmd.Process.Pid, done: make(chan struct{}), info: platform.ProcessInfo{StartTick: processStartTime(cmd.Process.Pid)}}
 	state := &configState{phase: phaseRunning, process: process}
 	waitFor(t, func() bool { return processCommandLine(cmd.Process.Pid) != "" })
 	if !m.ownsProcess(config, process) {
-		t.Fatalf("expected test process to be owned: start=%d current=%d cmdline=%q", process.startTick, processStartTime(cmd.Process.Pid), processCommandLine(cmd.Process.Pid))
+		t.Fatalf("expected test process to be owned: start=%d current=%d cmdline=%q", process.info.StartTick, processStartTime(cmd.Process.Pid), processCommandLine(cmd.Process.Pid))
 	}
 	go func() { _ = cmd.Wait(); close(process.done) }()
 	m.stopProcess(config, state, time.Now().Add(20*time.Millisecond))
@@ -2269,7 +2269,7 @@ func TestStopProcessRefusesReplacedProcessIdentity(t *testing.T) {
 		_ = cmd.Wait()
 	})
 	process := newProcessState(testChildProcess{command: cmd})
-	process.startTick++
+	process.info.StartTick++
 	state := &configState{phase: phaseRunning, process: process}
 	m.stopProcess(config, state, time.Now().Add(20*time.Millisecond))
 	if !pidExists(cmd.Process.Pid) {
@@ -2290,7 +2290,7 @@ func TestStopAllUsesOneGlobalDeadline(t *testing.T) {
 		if err := cmd.Start(); err != nil {
 			t.Fatal(err)
 		}
-		process := &processState{pid: cmd.Process.Pid, done: make(chan struct{}), startTick: processStartTime(cmd.Process.Pid)}
+		process := &processState{pid: cmd.Process.Pid, done: make(chan struct{}), info: platform.ProcessInfo{StartTick: processStartTime(cmd.Process.Pid)}}
 		state := &configState{phase: phaseRunning, process: process}
 		m.states[config] = state
 		go func() {
@@ -2335,34 +2335,6 @@ exit 1`)
 	}
 	m.reconcile(time.Now())
 	waitFor(t, func() bool { return !pidExists(childPID) })
-}
-
-func TestPidfdSignalTracksTheStartedProcess(t *testing.T) {
-	cmd := exec.Command("sleep", "10")
-	host.ConfigureChild(cmd)
-	if err := cmd.Start(); err != nil {
-		t.Fatal(err)
-	}
-	processInfo := host.StartedProcess(cmd.Process.Pid)
-	process := &processState{pid: cmd.Process.Pid, pidfd: processInfo.Handle}
-	if process.pidfd == nil {
-		signalProcessID(cmd.Process.Pid, platform.SignalKill)
-		_ = cmd.Wait()
-		t.Skip("pidfds are unavailable on this kernel")
-	}
-	t.Cleanup(func() {
-		signalProcess(process, platform.SignalKill)
-		_ = cmd.Wait()
-		closeProcessFD(process)
-	})
-	if err := signalProcessHandle(process.pidfd, platform.SignalTerminate); err != nil {
-		t.Fatalf("pidfd signal failed: %v", err)
-	}
-	if err := cmd.Wait(); err != nil {
-		if !strings.Contains(err.Error(), "signal: terminated") {
-			t.Fatalf("unexpected process exit: %v", err)
-		}
-	}
 }
 
 func TestConfigurationStateMachineReachesRunning(t *testing.T) {
@@ -2657,7 +2629,7 @@ func TestProcessOwnershipRejectsChangedIdentity(t *testing.T) {
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
 	}
-	process := &processState{pid: cmd.Process.Pid, startTick: processStartTime(cmd.Process.Pid) + 1}
+	process := &processState{pid: cmd.Process.Pid, info: platform.ProcessInfo{StartTick: processStartTime(cmd.Process.Pid) + 1}}
 	if m.ownsProcess("keyboard.kbd", process) {
 		t.Fatal("changed process identity should not be owned")
 	}
@@ -2674,7 +2646,7 @@ func TestProcessOwnershipRejectsSubstringArguments(t *testing.T) {
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
 	}
-	process := &processState{pid: cmd.Process.Pid, startTick: processStartTime(cmd.Process.Pid)}
+	process := &processState{pid: cmd.Process.Pid, info: platform.ProcessInfo{StartTick: processStartTime(cmd.Process.Pid)}}
 	t.Cleanup(func() {
 		signalProcessID(cmd.Process.Pid, platform.SignalKill)
 		_ = cmd.Wait()

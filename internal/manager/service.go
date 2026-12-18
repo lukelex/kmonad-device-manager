@@ -43,12 +43,10 @@ type settings struct {
 type processState struct {
 	child            platform.ChildProcess
 	pid              int
-	pidfd            platform.ProcessHandle
+	info             platform.ProcessInfo
 	done             chan struct{}
 	exitResult       chan error
 	startedAt        time.Time
-	startTick        uint64
-	processGroupID   int
 	launchPath       string
 	unhealthySince   time.Time
 	releaseResources func() error
