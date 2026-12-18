@@ -7,7 +7,9 @@ All notable changes to KMonad Device Manager are documented here.
 ### Added
 
 - Experimental read-only `devices` inventory on macOS and Windows, including
-  `--json`. Mapping, the device tree and service mode still require Linux.
+  `--json` and `--tree` (standalone leaves when ancestry is unknown).
+- Experimental shared-input supervision on macOS and Windows for one external
+  `.kbd`, including status, snapshots, events and read-only configuration access.
 
 ### Changed
 

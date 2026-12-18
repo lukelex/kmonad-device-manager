@@ -23,13 +23,15 @@ This is a companion service, not a KMonad replacement. All remapping behavior an
 | OS | Device Manager | KMonad input selection |
 | --- | --- | --- |
 | Linux | Supported: discovery, hotplug, supervision, CLI and local API | Individual keyboards via evdev |
-| macOS | Experimental `devices` inventory only; no supervision or API | All keyboards or by product name |
-| Windows | Experimental `devices` inventory only; no supervision or API | All keyboards together |
+| macOS | Experimental shared supervision, inventory and read-only API | All keyboards or by product name |
+| Windows | Experimental shared supervision, inventory and read-only API | All keyboards together |
 
 On macOS and Windows, `devices --json` lists present interfaces as `unsupported`
-for mapping. `--tree` is Linux-only. See the [porting plan](docs/manager-platform-plan.md).
+for individual mapping. Use **one external `.kbd`** with an explicit shared
+input. Device-bound validation, editing and adoption still require Linux.
+See the [porting plan](docs/manager-platform-plan.md).
 
-## How it works
+## How it works on Linux
 
 The manager is a systemd user service that supervises one KMonad process for
 each `.kbd` file in its configuration directory. For each configuration, it:

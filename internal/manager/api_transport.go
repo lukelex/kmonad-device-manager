@@ -253,6 +253,10 @@ func serveAPIClient(serverContext context.Context, connection platform.APIConnec
 				_ = writer.error(request.ID, apiError{Code: "invalid_request", Message: "unknown API method"})
 				return
 			}
+			if host.Features().SharedSupervision && !sharedMethod(request.Method) {
+				_ = writer.error(request.ID, apiError{Code: "operation_unsupported", Message: "this operation requires a per-device keyboard backend"})
+				return
+			}
 			requestContext, cancel := apiRequestContext(clientContext, request)
 			defer cancel()
 			if owner == nil {
@@ -545,6 +549,14 @@ func handleSessionHello(request apiRequest, writer *apiResponseWriter, serverID,
 		}
 	}
 	return &apiError{Code: "unsupported_version", Message: "no supported API version was offered"}
+}
+
+func sharedMethod(method string) bool {
+	switch method {
+	case "manager.get", "snapshot.get", "device.list", "configuration.list", "configuration.content.get", "events.subscribe", "operation.get":
+		return true
+	}
+	return false
 }
 
 func knownAPIMethod(method string) bool {

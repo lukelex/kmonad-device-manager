@@ -336,6 +336,13 @@ func readFileLimited(path string, maxBytes int64) ([]byte, error) {
 }
 
 func deviceFileFromData(data []byte) (string, error) {
+	if host.Features().SharedSupervision {
+		target, err := sharedInputFromData(data, host.KMonadForms())
+		if err != nil {
+			return "", fmt.Errorf("%w: %v", errSharedSelector, err)
+		}
+		return target, nil
+	}
 	// Match only the backend's exact selector, preserving later lexical errors.
 	exact := host.KMonadForms().ExactInput
 	var device string
@@ -362,6 +369,56 @@ func deviceFileFromData(data []byte) (string, error) {
 		return "", err
 	}
 	return device, nil
+}
+
+var errSharedSelector = fmt.Errorf("invalid shared input")
+
+// Accept only explicit native capture. A missing, malformed or foreign
+// selector must never be broadened to the session-wide default.
+func sharedInputFromData(data []byte, forms platform.KMonadForms) (string, error) {
+	form := forms.SharedInput
+	tokens, err := tokenizeConfig(data)
+	if err != nil {
+		return "", err
+	}
+	var target string
+	depth := 0
+	inConfig := false
+	for i, t := range tokens {
+		switch t.kind {
+		case '(':
+			if depth == 0 {
+				inConfig = i+1 < len(tokens) && tokens[i+1].kind == 's' && tokens[i+1].value == "defcfg"
+			}
+			depth++
+		case ')':
+			depth--
+		case 's':
+			if depth != 1 || !inConfig || t.value != "input" {
+				continue
+			}
+			if target != "" || i+3 >= len(tokens) || tokens[i+1].kind != '(' || tokens[i+2].kind != 's' || tokens[i+2].value != form {
+				return "", fmt.Errorf("expected one native %s input", form)
+			}
+			target = form
+			end := i + 3
+			if tokens[end].kind == 'q' {
+				name := tokens[end].value
+				if !forms.SharedName || strings.TrimSpace(name) == "" || strings.ContainsAny(name, "\x00\r\n") {
+					return "", fmt.Errorf("invalid shared input name")
+				}
+				target += ":" + name
+				end++
+			}
+			if end >= len(tokens) || tokens[end].kind != ')' {
+				return "", fmt.Errorf("unsupported shared input options")
+			}
+		}
+	}
+	if target == "" {
+		return "", fmt.Errorf("missing native %s input", form)
+	}
+	return target, nil
 }
 
 func tokenizeConfig(data []byte) ([]configToken, error) {

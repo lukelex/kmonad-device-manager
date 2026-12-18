@@ -33,7 +33,7 @@ func (m *manager) managerInfo() ManagerInfo {
 }
 
 func managerCapabilities() []Capability {
-	return managerCapabilitiesFor(host.Supported(), host.Features())
+	return managerCapabilitiesFor(canSupervise(), host.Features())
 }
 
 func managerCapabilitiesFor(supported bool, f platform.Features) []Capability {
@@ -61,6 +61,13 @@ func managerCapabilitiesFor(supported bool, f platform.Features) []Capability {
 }
 
 func managerLimitations() []FeatureLimitation {
+	if host.Features().SharedSupervision {
+		return []FeatureLimitation{
+			{ID: "input.shared_capture", ReasonCode: ReasonCandidateUnsupported, Summary: "Only one explicit shared input can run at a time.", Remediation: "Use a native " + host.KMonadForms().SharedInput + " input in one external .kbd file."},
+			{ID: "configuration.external_read_only", ReasonCode: ReasonConfigurationExternalReadOnly, Summary: "Shared capture cannot bind a managed configuration to a physical device.", Remediation: "Edit the external .kbd file directly."},
+			{ID: "api.local_same_user_only", ReasonCode: ReasonOperationUnsupported, Summary: "The local API is restricted to the manager user.", Remediation: "Run clients as the same user."},
+		}
+	}
 	return []FeatureLimitation{
 		{ID: "platform.linux_evdev_only", ReasonCode: ReasonPlatformUnsupported, Summary: "Only the Linux evdev backend is currently supported.", Remediation: "Use the manager on Linux with evdev input devices."},
 		{ID: "input.device_file_only", ReasonCode: ReasonCandidateUnsupported, Summary: "Only KMonad device-file input targets are supported.", Remediation: "Use a device-file input or a manager-owned configuration model."},

@@ -1,0 +1,142 @@
+//go:build linux || darwin || windows
+
+package manager
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/lukelex/kmonad-device-manager/internal/platform"
+)
+
+// Exercise the desktop owner loop on Linux too, using real process, lock,
+// filesystem and transport adapters. Only the session binding is synthetic.
+type sessionFixture struct{ platform.System }
+
+func (sessionFixture) Supported() bool { return false }
+func (sessionFixture) Features() platform.Features {
+	return platform.Features{SharedSupervision: true, Discovery: true}
+}
+func (sessionFixture) KMonadForms() platform.KMonadForms {
+	return platform.KMonadForms{SharedInput: "fixture"}
+}
+func (sessionFixture) DeviceID(path string) (string, error) {
+	if path != "fixture" {
+		return "", errors.New("not a session")
+	}
+	return "shared-session", nil
+}
+func (sessionFixture) DeviceAvailability(path string) platform.DeviceAvailability {
+	if path == "fixture" {
+		return platform.DeviceConnected
+	}
+	return platform.DeviceUnsupported
+}
+
+func TestPortableDesktopService(t *testing.T) {
+	root := t.TempDir()
+	if host.Platform() == "darwin" {
+		short, err := os.MkdirTemp("/tmp", "kdm")
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { os.RemoveAll(short) })
+		root = short
+	}
+	command := filepath.Join(root, "fixture child.exe")
+	if output, err := exec.Command("go", "build", "-o", command, "./testdata/desktop-child").CombinedOutput(); err != nil {
+		t.Fatalf("%v: %s", err, output)
+	}
+	if host.Platform() == "linux" {
+		previous := host
+		host = sessionFixture{previous}
+		t.Cleanup(func() { host = previous })
+		if err := os.Chmod(root, 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	dir := filepath.Join(root, "config")
+	if err := os.Mkdir(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	marker := filepath.Join(root, "started")
+	for _, key := range []string{"HOME", "APPDATA", "LOCALAPPDATA", "XDG_RUNTIME_DIR", "XDG_STATE_HOME"} {
+		t.Setenv(key, root)
+	}
+	t.Setenv("STATE_DIRECTORY", "")
+	t.Setenv("KMONAD_CONFIG_DIR", dir)
+	t.Setenv("KMONAD_COMMAND", command)
+	t.Setenv("KDM_TEST_LAUNCH", marker)
+	t.Setenv("KMONAD_POLL_INTERVAL", "1")
+	base, err := host.RuntimeDir()
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(dir, "shared.kbd")
+	write := func(text string) {
+		t.Helper()
+		if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	source := fmt.Sprintf("(defcfg input (%s))", host.KMonadForms().SharedInput)
+	write(source)
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan int, 1)
+	go func() { done <- Run(ctx, nil, "test") }()
+	defer func() {
+		cancel()
+		select {
+		case code := <-done:
+			if code != 0 {
+				t.Errorf("exit %d", code)
+			}
+		case <-time.After(10 * time.Second):
+			t.Error("service shutdown timed out")
+		}
+	}()
+	wait := func(check func(statusConfig) bool) statusConfig {
+		t.Helper()
+		until := time.Now().Add(20 * time.Second)
+		for time.Now().Before(until) {
+			if status := readStatusFile(filepath.Join(base, "status.json")); status != nil && len(status.Configurations) == 1 && check(status.Configurations[0]) {
+				return status.Configurations[0]
+			}
+			time.Sleep(50 * time.Millisecond)
+		}
+		t.Fatal("service did not reach expected state")
+		return statusConfig{}
+	}
+	first := wait(func(c statusConfig) bool { b, _ := os.ReadFile(marker); return c.Healthy && string(b) == source })
+	if first.LaunchPath == path || first.LaunchPath == "" {
+		t.Fatal("expected private snapshot")
+	}
+	if _, apiErr, err := requestManagerAPI("manager.get", struct{}{}); err != nil || apiErr != nil {
+		t.Fatalf("manager.get: %v %v", apiErr, err)
+	}
+	write(source + "\nINVALID")
+	wait(func(c statusConfig) bool { return c.Healthy && c.ProcessID == first.ProcessID && c.FailureReason != "" })
+	write(source + "\n; replacement")
+	wait(func(c statusConfig) bool { return c.Healthy && c.LaunchPath != first.LaunchPath })
+	if _, err := os.Stat(first.LaunchPath); !os.IsNotExist(err) {
+		t.Fatalf("old snapshot: %v", err)
+	}
+}
+
+func TestPortableSharedInput(t *testing.T) {
+	forms := platform.KMonadForms{SharedInput: "source", SharedName: true}
+	for _, bad := range []string{`(defcfg input (other))`, `(defcfg input (source ""))`, `(defcfg input (source) input (source))`, `; (defcfg input (source))`} {
+		if _, err := sharedInputFromData([]byte(bad), forms); err == nil {
+			t.Errorf("accepted %s", bad)
+		}
+	}
+	if got, err := sharedInputFromData([]byte(`(defcfg input (source "a:b"))`), forms); err != nil || got != "source:a:b" {
+		t.Fatalf("got %s %v", got, err)
+	}
+}

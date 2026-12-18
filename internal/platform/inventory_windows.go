@@ -8,7 +8,7 @@ import (
 )
 
 func (defaultSystem) Features() Features {
-	return Features{Description: "Windows SetupAPI", Discovery: true}
+	return Features{Description: "Windows SetupAPI", Discovery: true, SharedSupervision: true}
 }
 
 func (defaultSystem) ListKeyboards() ([]KeyboardDevice, error) {

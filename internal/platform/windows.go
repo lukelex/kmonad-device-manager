@@ -20,7 +20,7 @@ func (defaultSystem) KMonadForms() KMonadForms {
 }
 
 func (defaultSystem) Platform() string { return "windows" }
-func (defaultSystem) Backend() string  { return "windows-unavailable" }
+func (defaultSystem) Backend() string  { return "windows-hook-shared" }
 
 type windowsLock struct{ handle windows.Handle }
 

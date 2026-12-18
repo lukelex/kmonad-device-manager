@@ -83,15 +83,18 @@ kmonad-device-manager \- supervise one KMonad process per configured keyboard
 .RI [ --json ]
 .SH DESCRIPTION
 .B kmonad-device-manager
-is a per-user Linux service that discovers KMonad configuration files, waits
+is a per-user service that discovers KMonad configuration files, waits
 for their input devices, and supervises one KMonad process for each available
 keyboard. It is a supervisor, not a replacement for KMonad; configuration
 syntax and remapping behavior are provided by KMonad.
 .PP
-The service requires the Linux evdev backend. On an unsupported platform
-backend, it exits with a structured \fBunsupported_platform\fR error rather
-than simulating device or process-management capabilities. macOS and Windows
-support standalone inventory but cannot run the service.
+Linux supports per-keyboard evdev mappings. On macOS and Windows, experimental
+shared supervision runs one external .kbd file. Use input (iokit-name) or
+input (iokit-name "Product") on macOS, input (low-level-hook) on Windows.
+KMonad must work as the logged-in user. Multiple files conflict; a running
+mapping retains its claim. Status, manager metadata, snapshots, events,
+configuration list and read are available. Device-bound operations return
+operation_unsupported (exit 1). Unsupported platforms exit 2.
 .PP
 Configuration files are read transactionally. The manager validates each file
 with \fBkmonad --dry-run\fR, refuses insecure world-writable paths, prevents
@@ -174,9 +177,9 @@ kmonad-device-manager --json
 .B kmonad-device-manager --doctor
 .RI [ --json ]
 .PP
-Check Linux evdev platform support, KMonad availability, manager settings, membership in the \fBinput\fR and
+Check backend support, KMonad availability, manager settings, membership in the \fBinput\fR and
 \fBuinput\fR groups, the uinput kernel module and device access, configuration
-security, configured input availability, KMonad dry-run parsing, and systemd
+security, configured input availability, KMonad dry-run parsing, and
 user-service state. A disconnected keyboard is a waiting condition rather than
 a required setup failure. On an unsupported platform backend, doctor emits one
 \fBplatform_unsupported\fR diagnostic with the detected platform/backend pair
@@ -246,7 +249,7 @@ kmonad-device-manager ps --json
 List keyboard interfaces. On macOS and Windows, experimental read-only
 inventory lists present interfaces only. The status \fBunsupported\fR means
 the manager cannot map that interface. IDs may change after reconnect.
-The \fB--tree\fR option is Linux-only. Linux also lists known disconnected
+With \fB--tree\fR, unknown USB ancestry produces standalone leaves. Linux also lists known disconnected
 devices. This command does not
 require the manager service to be running. It reports opaque manager device IDs,
 available display metadata, availability, and stable reason codes, but never

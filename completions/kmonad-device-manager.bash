@@ -5,9 +5,7 @@ _kmonad_device_manager() {
 
   case "$previous" in
     devices)
-      local options='--json'
-      [[ $OSTYPE == linux* ]] && options='--tree --json'
-      COMPREPLY=( $(compgen -W "$options" -- "$current") )
+      COMPREPLY=( $(compgen -W '--tree --json' -- "$current") )
       return
       ;;
     --completion)

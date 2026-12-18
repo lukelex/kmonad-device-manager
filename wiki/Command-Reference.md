@@ -51,10 +51,15 @@ discovers `.kbd` files in the configured directory, waits for their input
 devices, validates each configuration, and supervises one KMonad process per
 available keyboard. It watches configuration and device directories while
 retaining polling as a fallback. The process runs until `SIGINT` or `SIGTERM`;
-this is the invocation used by the supplied systemd user unit. It requires the
-Linux evdev backend and otherwise exits with the structured
-`unsupported_platform` error. macOS and Windows support standalone inventory
-but cannot run the service.
+this is the invocation used by the supplied systemd user unit.
+
+On macOS and Windows, experimental shared supervision runs **one external
+`.kbd`**. Use `input (iokit-name)` or `input (iokit-name "Product")` on macOS,
+`input (low-level-hook)` on Windows. Only use a KMonad executable that works
+as your logged-in user. Multiple files conflict; an already running mapping
+keeps its claim. `ps`, `manager get`, `snapshot`, `events`, `config list` and
+`config read` work with shared capture. Device-bound operations return
+`operation_unsupported` (exit 1). Other unsupported platforms exit 2.
 
 ### Options
 
@@ -75,10 +80,10 @@ kmonad-device-manager --json
 kmonad-device-manager --doctor [--json]
 ```
 
-Doctor checks Linux evdev platform support, KMonad availability, manager settings, membership in the
+Doctor checks the active backend, KMonad availability, manager settings, on Linux membership in the
 `input` and `uinput` groups, the `uinput` kernel module and device access,
 configuration-directory security, configured input availability, KMonad
-dry-run parsing, and systemd user-service state. A disconnected configured
+dry-run parsing, and user-service state. A disconnected configured
 keyboard is a waiting condition rather than a required setup failure. The exit
 status is the number of failed required checks, capped at 255. On an unsupported
 platform backend, it emits one `platform_unsupported` diagnostic with the
@@ -154,7 +159,7 @@ kmonad-device-manager devices [--tree] [--json]
 
 List keyboard interfaces. On macOS and Windows, experimental read-only
 inventory lists present interfaces only. `unsupported` means the manager
-cannot map that interface; IDs may change after reconnect. `--tree` is Linux-only.
+cannot map that interface; IDs may change after reconnect. `--tree` lists standalone leaves when USB ancestry is unknown.
 On Linux, the list includes known disconnected devices. The command does not
 require the manager service to be running. It reports opaque manager device IDs,
 display name, vendor, product, serial when available, availability, identity

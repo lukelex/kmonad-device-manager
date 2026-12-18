@@ -7,7 +7,7 @@ import (
 )
 
 func (defaultSystem) Features() Features {
-	return Features{Description: "macOS IORegistry", Discovery: true}
+	return Features{Description: "macOS IORegistry", Discovery: true, SharedSupervision: true}
 }
 
 func (defaultSystem) ListKeyboards() ([]KeyboardDevice, error) {

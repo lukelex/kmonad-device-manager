@@ -13,11 +13,11 @@ import (
 type defaultSystem struct{ unsupportedSystem }
 
 func (defaultSystem) KMonadForms() KMonadForms {
-	return KMonadForms{SharedInput: "iokit-name", Output: "kext"}
+	return KMonadForms{SharedInput: "iokit-name", SharedName: true, Output: "kext"}
 }
 
 func (defaultSystem) Platform() string { return "darwin" }
-func (defaultSystem) Backend() string  { return "darwin-unavailable" }
+func (defaultSystem) Backend() string  { return "darwin-iokit-shared" }
 
 func socketCredentials(fd int) (*unix.Xucred, error) {
 	return unix.GetsockoptXucred(fd, unix.SOL_LOCAL, unix.LOCAL_PEERCRED)

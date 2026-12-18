@@ -26,7 +26,7 @@ func Run(ctx context.Context, arguments []string, buildVersion string) int {
 		return doctor(loadSettings(), invocation.jsonOutput)
 	case len(invocation.args) == 1 && invocation.args[0] == "devices" && !host.Supported() && host.Features().Discovery:
 		return showPresentDevices(invocation.jsonOutput)
-	case !host.Supported() && !nonPlatformInvocation(invocation.args):
+	case !canSupervise() && !nonPlatformInvocation(invocation.args):
 		writeCLIError(os.Stderr, invocation.jsonOutput, "unsupported_platform", "KMonad Device Manager requires Linux with the evdev backend")
 		return 2
 	case len(invocation.args) == 1 && invocation.args[0] == "--version":

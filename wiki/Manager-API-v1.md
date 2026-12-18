@@ -2,7 +2,11 @@
 
 **Status:** The same-user Unix-socket API v1 and the resource methods indexed
 below are implemented on the Linux backend. Capability responses describe
-runtime availability; non-Linux backends remain unavailable.
+runtime availability. Experimental macOS (Unix socket) and Windows (local
+user-restricted named pipe) shared capture supports `manager.get`, `snapshot.get`,
+`device.list`, `configuration.list`, `configuration.content.get`, `operation.get`
+and `events.subscribe`. Device-bound methods return `operation_unsupported`.
+The Linux transport and per-device contracts below apply to Linux.
 
 This specifies the local control plane between clients and
 `kmonad-device-manager`. Clients do not access input devices,

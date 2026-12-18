@@ -52,12 +52,33 @@ func (m *manager) reconcile(now time.Time) []statusConfig {
 	}
 
 	names := m.claimNames()
+	// Shared inputs can overlap even when their product strings differ.
+	// Keep an existing owner through edits. Never elect a new one from a
+	// conflicting set based on filesystem ordering.
+	shared := host.Features().SharedSupervision
+	sharedOwner := ""
+	if shared {
+		for path, state := range m.states {
+			if state.process != nil {
+				sharedOwner = path
+				break
+			}
+		}
+	}
 	activeConfigs := resetStateMap(m.activeConfigs, len(configs))
 	activeDevices := resetStateMap(m.activeDevices, min(len(configs), m.maxConfigs))
 	m.activeConfigs, m.activeDevices = activeConfigs, activeDevices
 	for _, config := range configs {
 		name := names.name(config)
 		activeConfigs[config] = struct{}{}
+		if shared && (len(configs) > 1 || sharedOwner != "") && sharedOwner != config {
+			m.duplicates[config] = "shared-session"
+			m.stopAndDelete(config, stopDeadline)
+			continue
+		}
+		if shared {
+			delete(m.duplicates, config)
+		}
 		configCount++
 		if configCount > m.maxConfigs {
 			logConfigEvent("configuration_limit", config, "configuration limit reached", map[string]any{"limit": m.maxConfigs})
@@ -77,6 +98,10 @@ func (m *manager) reconcile(now time.Time) []statusConfig {
 
 		device, data, err := readConfigAfterStat(config, m.maxConfigBytes, before)
 		if err != nil {
+			if state := m.states[config]; shared && state != nil && state.process != nil && processStillRunning(state.process) && errors.Is(err, errSharedSelector) {
+				state.failureReason = err.Error()
+				continue
+			}
 			if errors.Is(err, errConfigChanged) {
 				logf("configuration %s changed while it was being read; retrying", name)
 				continue
@@ -123,6 +148,9 @@ func (m *manager) reconcile(now time.Time) []statusConfig {
 		}
 		signature := configurationDigest(data)
 		changed := state.deviceID != identity || state.signature != signature
+		if shared && !changed && state.process != nil && state.pendingSignature == "" {
+			state.failureReason = ""
+		}
 		validation := m.takePrevalidated(config, signature)
 		if !changed && state.process != nil && validation != nil {
 			_ = removeConfigSnapshot(validation.launchPath)
