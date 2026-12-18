@@ -7,21 +7,26 @@ and [upstream dependencies](kmonad-platform-gaps.md).
 
 ## Implementation status
 
-- **Available for native testing:** `devices [--json]` queries IORegistry on
-  macOS and SetupAPI on Windows. This is a present-only inventory. It bypasses
-  configuration claims and persistence. Neither identity is a capture selector.
-- **Implemented behind the service gate:** instance locking, runtime locations,
-  snapshot directory protection, authenticated Unix sockets and Windows pipes.
-  [Native CI at 2e90089](https://github.com/lukelex/kmonad-device-manager/actions/runs/50276455916)
-  passed the initial portable contracts on macOS and Windows. That run predates
-  inventory, key translation and native state replacement.
-- **Shared changes:** adapter feature and readiness reports, exact vs shared
-  input forms, optional process resource policy, readiness and watchdog hooks,
-  HID and scan code translation, child signaling and native state replacement.
-  Portable fake-child tests cover validation, source edits, detach and cleanup.
-- **Remaining:** native key observation, child ownership and recovery,
-  crash testing of managed state, login integration, installation, native acceptance
-  and full lifecycle coverage. Exact mapping also requires KM-MAC and KM-WIN.
+- **Experimental desktop path:** [source installers](desktop-setup.md), one
+  explicitly shared external or managed mapping, private snapshots and state,
+  same-user IPC, status, CLI and API. Windows uses an interactive scheduled
+  task and kill-on-close jobs. macOS uses a LaunchAgent, process groups and an
+  optional root LaunchDaemon with administrator-approved snapshots.
+- **Observation:** present-only standalone inventory, USB ancestry when known,
+  IOKit (cgo) or Raw Input identification, HID capability scans and named key
+  probes. Reconciliation polls inventory and named product availability.
+  `scope:all` and `scope:product:NAME` are not physical device IDs.
+- **Evidence:** [native CI at 1efbf06](https://github.com/lukelex/kmonad-device-manager/actions/runs/50280801674)
+  passed both desktop inventory jobs. That run predates desktop supervision,
+  observation and installation. `TestPortableDesktopService` exercises a real
+  child, invalid edits, adoption, conflicting claims, revisions, disable/enable,
+  deletion, crash recovery without IPC and shutdown. `TestPortableApprovedLease`
+  checks wrong-user and altered-content rejection and cleanup on disconnect.
+- **Release gates still open:** execute the new contracts on native runners,
+  test installation, upgrade, crash recovery, session switching, permissions
+  and real hardware, and verify signed distribution. Integrate exact selectors
+  once KM-MAC and KM-WIN specify their identity and disconnect contracts.
+  Keep per-device capabilities disabled until those gates pass.
 
 ## Phase A — Improve the abstraction on Linux
 

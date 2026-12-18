@@ -135,7 +135,7 @@ type KeypressObserver interface {
 // Features describes implemented operations, independent of current permissions
 // and connected hardware. The zero value advertises no backend support.
 type Features struct {
-	// SharedSupervision permits external, explicitly shared capture only.
+	// SharedSupervision permits explicitly shared capture only.
 	// It does not authorize device-bound operations.
 	SharedSupervision                           bool
 	Description                                 string

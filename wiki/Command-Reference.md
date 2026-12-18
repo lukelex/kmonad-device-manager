@@ -54,8 +54,8 @@ retaining polling as a fallback. The process runs until `SIGINT` or `SIGTERM`;
 this is the invocation used by the supplied systemd user unit.
 
 On macOS and Windows, experimental shared supervision runs **one external or managed mapping**. Use `input (iokit-name)` or `input (iokit-name "Product")` on macOS,
-`input (low-level-hook)` on Windows. Only use a KMonad executable that works
-as your logged-in user. Multiple files conflict; an already running mapping
+`input (low-level-hook)` on Windows. Privileged macOS capture requires the
+approved-snapshot broker. Multiple files conflict; an already running mapping
 keeps its claim. `ps`, `manager get`, `snapshot`, `events`, `config list` and
 `config read` work with shared capture. Other unsupported platforms exit 2.
 
@@ -169,7 +169,7 @@ is `connected`, `disconnected`, `inaccessible`, `unsupported`, or `conflicting`.
 | Option | Description |
 |---|---|
 | `--json` | Return a `devices` array. Each item has an opaque `id`, display metadata, `availability`, `identity_stability`, `configured_by`, `runtime_conflict`, and `reason_code`. Errors are JSON objects on standard error. |
-| `--tree` | Show present keyboards grouped by USB parent, including active USB interfaces without keyboard inputs. Inputs without known USB ancestry stand alone. With `--json`, return a `parents` array with nested `interfaces` and `keyboards`. Use the leaf keyboard ID for mapping. |
+| `--tree` | Group keyboards by USB parent. Linux also includes active USB interfaces without keyboard inputs. Inputs without known USB ancestry stand alone. With `--json`, return a `parents` array with nested `interfaces` and `keyboards`. Use the leaf ID for observation or Linux mapping. |
 
 ### Examples
 
@@ -506,7 +506,7 @@ are same-user API reads; without `--json` they print content to standard output.
 The inventory reports the durable desired revision separately from the
 last health-confirmed active revision, the current runtime/retry state, and the
 most recent retained operation. External `.kbd` files are read-only unless `adopt` can
-losslessly represent one canonical `defcfg` device-file input form. Adoption
+losslessly represent one canonical native `defcfg` input and output. Adoption
 never rewrites the source file, requires unchanged source bytes through managed
 activation, and hands supervision to the new managed configuration only after
 validation and activation confirmation. `create` and `update` use the same transactional validation,
@@ -642,7 +642,7 @@ kmonad-device-manager --help --json
 |---|---|
 | `0` | The command succeeded; for doctor, no required check failed. |
 | `1` | A runtime, dependency, setup, lock, or status-reading operation failed. |
-| `2` | Command-line arguments or manager settings are invalid, or the requested operation requires the unavailable Linux evdev backend. |
+| `2` | Command-line arguments or manager settings are invalid, or the platform backend is unsupported. |
 | `3` | A status or `ps` query found that the manager is not running. |
 | `127` | Service mode could not find the configured KMonad executable. |
 

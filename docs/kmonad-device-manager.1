@@ -91,7 +91,8 @@ syntax and remapping behavior are provided by KMonad.
 Linux supports per-keyboard evdev mappings. On macOS and Windows, experimental
 shared supervision runs one external or managed mapping. Use input (iokit-name) or
 input (iokit-name "Product") on macOS, input (low-level-hook) on Windows.
-KMonad must work as the logged-in user. Multiple files conflict; a running
+Privileged macOS capture requires the approved-snapshot broker.
+Multiple files conflict; a running
 mapping retains its claim. Status, manager metadata, snapshots, events,
 and managed configuration operations are available. Unsupported platforms exit 2.
 .PP
@@ -265,10 +266,10 @@ configuration claim data, and a stable reason code. Errors are JSON objects on
 standard error.
 .TP
 .B --tree
-Group present keyboards by USB parent and include active USB interfaces without
-keyboard inputs. Inputs without known USB ancestry stand alone. With --json,
+Group present keyboards by USB parent. Linux also includes active USB interfaces
+without keyboard inputs. Inputs without known USB ancestry stand alone. With --json,
 return a parents array with nested interfaces and keyboards. Use the leaf
-keyboard ID for mapping. Exit status is 0 on success, 1 on discovery or output
+keyboard ID for observation or Linux mapping. Exit status is 0 on success, 1 on discovery or output
 failure, or 2 for invalid usage or unsupported platform.
 .PP
 Examples:
@@ -652,8 +653,8 @@ profile. Both are same-user API reads; without \fB--json\fR, content is printed
 to standard output. The inventory reports the durable desired revision separately
 from the last health-confirmed active revision, runtime/retry state, and the
 most recent retained operation. External \fB.kbd\fR files are read-only unless
-\fBadopt\fR can losslessly represent one canonical \fBdefcfg\fR device-file
-input form. Adoption never rewrites the source file, requires unchanged source
+\fBadopt\fR can losslessly represent one canonical native \fBdefcfg\fR input
+and output. Adoption never rewrites the source file, requires unchanged source
 bytes through managed activation, and hands supervision to the managed
 configuration only after validation and activation confirmation. \fBcreate\fR
 and \fBupdate\fR use the same
@@ -949,8 +950,7 @@ Successful command or healthy status query.
 Invalid setup, dependency failure, or unreadable status.
 .TP
 .B 2
-Invalid command-line usage or settings, or an operation that requires the
-unavailable Linux evdev backend.
+Invalid command-line usage or settings, or an unsupported platform backend.
 .TP
 .B 3
 The manager is not running for a status query.
