@@ -16,6 +16,8 @@ All notable changes to KMonad Device Manager are documented here.
 - Per-user macOS LaunchAgent and Windows interactive task installers.
 - Optional macOS LaunchDaemon for KMonad builds requiring root. Only the
   installing console user can request administrator-approved snapshot digests.
+- Windows revision recovery can reuse a read-only snapshot number left by
+  an interrupted update without deleting the last committed mapping.
 
 ### Changed
 

@@ -2,7 +2,10 @@ package platform
 
 import (
 	"crypto/rand"
+	"errors"
 	"os"
+	"path/filepath"
+	"unsafe"
 
 	"golang.org/x/sys/windows"
 )
@@ -14,7 +17,51 @@ func (system defaultSystem) PrepareStateDirectory(path string) error {
 // Stage and commit in the same directory. Windows cannot fsync a directory
 // like Unix, so request write-through on the rename itself.
 func (defaultSystem) CommitFile(staged, path string) error {
-	return moveState(staged, path, windows.MOVEFILE_REPLACE_EXISTING)
+	err := moveState(staged, path, windows.MOVEFILE_REPLACE_EXISTING)
+	if !errors.Is(err, windows.ERROR_ACCESS_DENIED) {
+		return err
+	}
+	// An interrupted transaction can leave an unreferenced, read-only .kbd
+	// at the next revision number. Replace it atomically without first
+	// changing permissions or deleting the prior bytes.
+	info, statErr := os.Lstat(path)
+	if statErr != nil || !info.Mode().IsRegular() || info.Mode().Perm()&0200 != 0 {
+		return err
+	}
+	return replaceReadOnly(staged, path)
+}
+
+func replaceReadOnly(staged, path string) error {
+	from, err := windows.UTF16PtrFromString(staged)
+	if err != nil {
+		return err
+	}
+	absolute, err := filepath.Abs(path)
+	if err != nil {
+		return err
+	}
+	name, err := windows.UTF16FromString(absolute)
+	if err != nil {
+		return err
+	}
+	handle, err := windows.CreateFile(from, windows.DELETE|windows.SYNCHRONIZE, windows.FILE_SHARE_READ|windows.FILE_SHARE_WRITE|windows.FILE_SHARE_DELETE, nil, windows.OPEN_EXISTING, windows.FILE_FLAG_WRITE_THROUGH, 0)
+	if err != nil {
+		return err
+	}
+	defer windows.CloseHandle(handle)
+	// FILE_RENAME_INFO has a variable-length UTF-16 tail.
+	type renameInfo struct {
+		Flags  uint32
+		Root   windows.Handle
+		Length uint32
+		Name   [1]uint16
+	}
+	buf := make([]byte, int(unsafe.Sizeof(renameInfo{}))+2*len(name))
+	header := (*renameInfo)(unsafe.Pointer(&buf[0]))
+	header.Flags = windows.FILE_RENAME_REPLACE_IF_EXISTS | windows.FILE_RENAME_IGNORE_READONLY_ATTRIBUTE
+	header.Length = uint32(2 * (len(name) - 1))
+	copy(unsafe.Slice(&header.Name[0], len(name)), name)
+	return windows.SetFileInformationByHandle(handle, windows.FileRenameInfoEx, &buf[0], uint32(len(buf)))
 }
 
 func moveState(from, to string, flags uint32) error {
