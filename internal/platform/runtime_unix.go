@@ -13,6 +13,21 @@ import (
 
 type unixLock struct{ file *os.File }
 
+func (defaultSystem) EnsurePrivateDirectory(path string) error {
+	if err := os.MkdirAll(path, 0o700); err != nil {
+		return err
+	}
+	info, err := os.Lstat(path)
+	if err != nil {
+		return err
+	}
+	stat, ok := info.Sys().(*syscall.Stat_t)
+	if !ok || stat.Uid != uint32(os.Geteuid()) || !info.IsDir() || info.Mode().Perm() != 0o700 {
+		return fmt.Errorf("%s must be a private directory with mode 0700 owned by the manager user", path)
+	}
+	return nil
+}
+
 type unixAPIListener struct {
 	listener *net.UnixListener
 	path     string

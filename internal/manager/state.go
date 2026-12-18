@@ -230,15 +230,8 @@ func snapshotWorkspace() (string, error) {
 		return "", fmt.Errorf("cannot locate snapshot workspace: %w", err)
 	}
 	dir := filepath.Join(base, "kmonad-device-manager-snapshots")
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return "", fmt.Errorf("cannot create snapshot workspace: %w", err)
-	}
-	info, err := os.Lstat(dir)
-	if err != nil {
-		return "", fmt.Errorf("cannot inspect snapshot workspace: %w", err)
-	}
-	if !info.IsDir() || info.Mode().Perm() != 0o700 {
-		return "", fmt.Errorf("snapshot workspace %s must be a private directory with mode 0700", dir)
+	if err := host.EnsurePrivateDirectory(dir); err != nil {
+		return "", fmt.Errorf("cannot secure snapshot workspace: %w", err)
 	}
 	return dir, nil
 }

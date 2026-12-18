@@ -8,5 +8,7 @@ import "runtime"
 // platform backend.
 type defaultSystem struct{ unsupportedSystem }
 
+func (defaultSystem) EnsurePrivateDirectory(string) error { return unsupported() }
+
 func (defaultSystem) Platform() string { return runtime.GOOS }
 func (defaultSystem) Backend() string  { return "unsupported" }

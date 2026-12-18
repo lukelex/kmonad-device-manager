@@ -1,0 +1,124 @@
+//go:build linux || darwin || windows
+
+package manager
+
+import (
+	"errors"
+	"io"
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/lukelex/kmonad-device-manager/internal/platform"
+)
+
+// Exercise real snapshot storage and supervision without OS devices, shell
+// scripts, or a running API. Only the device and child are simulated.
+type portableHost struct {
+	platform.System
+	source, validated, launched string
+	exit                        chan error
+	connected                   bool
+}
+
+type portableChild struct{ exit chan error }
+
+func (c portableChild) PID() int    { return 42 }
+func (c portableChild) Wait() error { return <-c.exit }
+
+func (h *portableHost) DeviceAvailability(string) platform.DeviceAvailability {
+	if !h.connected {
+		return platform.DeviceDisconnected
+	}
+	return platform.DeviceConnected
+}
+func (*portableHost) DeviceID(string) (string, error) { return "keyboard", nil }
+func (*portableHost) StartedProcess(int) platform.ProcessInfo {
+	return platform.ProcessInfo{StartTick: 1, GroupID: 42}
+}
+func (*portableHost) ProcessStartTime(int) uint64 { return 1 }
+func (h *portableHost) ProcessMatchesCommand(pid int, command, path string) bool {
+	return pid == 42 && command == "fixture" && path == h.launched
+}
+func (h *portableHost) SignalProcessGroup(group int, signal platform.Signal) error {
+	if group != 42 || signal != platform.SignalTerminate {
+		return errors.New("unexpected stop")
+	}
+	close(h.exit)
+	return nil
+}
+
+func (h *portableHost) StartKMonad(_ string, args []string, _, _ io.Writer) (platform.ChildProcess, error) {
+	path := args[len(args)-1]
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	h.exit = make(chan error, 1)
+	if len(args) == 2 && args[0] == "--dry-run" {
+		h.validated = path
+		if err := os.WriteFile(h.source, []byte("edited during validation"), 0o600); err != nil {
+			return nil, err
+		}
+		if string(data) != "valid" {
+			h.exit <- errors.New("invalid mapping")
+		}
+		close(h.exit)
+	} else {
+		h.launched = path
+		if string(data) != "valid" {
+			return nil, errors.New("launched unvalidated bytes")
+		}
+	}
+	return portableChild{h.exit}, nil
+}
+
+func TestPortableValidatedLaunch(t *testing.T) {
+	for _, tc := range []struct {
+		name, data        string
+		connected, launch bool
+	}{
+		{"source changed", "valid", true, true},
+		{"invalid", "bad", true, false},
+		{"unplugged before launch", "valid", false, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			root := t.TempDir()
+			for _, key := range []string{"HOME", "LOCALAPPDATA", "XDG_RUNTIME_DIR"} {
+				t.Setenv(key, root)
+			}
+			previous := host
+			h := &portableHost{System: previous, source: filepath.Join(root, "keyboard.kbd"), connected: tc.connected}
+			host = h
+			t.Cleanup(func() { host = previous })
+			if err := os.WriteFile(h.source, []byte(tc.data), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			m := testManager(t, root, "fixture")
+			released := 0
+			m.resourcePolicy = func(string, int) (func() error, error) {
+				return func() error { released++; return nil }, nil
+			}
+			state := &configState{phase: phaseDiscovered, deviceID: "keyboard"}
+			m.startConfig(h.source, state, time.Now(), "target", "rev1", []byte(tc.data), nil)
+			if h.validated == "" || h.validated == h.source {
+				t.Fatalf("expected a validation snapshot: %+v", state)
+			}
+			if tc.launch {
+				if state.process == nil || h.launched != h.validated {
+					t.Fatalf("did not run the validated snapshot: %+v", state)
+				}
+				m.stopProcess(h.source, state, time.Now().Add(time.Second))
+				if released != 1 || state.process != nil {
+					t.Fatal("child resources were not released exactly once")
+				}
+			} else if h.launched != "" || state.process != nil {
+				t.Fatal("launched an invalid or disconnected mapping")
+			}
+			if _, err := os.Stat(h.validated); !os.IsNotExist(err) {
+				t.Fatalf("snapshot cleanup: %v", err)
+			}
+		})
+	}
+}

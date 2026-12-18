@@ -160,6 +160,7 @@ type System interface {
 	KMonadAvailable(command string) bool
 	KMonadVersion(ctx context.Context, command string) (string, error)
 	RuntimeDir() (string, error)
+	EnsurePrivateDirectory(path string) error
 	StateDir() (string, error)
 	AcquireLock() (Lock, string, error)
 	APISocketPath() (string, error)
