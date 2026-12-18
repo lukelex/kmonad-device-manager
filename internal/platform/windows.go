@@ -3,9 +3,14 @@
 package platform
 
 import (
+	"context"
 	"errors"
+	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"strings"
+	"time"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
@@ -21,6 +26,29 @@ func (defaultSystem) KMonadForms() KMonadForms {
 
 func (defaultSystem) Platform() string { return "windows" }
 func (defaultSystem) Backend() string  { return "windows-hook-shared" }
+
+func (defaultSystem) PlatformVersion() string {
+	v := windows.RtlGetVersion()
+	return fmt.Sprintf("%d.%d.%d", v.MajorVersion, v.MinorVersion, v.BuildNumber)
+}
+
+func (s defaultSystem) BackendVersion() string { return s.PlatformVersion() }
+
+func (defaultSystem) UserServiceStatus(string) (bool, bool, bool) {
+	dir, err := windows.GetSystemDirectory()
+	if err != nil {
+		return false, false, false
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, filepath.Join(dir, "WindowsPowerShell", "v1.0", "powershell.exe"), "-NoProfile", "-NonInteractive", "-Command", `$sid=[Security.Principal.WindowsIdentity]::GetCurrent().User.Value; (Get-ScheduledTask -TaskName "KMonadDeviceManager-$sid" -ErrorAction SilentlyContinue).State.ToString()`)
+	output, err := cmd.Output()
+	if err != nil {
+		return !os.IsNotExist(err), false, false
+	}
+	state := strings.TrimSpace(string(output))
+	return true, state == "Running" || state == "Ready" || state == "Queued", state == "Running"
+}
 
 type windowsLock struct{ handle windows.Handle }
 

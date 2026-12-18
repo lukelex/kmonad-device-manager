@@ -7,6 +7,14 @@ import (
 	"strings"
 )
 
+func (s defaultSystem) Readiness() []ReadinessCheck {
+	_, err := s.ListKeyboards()
+	if err != nil {
+		return []ReadinessCheck{{Summary: "Native keyboard discovery failed: " + err.Error()}}
+	}
+	return []ReadinessCheck{{Ready: true, Summary: "Native keyboard inventory available; shared input: " + s.KMonadForms().SharedInput}}
+}
+
 // A shared source is never a physical device ID. Use one collision domain
 // per session, including named sources, so a reload cannot race a global grab.
 func (s defaultSystem) DeviceID(target string) (string, error) {

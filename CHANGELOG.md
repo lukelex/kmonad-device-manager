@@ -10,6 +10,7 @@ All notable changes to KMonad Device Manager are documented here.
   `--json` and `--tree` (standalone leaves when ancestry is unknown).
 - Experimental shared-input supervision on macOS and Windows for one external
   `.kbd`, including status, snapshots, events and read-only configuration access.
+- Per-user macOS LaunchAgent and Windows interactive task installers.
 
 ### Changed
 

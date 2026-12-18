@@ -29,7 +29,7 @@ This is a companion service, not a KMonad replacement. All remapping behavior an
 On macOS and Windows, `devices --json` lists present interfaces as `unsupported`
 for individual mapping. Use **one external `.kbd`** with an explicit shared
 input. Device-bound validation, editing and adoption still require Linux.
-See the [porting plan](docs/manager-platform-plan.md).
+See [desktop setup](docs/desktop-setup.md) and the [porting plan](docs/manager-platform-plan.md).
 
 ## How it works on Linux
 

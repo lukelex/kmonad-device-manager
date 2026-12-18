@@ -194,6 +194,9 @@ func doctor(s settings, jsonOutput bool) int {
 			}
 		}
 		sort.Strings(configs)
+		if host.Features().SharedSupervision && len(configs) > 1 {
+			d.bad("Shared keyboard capture requires exactly one external .kbd file")
+		}
 		if len(configs) == 0 {
 			d.bad("Configuration files: no .kbd files found")
 		}
@@ -217,8 +220,7 @@ func doctor(s settings, jsonOutput bool) int {
 				d.ok(fmt.Sprintf("Input %s: %s", name, device))
 			}
 			if host.KMonadAvailable(s.kmonadCommand) {
-				child, err := host.StartKMonad(s.kmonadCommand, []string{"--dry-run", config}, io.Discard, io.Discard)
-				if err == nil && child.Wait() == nil {
+				if err := dryRunContextWithWriters(context.Background(), s.kmonadCommand, s.dryRunTimeout, config, io.Discard, io.Discard); err == nil {
 					d.ok(fmt.Sprintf("Configuration %s: parses successfully", name))
 				} else {
 					d.bad(fmt.Sprintf("Configuration %s: KMonad validation failed", name))
