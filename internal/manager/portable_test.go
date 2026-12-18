@@ -29,10 +29,13 @@ type portableChild struct{ exit chan error }
 
 type pendingHost struct {
 	*portableHost
-	ready bool
+	ready   bool
+	readyAt time.Time
 }
 
-func (h *pendingHost) ProcessResponsive(int) bool { return h.ready }
+func (h *pendingHost) ProcessResponsive(int) bool {
+	return h.ready && !time.Now().Before(h.readyAt)
+}
 
 func TestPortablePendingActivation(t *testing.T) {
 	previous := host
@@ -52,7 +55,9 @@ func TestPortablePendingActivation(t *testing.T) {
 		t.Fatal("confirmed before the lease was acknowledged")
 	}
 	h.ready = true
-	if !m.waitForManagedActivation(path, time.Second) || m.runtimeForConfiguration(path, "", true).Phase != RuntimeRunning {
+	h.readyAt = time.Now().Add(600 * time.Millisecond)
+	m.states[path].process.info.ActivationTimeout = 2 * time.Second
+	if !m.waitForManagedActivation(path, 500*time.Millisecond) || m.runtimeForConfiguration(path, "", true).Phase != RuntimeRunning {
 		t.Fatal("acknowledged adapter failed activation")
 	}
 }

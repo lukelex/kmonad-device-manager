@@ -14,7 +14,16 @@ import (
 	"time"
 )
 
-const brokerStarted = "started\n"
+// Leave room for both a launch and a rollback within the default API
+// deadline. The adapter and manager allow additional time for transport.
+const (
+	brokerStarted           = "started\n"
+	brokerValidationTimeout = 5 * time.Second
+	brokerExecTimeout       = 2 * time.Second
+	brokerReplyTimeout      = brokerValidationTimeout + brokerExecTimeout + time.Second
+	brokerConnectTimeout    = time.Second
+	brokerActivationTimeout = brokerConnectTimeout + brokerReplyTimeout + time.Second
+)
 
 // os/exec copies the adapter's stdout on one goroutine. A partial frame,
 // diagnostics or an early EOF must never count as a successful launch.
@@ -94,7 +103,7 @@ func (b launchBroker) serve(ctx context.Context, conn net.Conn, uid string) erro
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	go func() { _, _ = reader.ReadByte(); cancel() }()
-	validate, stop := context.WithTimeout(ctx, 30*time.Second)
+	validate, stop := context.WithTimeout(ctx, brokerValidationTimeout)
 	defer stop()
 	if err := exec.CommandContext(validate, b.command, "--dry-run", launch.Snapshot.path).Run(); err != nil {
 		return err

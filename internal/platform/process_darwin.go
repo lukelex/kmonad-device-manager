@@ -113,7 +113,11 @@ func recoveredCommandMatches(pid int, command, config string) bool {
 }
 
 func (s defaultSystem) StartedProcess(pid int) ProcessInfo {
-	return ProcessInfo{StartTick: s.ProcessStartTime(pid), GroupID: pid}
+	info := ProcessInfo{StartTick: s.ProcessStartTime(pid), GroupID: pid}
+	if raw, ok := desktopChildren.Load(pid); ok && raw.(*desktopChild).ready != nil {
+		info.ActivationTimeout = brokerActivationTimeout
+	}
+	return info
 }
 func (s defaultSystem) SignalChild(pid int, info ProcessInfo, signal Signal) error {
 	if pid <= 0 || info.StartTick == 0 || info.StartTick != s.ProcessStartTime(pid) {

@@ -61,7 +61,7 @@ func RunLaunchAdapter() error {
 	if parent <= 1 {
 		return ErrBrokerUnauthorized
 	}
-	conn, err := net.DialTimeout("unix", launchSocket, 3*time.Second)
+	conn, err := net.DialTimeout("unix", launchSocket, brokerConnectTimeout)
 	if err != nil {
 		return err
 	}
@@ -73,7 +73,7 @@ func RunLaunchAdapter() error {
 	ended := make(chan error, 1)
 	go func() {
 		reader := bufio.NewReader(conn)
-		_ = conn.SetReadDeadline(time.Now().Add(40 * time.Second))
+		_ = conn.SetReadDeadline(time.Now().Add(brokerReplyTimeout))
 		if line, err := reader.ReadString('\n'); err != nil || line != brokerStarted {
 			ended <- ErrBrokerUnauthorized
 			return
@@ -103,7 +103,7 @@ func RunLaunchAdapter() error {
 // Start initially returns the lease shell's PID. Require exec of the
 // administrator-installed KMonad with this snapshot before acknowledging.
 func confirmBrokerExec(ctx context.Context, pid int, command, snapshot string) error {
-	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, brokerExecTimeout)
 	defer cancel()
 	tick := time.NewTicker(10 * time.Millisecond)
 	defer tick.Stop()

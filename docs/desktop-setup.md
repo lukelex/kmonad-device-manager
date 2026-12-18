@@ -95,6 +95,9 @@ dry-runs that copy before launching it. A disconnect releases the lease.
 Upgrade the adapter and daemon with the manager. The manager waits for the
 adapter to acknowledge the approved executable and snapshot before reporting
 a healthy process. This confirms launch, not physical keyboard capture.
+The daemon allows five seconds for its own validation and two seconds to
+verify the executable. Managed activation and rollback each allow up to
+ten seconds including transport. A failed acknowledgement triggers rollback.
 The daemon handles one lease at a time. Use direct, permitted KMonad
 processes for simultaneous serial lab mappings.
 

@@ -75,6 +75,9 @@ type ProcessInfo struct {
 	Handle    ProcessHandle
 	StartTick uint64
 	GroupID   int
+	// ActivationTimeout includes any backend handshake before health can
+	// be observed. Zero uses the manager's normal exec observation window.
+	ActivationTimeout time.Duration
 }
 
 // KeyboardDevice contains platform discovery metadata. Identity and NodePath

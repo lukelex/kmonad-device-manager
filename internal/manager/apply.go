@@ -319,11 +319,14 @@ func (m *manager) rollbackManagedApply(preparation managedApplyPreparation, oper
 }
 
 func (m *manager) waitForManagedActivation(path string, timeout time.Duration) bool {
+	if state := m.states[path]; state != nil && state.process != nil {
+		timeout = max(timeout, state.process.info.ActivationTimeout)
+	}
 	deadline := time.Now().Add(timeout)
 	var firstHealthy time.Time
 	for {
 		state := m.states[path]
-		if state == nil || state.process == nil || !processStillRunning(state.process) {
+		if state == nil || state.process == nil || !processStillRunning(state.process) || (m.runContext != nil && m.runContext.Err() != nil) {
 			return false
 		}
 		if time.Now().After(deadline) {
