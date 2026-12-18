@@ -23,7 +23,7 @@ var inputKeyCapabilities = func(path string) ([]platform.KeyCode, error) {
 	return host.KeyCapabilities(path)
 }
 
-// kmonadV1Tokens maps the evdev key codes a device may emit to the versioned
+// kmonadV1Tokens maps the physical keys a device may emit to the versioned
 // KMonad source-key vocabulary ("kmonad-v1"). It is a pure vocabulary
 // translation; the manager never infers a layout, product, or geometry from
 // it. Token names are the identifiers KMonad itself parses in defsrc
@@ -180,7 +180,7 @@ var kmonadV1TokenCodes = func() map[string]platform.KeyCode {
 	return reverse
 }()
 
-// kmonadV1TokenCode resolves a token back to its evdev code.
+// kmonadV1TokenCode resolves a token back to its physical key.
 func kmonadV1TokenCode(token string) (platform.KeyCode, bool) {
 	code, known := kmonadV1TokenCodes[token]
 	return code, known

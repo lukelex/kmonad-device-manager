@@ -188,9 +188,8 @@ type System interface {
 	ListKeyboards() ([]KeyboardDevice, error)
 	KeyboardParent(KeyboardDevice) USBKeyboardParent
 	KeypressObserver(path string) (KeypressObserver, error)
-	// KeyCapabilities returns the set of EV_KEY codes the input node can emit,
-	// read through the EVIOCGBIT capability ioctl. The node is opened read-only
-	// and closed without grabbing it or consuming any input events.
+	// KeyCapabilities returns physical keys without grabbing the keyboard or
+	// consuming events. An unavailable capability set is not an empty set.
 	KeyCapabilities(path string) ([]KeyCode, error)
 	RenderKMonadInput(path string) (string, error)
 	// RenderKMonadDefcfg produces the complete platform-owned configuration

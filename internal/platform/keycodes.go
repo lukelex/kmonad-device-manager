@@ -1,14 +1,11 @@
 package platform
 
-// KeyCode is an evdev key event code as defined by the Linux input event codes
-// ABI (include/uapi/linux/input-event-codes.h). Key codes are a stable kernel
-// ABI. Platform capability reads return KeyCodes; manager vocabulary code
-// translates them into the versioned KMonad token set. Keeping these constants
-// in the platform package keeps all kernel ABI knowledge out of manager core
-// code.
+// KeyCode identifies a physical key without applying the user's layout.
+// Its numbering follows the stable evdev ABI so Linux can use it directly.
+// Other adapters must translate native identifiers, never cast them.
 type KeyCode uint16
 
-// The evdev key codes that the manager's KMonad token vocabulary recognizes.
+// The physical keys that the manager's KMonad token vocabulary recognizes.
 // Values follow the Linux input-event-codes.h ABI and never change.
 const (
 	KeyEsc            KeyCode = 1
