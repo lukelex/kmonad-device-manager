@@ -336,7 +336,8 @@ func readFileLimited(path string, maxBytes int64) ([]byte, error) {
 }
 
 func deviceFileFromData(data []byte) (string, error) {
-	// Track the prefix input ( device-file, preserving later lexical errors.
+	// Match only the backend's exact selector, preserving later lexical errors.
+	exact := host.KMonadForms().ExactInput
 	var device string
 	matched := 0
 	err := scanConfig(data, func(kind byte, symbol []byte, quoted string) bool {
@@ -347,7 +348,7 @@ func deviceFileFromData(data []byte) (string, error) {
 			matched = 1
 		case matched == 1 && kind == '(':
 			matched = 2
-		case matched == 2 && kind == 's' && string(symbol) == "device-file":
+		case matched == 2 && kind == 's' && exact != "" && string(symbol) == exact:
 			matched = 3
 		case matched == 3 && kind == 'q':
 			device, matched = quoted, 4

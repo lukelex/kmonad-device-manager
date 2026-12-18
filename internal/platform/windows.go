@@ -15,6 +15,10 @@ import (
 // unavailable. Do not set Supported true until a complete Windows backend exists.
 type defaultSystem struct{ unsupportedSystem }
 
+func (defaultSystem) KMonadForms() KMonadForms {
+	return KMonadForms{SharedInput: "low-level-hook", Output: "send-event-sink"}
+}
+
 func (defaultSystem) Platform() string { return "windows" }
 func (defaultSystem) Backend() string  { return "windows-unavailable" }
 

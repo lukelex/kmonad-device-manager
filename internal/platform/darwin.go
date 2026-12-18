@@ -11,6 +11,10 @@ import (
 // unavailable. Do not set Supported true until a complete macOS backend exists.
 type defaultSystem struct{ unsupportedSystem }
 
+func (defaultSystem) KMonadForms() KMonadForms {
+	return KMonadForms{SharedInput: "iokit-name", Output: "kext"}
+}
+
 func (defaultSystem) Platform() string { return "darwin" }
 func (defaultSystem) Backend() string  { return "darwin-unavailable" }
 

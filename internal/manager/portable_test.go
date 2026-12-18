@@ -24,6 +24,39 @@ type portableHost struct {
 
 type portableChild struct{ exit chan error }
 
+type syntaxFixture struct{ platform.System }
+
+func (syntaxFixture) KMonadForms() platform.KMonadForms {
+	return platform.KMonadForms{ExactInput: "unit", SharedInput: "product", Output: "sink"}
+}
+
+func TestPortableBindingScope(t *testing.T) {
+	previous := host
+	host = syntaxFixture{previous}
+	t.Cleanup(func() { host = previous })
+	for _, form := range []string{`product "keyboard"`, `product`, `device-file "foreign"`} {
+		content := []byte(`(defcfg input (` + form + `))`)
+		if target, err := deviceFileFromData(content); target != "" || err != nil {
+			t.Fatalf("%s: unexpected selector %q, %v", form, target, err)
+		}
+		if _, err := managedModelFromExternal(content, "id"); err == nil {
+			t.Fatalf("adopted non-exact binding %s", form)
+		}
+	}
+	content := []byte(`(defcfg input (unit "keyboard")) (defsrc a)`)
+	if target, err := deviceFileFromData(content); target != "keyboard" || err != nil {
+		t.Fatalf("exact selector %q, %v", target, err)
+	}
+	if model, err := managedModelFromExternal(content, "id"); err != nil || model.Behavior != "(defsrc a)" {
+		t.Fatalf("adoption: %+v, %v", model, err)
+	}
+	for _, form := range []string{"unit", "product", "sink"} {
+		if !containsManagerOwnedConfiguration("(" + form + ")") {
+			t.Fatalf("allowed native %s in behavior", form)
+		}
+	}
+}
+
 func (c portableChild) PID() int    { return 42 }
 func (c portableChild) Wait() error { return <-c.exit }
 

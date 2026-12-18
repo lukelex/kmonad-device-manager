@@ -8,6 +8,8 @@ import "runtime"
 // platform backend.
 type defaultSystem struct{ unsupportedSystem }
 
+func (defaultSystem) KMonadForms() KMonadForms { return KMonadForms{} }
+
 func (defaultSystem) EnsurePrivateDirectory(string) error { return unsupported() }
 
 func (defaultSystem) Platform() string { return runtime.GOOS }

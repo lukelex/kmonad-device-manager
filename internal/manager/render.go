@@ -24,7 +24,7 @@ func (m *manager) renderManagedConfigurationWithSourceMap(model ManagedConfigura
 		return nil, behaviorSourceMap{}, renderRejected(ReasonConfigurationRevisionStale, "a device ID is required", "Select a currently discovered keyboard.", nil)
 	}
 	if containsManagerOwnedConfiguration(model.Behavior) {
-		return nil, behaviorSourceMap{}, renderRejected(ReasonCandidateUnsupported, "behavior must not declare manager-owned KMonad configuration", "Remove defcfg, device-file, uinput-sink, and other input/output forms; the manager renders them.", nil)
+		return nil, behaviorSourceMap{}, renderRejected(ReasonCandidateUnsupported, "behavior must not declare manager-owned KMonad configuration", "Remove defcfg and input/output forms; the manager renders them.", nil)
 	}
 	m.refreshDevices()
 	device, known := m.devices[model.DeviceID]
@@ -69,18 +69,20 @@ func (m *manager) renderManagedConfigurationWithSourceMap(model ManagedConfigura
 }
 
 func containsManagerOwnedConfiguration(behavior string) bool {
+	forms := host.KMonadForms()
 	found := false
 	err := scanConfig(behavior, func(kind byte, symbol string, _ string) bool {
-		if kind == 's' {
-			switch symbol {
-			case "defcfg", "device-file", "uinput-sink":
-				found = true
-			}
+		if kind == 's' && (symbol == "defcfg" || forms.Owns(symbol)) {
+			found = true
 		}
 		return found
 	})
 	if err != nil {
-		return strings.Contains(behavior, "(defcfg") || strings.Contains(behavior, "device-file") || strings.Contains(behavior, "uinput-sink")
+		for _, name := range []string{"(defcfg", forms.ExactInput, forms.SharedInput, forms.Output} {
+			if name != "" && strings.Contains(behavior, name) {
+				return true
+			}
+		}
 	}
 	return found
 }

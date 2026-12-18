@@ -146,10 +146,25 @@ type ReadinessCheck struct {
 	Summary string
 }
 
+// KMonadForms lists the native forms owned by the adapter. Only ExactInput
+// accepts a quoted selector for a single device. A product or session-wide
+// capture must never be interpreted as an exact binding, even if there is
+// currently only one keyboard connected.
+type KMonadForms struct {
+	ExactInput  string
+	SharedInput string
+	Output      string
+}
+
+func (forms KMonadForms) Owns(symbol string) bool {
+	return symbol != "" && (symbol == forms.ExactInput || symbol == forms.SharedInput || symbol == forms.Output)
+}
+
 // System is the complete OS-facing surface used by manager core code. New
 // platform-dependent behavior belongs behind this interface and its per-OS
 // implementations, never in reconciliation or API/domain code.
 type System interface {
+	KMonadForms() KMonadForms
 	Features() Features
 	Readiness() []ReadinessCheck
 	Supported() bool

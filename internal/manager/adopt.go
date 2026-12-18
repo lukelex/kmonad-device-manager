@@ -66,9 +66,10 @@ func managedModelFromExternal(content []byte, deviceID string) (ManagedConfigura
 }
 
 func canonicalInputDefcfg(tokens []configToken) bool {
-	return len(tokens) == 8 && tokens[0].kind == '(' && tokens[1].kind == 's' && tokens[1].value == "defcfg" &&
+	exact := host.KMonadForms().ExactInput
+	return exact != "" && len(tokens) == 8 && tokens[0].kind == '(' && tokens[1].kind == 's' && tokens[1].value == "defcfg" &&
 		tokens[2].kind == 's' && tokens[2].value == "input" && tokens[3].kind == '(' &&
-		tokens[4].kind == 's' && tokens[4].value == "device-file" && tokens[5].kind == 'q' &&
+		tokens[4].kind == 's' && tokens[4].value == exact && tokens[5].kind == 'q' &&
 		tokens[6].kind == ')' && tokens[7].kind == ')'
 }
 

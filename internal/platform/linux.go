@@ -475,11 +475,15 @@ func keyCodesFromBitfield(words []uintptr) []KeyCode {
 	return codes
 }
 
-func (defaultSystem) RenderKMonadInput(path string) (string, error) {
+func (defaultSystem) KMonadForms() KMonadForms {
+	return KMonadForms{ExactInput: "device-file", Output: "uinput-sink"}
+}
+
+func (system defaultSystem) RenderKMonadInput(path string) (string, error) {
 	if availability := deviceAvailability(path); availability != DeviceConnected {
 		return "", fmt.Errorf("input device is %s", availability)
 	}
-	return "input (device-file " + strconv.Quote(path) + ")", nil
+	return "input (" + system.KMonadForms().ExactInput + " " + strconv.Quote(path) + ")", nil
 }
 
 func (system defaultSystem) RenderKMonadDefcfg(inputPath, outputName string) (string, error) {
@@ -490,7 +494,7 @@ func (system defaultSystem) RenderKMonadDefcfg(inputPath, outputName string) (st
 	if strings.TrimSpace(outputName) == "" {
 		return "", fmt.Errorf("KMonad output name is empty")
 	}
-	return "(defcfg\n  " + input + "\n  output (uinput-sink " + strconv.Quote(outputName) + ")\n)", nil
+	return "(defcfg\n  " + input + "\n  output (" + system.KMonadForms().Output + " " + strconv.Quote(outputName) + ")\n)", nil
 }
 
 func (observer *linuxKeypressObserver) WaitForKeypress(ctx context.Context) error {
