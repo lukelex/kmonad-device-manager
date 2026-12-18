@@ -16,7 +16,7 @@ import (
 func (f KMonadForms) SerialBinding(vendor, product, serial string) (target, input string, err error) {
 	vid, e1 := strconv.ParseUint(vendor, 10, 16)
 	pid, e2 := strconv.ParseUint(product, 10, 16)
-	if f.SerialInput == "" || e1 != nil || e2 != nil || strings.TrimSpace(serial) == "" ||
+	if f.SerialInput == "" || e1 != nil || e2 != nil || vid == 0 || pid == 0 || strings.TrimSpace(serial) == "" ||
 		len(serial) >= 1024 || !utf8.ValidString(serial) || strings.IndexFunc(serial, unicode.IsControl) >= 0 {
 		return "", "", fmt.Errorf("invalid keyboard serial selector")
 	}

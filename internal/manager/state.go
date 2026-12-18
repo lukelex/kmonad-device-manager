@@ -416,11 +416,10 @@ func sharedInputFromData(data []byte, forms platform.KMonadForms) (string, error
 			target = form
 			end := i + 3
 			if tokens[end].kind == 'q' {
-				name := tokens[end].value
-				if !forms.SharedName || strings.TrimSpace(name) == "" || strings.ContainsAny(name, "\x00\r\n") {
-					return "", fmt.Errorf("invalid shared input name")
+				target, err = forms.SharedTarget("scope:product:" + tokens[end].value)
+				if err != nil {
+					return "", err
 				}
-				target += ":" + name
 				end++
 			}
 			if end >= len(tokens) || tokens[end].kind != ')' {

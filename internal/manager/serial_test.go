@@ -77,7 +77,7 @@ func TestPortableSerialConfiguration(t *testing.T) {
 	if _, err := managedModelFromExternal(data, opaqueDeviceID(s.devices[1].Identity)); err == nil {
 		t.Fatal("adopted wrong device")
 	}
-	for _, input := range []string{`iokit-registry-id 7`, `iokit-serial 65536 456 "x"`, `iokit-serial 123 456 ""`, `iokit-serial 123 456 "a" 3`, `iokit-serial 123 456 "\101"`, `iokit-serial 123 456 "x") input (iokit-name`} {
+	for _, input := range []string{`iokit-registry-id 7`, `iokit-serial 0 456 "x"`, `iokit-serial 123 00 "x"`, `iokit-serial 65536 456 "x"`, `iokit-serial 123 456 ""`, `iokit-serial 123 456 "a" 3`, `iokit-serial 123 456 "\101"`, `iokit-serial 123 456 "x") input (iokit-name`} {
 		if _, err := deviceFileFromData([]byte("(defcfg input (" + input + "))")); err == nil {
 			t.Fatalf("accepted %s", input)
 		}
