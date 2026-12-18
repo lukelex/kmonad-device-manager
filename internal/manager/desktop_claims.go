@@ -86,7 +86,7 @@ func (m *manager) desktopClaimConflict(target string, allowed ...string) bool {
 		}
 		return false
 	}
-	for _, path := range inputs.paths {
+	for _, path := range inputs.paths[:min(len(inputs.paths), m.maxConfigs)] {
 		if isAllowed(path) {
 			continue
 		}

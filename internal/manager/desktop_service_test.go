@@ -82,6 +82,12 @@ func TestPortableIndependentSerialRecovery(t *testing.T) {
 	if len(m.states) != 0 || len(m.duplicates) != 2 {
 		t.Fatal("cold conflict elected a winner")
 	}
+	m.maxConfigs = 1
+	reconcile()
+	if m.states[a] == nil || m.states[a].process == nil || m.states[b] != nil {
+		t.Fatal("over-limit configuration blocked the admitted keyboard")
+	}
+	m.maxConfigs = 2
 	write(b, right)
 	reconcile()
 	running := func(path string) string {

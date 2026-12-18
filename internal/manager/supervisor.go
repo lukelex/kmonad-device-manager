@@ -58,7 +58,7 @@ func (m *manager) reconcile(now time.Time) []statusConfig {
 	shared := host.Features().SharedSupervision
 	var claims desktopClaims
 	if shared {
-		claims = m.desktopClaims(configs, stopDeadline)
+		claims = m.desktopClaims(configs[:min(len(configs), m.maxConfigs)], stopDeadline)
 	}
 	activeConfigs := resetStateMap(m.activeConfigs, len(configs))
 	activeDevices := resetStateMap(m.activeDevices, min(len(configs), m.maxConfigs))
