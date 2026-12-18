@@ -59,6 +59,18 @@ func managedModelFromExternal(content []byte, deviceID string) (ManagedConfigura
 	canonical := canonicalInputDefcfg(tokens)
 	if host.Features().SharedSupervision {
 		expected, renderErr := host.KMonadForms().SharedDefcfg(deviceID)
+		if forms := host.KMonadForms(); forms.SerialInput != "" && renderErr != nil {
+			devices, scanErr := discoverKeyboardDevices()
+			if scanErr != nil {
+				return ManagedConfigurationModel{}, scanErr
+			}
+			for _, d := range devices {
+				if d.device.ID == deviceID {
+					expected, renderErr = forms.BindingDefcfg(d.source)
+					break
+				}
+			}
+		}
 		rendered, tokenErr := tokenizeConfig([]byte(expected))
 		canonical = renderErr == nil && tokenErr == nil && slices.Equal(tokens, rendered)
 	}

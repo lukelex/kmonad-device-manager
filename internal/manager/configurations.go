@@ -74,6 +74,9 @@ func (m *manager) refreshExternalRegistry(sources map[string]externalSource, ids
 		var device string
 		if host.Features().SharedSupervision {
 			device = host.KMonadForms().ScopeID(source.device)
+			if host.KMonadForms().IsBinding(source.device) {
+				device = opaqueDeviceID(source.device)
+			}
 		} else if source.device != "" {
 			if identity, err := deviceID(source.device); err == nil {
 				if ids == nil {

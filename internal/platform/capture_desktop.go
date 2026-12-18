@@ -18,7 +18,7 @@ func (s defaultSystem) Readiness() []ReadinessCheck {
 // A shared source is never a physical device ID. Use one collision domain
 // per session, including named sources, so a reload cannot race a global grab.
 func (s defaultSystem) DeviceID(target string) (string, error) {
-	if observable(target) {
+	if observable(target) || s.KMonadForms().IsBinding(target) {
 		return target, nil
 	}
 	if s.KMonadForms().ScopeID(target) != "" {
@@ -28,13 +28,13 @@ func (s defaultSystem) DeviceID(target string) (string, error) {
 }
 
 func (s defaultSystem) DeviceAvailability(target string) DeviceAvailability {
-	if observable(target) {
+	if observable(target) || s.KMonadForms().IsBinding(target) {
 		devices, err := s.ListKeyboards()
 		if err != nil {
 			return DeviceInaccessible
 		}
 		for _, d := range devices {
-			if d.NodePath == target {
+			if d.NodePath == target || d.Identity == target {
 				return d.Availability
 			}
 		}

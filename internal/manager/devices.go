@@ -79,6 +79,9 @@ func (m *manager) refreshDevicesWithSources(sources map[string]externalSource) m
 		device := discovered.device
 		device.Role = m.classifyDeviceRole(device, discovered.virtual, outputs)
 		nodeID, err := deviceID(discovered.nodePath)
+		if host.KMonadForms().IsBinding(discovered.source.Identity) {
+			nodeID, err = discovered.source.Identity, nil
+		}
 		if err == nil {
 			device.ConfiguredBy = claims[nodeID]
 			if _, exists := ids[nodeID]; !exists {
