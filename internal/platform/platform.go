@@ -86,6 +86,8 @@ type KeyboardDevice struct {
 	FallbackIdentity  string
 	IdentityStability string
 	NodePath          string
+	// CaptureInput is private native configuration, never public inventory.
+	CaptureInput string `json:"-"`
 	// Virtual is true when the platform can establish that this input device is
 	// virtual rather than backed by a physical keyboard. It is discovery-only
 	// metadata; the manager decides the public semantic device role.
@@ -154,6 +156,7 @@ type ReadinessCheck struct {
 // capture must never be interpreted as an exact binding, even if there is
 // currently only one keyboard connected.
 type KMonadForms struct {
+	SerialInput string
 	ExactInput  string
 	SharedInput string
 	SharedName  bool
@@ -161,7 +164,7 @@ type KMonadForms struct {
 }
 
 func (forms KMonadForms) Owns(symbol string) bool {
-	return symbol != "" && (symbol == forms.ExactInput || symbol == forms.SharedInput || symbol == forms.Output)
+	return symbol != "" && (symbol == forms.SerialInput || symbol == forms.ExactInput || symbol == forms.SharedInput || symbol == forms.Output)
 }
 
 // System is the complete OS-facing surface used by manager core code. New

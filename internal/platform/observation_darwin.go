@@ -123,7 +123,7 @@ func inputMonitoring() bool { return bool(C.CGPreflightListenEventAccess()) }
 
 func (defaultSystem) KeyboardParent(device KeyboardDevice) USBKeyboardParent {
 	number := C.int(-1)
-	if id := C.usb_parent(entryID(device.Identity), &number); id != 0 && number >= 0 && number <= 255 {
+	if id := C.usb_parent(entryID(device.NodePath), &number); id != 0 && number >= 0 && number <= 255 {
 		return USBKeyboardParent{Identity: fmt.Sprintf("usb:%d", id), InterfaceNumber: fmt.Sprintf("%02x", number)}
 	}
 	return USBKeyboardParent{}
