@@ -16,11 +16,12 @@ import (
 )
 
 type desktopChild struct {
-	cmd     *exec.Cmd
-	args    []string
-	start   uint64
-	release func()
-	ready   *atomic.Bool
+	cmd       *exec.Cmd
+	args      []string
+	start     uint64
+	release   func()
+	ready     *atomic.Bool
+	checkExec func(int) bool
 }
 
 // Keep the exact argument vector we launched. Never infer ownership from a
@@ -88,7 +89,11 @@ func (s defaultSystem) ProcessMatchesCommand(pid int, command, config string) bo
 func (s defaultSystem) PIDExists(pid int) bool { return pid > 0 && s.ProcessStartTime(pid) != 0 }
 func (s defaultSystem) ProcessResponsive(pid int) bool {
 	if raw, ok := desktopChildren.Load(pid); ok {
-		if ready := raw.(*desktopChild).ready; ready != nil && !ready.Load() {
+		child := raw.(*desktopChild)
+		if child.ready != nil && !child.ready.Load() {
+			return false
+		}
+		if child.checkExec != nil && !child.checkExec(pid) {
 			return false
 		}
 	}

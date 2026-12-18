@@ -35,6 +35,13 @@ func (child *desktopChild) startCommand() (func(), error) {
 	cmd := child.cmd
 	if len(cmd.Args) == 2 && cmd.Args[1] != "--version" {
 		child.configureBrokerReadiness()
+		// The guard starts as /bin/sh and keeps the PID across exec.
+		// Use the resolved executable passed to the shell, not an alias
+		// supplied via PATH, and keep ownership checks usable during startup.
+		path, snapshot := cmd.Path, cmd.Args[1]
+		child.checkExec = func(pid int) bool {
+			return recoveredCommandMatches(pid, path, snapshot)
+		}
 		return startLeasedCommand(cmd)
 	}
 	if err := cmd.Start(); err != nil {
