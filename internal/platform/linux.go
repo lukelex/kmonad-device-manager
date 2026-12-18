@@ -111,6 +111,14 @@ type linuxInputBackend interface {
 
 type sysfsInputBackend struct{}
 
+func (defaultSystem) ConfigHome() string {
+	if value := os.Getenv("XDG_CONFIG_HOME"); value != "" {
+		return value
+	}
+	home, _ := os.UserHomeDir()
+	return filepath.Join(home, ".config")
+}
+
 func (defaultSystem) RuntimeDir() (string, error) {
 	if base := os.Getenv("XDG_RUNTIME_DIR"); base != "" {
 		return base, nil

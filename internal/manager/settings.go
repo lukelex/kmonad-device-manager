@@ -16,13 +16,13 @@ import (
 func loadSettings() settings {
 	configDir := os.Getenv("KMONAD_CONFIG_DIR")
 	if configDir == "" {
-		envFile := filepath.Join(configHome(), "kmonad-device-manager", "env")
+		envFile := filepath.Join(host.ConfigHome(), "kmonad-device-manager", "env")
 		if value, err := environmentValue(envFile, "KMONAD_CONFIG_DIR"); err == nil {
 			configDir = value
 		}
 	}
 	if configDir == "" {
-		configDir = filepath.Join(configHome(), "kmonad")
+		configDir = filepath.Join(host.ConfigHome(), "kmonad")
 	}
 
 	s := settings{
@@ -45,17 +45,6 @@ func loadSettings() settings {
 	s.maxConfigs = positiveInteger(s.maxConfigsRaw)
 	s.maxConfigBytes = positiveInt64(s.maxConfigBytesRaw)
 	return s
-}
-
-func configHome() string {
-	if value := os.Getenv("XDG_CONFIG_HOME"); value != "" {
-		return value
-	}
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return ".config"
-	}
-	return filepath.Join(home, ".config")
 }
 
 func valueOr(name, fallback string) string {

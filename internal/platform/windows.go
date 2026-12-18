@@ -38,9 +38,6 @@ func (system defaultSystem) AcquireLock() (Lock, string, error) {
 	if err != nil {
 		return nil, "", err
 	}
-	if err := system.EnsurePrivateDirectory(base); err != nil {
-		return nil, "", err
-	}
 	path := filepath.Join(base, "kmonad-device-manager.lock")
 	name, err := windows.UTF16PtrFromString(path)
 	if err != nil {

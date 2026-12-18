@@ -175,6 +175,7 @@ type System interface {
 	KMonadAvailable(command string) bool
 	KMonadVersion(ctx context.Context, command string) (string, error)
 	RuntimeDir() (string, error)
+	ConfigHome() string
 	EnsurePrivateDirectory(path string) error
 	PrepareStateDirectory(path string) error
 	CommitFile(staged, path string) error

@@ -12,13 +12,15 @@ and [upstream dependencies](kmonad-platform-gaps.md).
   configuration claims and persistence. Neither identity is a capture selector.
 - **Implemented behind the service gate:** instance locking, runtime locations,
   snapshot directory protection, authenticated Unix sockets and Windows pipes.
-  Native CI exercises the portable contracts; cross-compilation alone is not
-  evidence that they work on hardware.
+  [Native CI at 2e90089](https://github.com/lukelex/kmonad-device-manager/actions/runs/50276455916)
+  passed the initial portable contracts on macOS and Windows. That run predates
+  inventory, key translation and native state replacement.
 - **Shared changes:** adapter feature and readiness reports, exact vs shared
-  input forms, optional process resource policy, readiness and watchdog hooks.
+  input forms, optional process resource policy, readiness and watchdog hooks,
+  HID and scan code translation, child signaling and native state replacement.
   Portable fake-child tests cover validation, source edits, detach and cleanup.
 - **Remaining:** native key observation, child ownership and recovery,
-  durable managed state, login integration, installation, native acceptance
+  crash testing of managed state, login integration, installation, native acceptance
   and full lifecycle coverage. Exact mapping also requires KM-MAC and KM-WIN.
 
 ## Phase A — Improve the abstraction on Linux

@@ -41,6 +41,14 @@ func (unsupportedProcessHandle) processHandle() {}
 
 func unsupported() error { return fmt.Errorf("this platform is unsupported") }
 
+func (unsupportedSystem) ConfigHome() string {
+	dir, err := os.UserConfigDir()
+	if err != nil {
+		return ".config"
+	}
+	return dir
+}
+
 func (unsupportedSystem) RuntimeDir() (string, error) {
 	home, err := os.UserHomeDir()
 	if err != nil {
