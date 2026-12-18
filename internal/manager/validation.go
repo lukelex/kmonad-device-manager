@@ -104,6 +104,9 @@ func (m *manager) checkCandidateInputForClaims(content []byte, allowedClaims ...
 		return validationBlocked(ReasonDeviceDisconnected, "input device changed during validation", "Reconnect the keyboard, then retry.", nil)
 	}
 	m.refreshDevices()
+	if host.Features().SharedSupervision && m.desktopClaimConflict(device, allowedClaims...) {
+		return validationBlocked(ReasonDeviceConflicting, "capture overlaps another configuration", "Select an unclaimed keyboard or disable the overlapping mapping.", nil)
+	}
 	deviceID := opaqueDeviceID(identity)
 	refreshed, found := m.discoveredNodeDevices[identity]
 	if !found {

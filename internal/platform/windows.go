@@ -3,16 +3,20 @@
 package platform
 
 import (
+	"context"
 	"errors"
+	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"strings"
+	"time"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
 )
 
-// defaultSystem identifies Windows explicitly while its native backend remains
-// unavailable. Do not set Supported true until a complete Windows backend exists.
+// Shared capture does not imply support for exact physical selectors.
 type defaultSystem struct{ unsupportedSystem }
 
 func (defaultSystem) KMonadForms() KMonadForms {
@@ -20,7 +24,38 @@ func (defaultSystem) KMonadForms() KMonadForms {
 }
 
 func (defaultSystem) Platform() string { return "windows" }
-func (defaultSystem) Backend() string  { return "windows-unavailable" }
+
+func captureChecks() []ReadinessCheck {
+	var session uint32
+	if windows.ProcessIdToSessionId(windows.GetCurrentProcessId(), &session) != nil || session == 0 {
+		return []ReadinessCheck{{Summary: "Windows hook requires an interactive user session"}}
+	}
+	return []ReadinessCheck{{Ready: true, Summary: "Running outside Windows service session zero"}}
+}
+func (defaultSystem) Backend() string { return "windows-hook-shared" }
+
+func (defaultSystem) PlatformVersion() string {
+	v := windows.RtlGetVersion()
+	return fmt.Sprintf("%d.%d.%d", v.MajorVersion, v.MinorVersion, v.BuildNumber)
+}
+
+func (s defaultSystem) BackendVersion() string { return s.PlatformVersion() }
+
+func (defaultSystem) UserServiceStatus(string) (bool, bool, bool) {
+	dir, err := windows.GetSystemDirectory()
+	if err != nil {
+		return false, false, false
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, filepath.Join(dir, "WindowsPowerShell", "v1.0", "powershell.exe"), "-NoProfile", "-NonInteractive", "-Command", `$sid=[Security.Principal.WindowsIdentity]::GetCurrent().User.Value; (Get-ScheduledTask -TaskName "KMonadDeviceManager-$sid" -ErrorAction SilentlyContinue).State.ToString()`)
+	output, err := cmd.Output()
+	if err != nil {
+		return !os.IsNotExist(err), false, false
+	}
+	state := strings.TrimSpace(string(output))
+	return true, state == "Running" || state == "Ready" || state == "Queued", state == "Running"
+}
 
 type windowsLock struct{ handle windows.Handle }
 

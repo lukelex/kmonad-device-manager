@@ -2,10 +2,7 @@
 
 _kmonad-device-manager() {
   if (( $words[(I)devices] )); then
-    local -a options
-    options=('--json[emit machine-readable JSON]')
-    [[ $OSTYPE == linux* ]] && options+=('--tree[show USB interface tree]')
-    _arguments "${options[@]}"
+    _arguments '--tree[show keyboard interface tree]' '--json[emit machine-readable JSON]'
     return
   fi
   _arguments \

@@ -1559,6 +1559,9 @@ func TestPublicCommandDocumentationSurfacesStayIndexed(t *testing.T) {
 		}
 	}
 	for name, data := range map[string][]byte{"GitHub Wiki": wiki, "man page": manual} {
+		if !bytes.Contains(data, []byte("scope:all")) || !bytes.Contains(data, []byte("scope:product:NAME")) {
+			t.Errorf("%s is missing explicit shared capture targets", name)
+		}
 		if !bytes.Contains(data, []byte("macOS and Windows, experimental read-only")) {
 			t.Errorf("%s is missing standalone desktop inventory limits", name)
 		}

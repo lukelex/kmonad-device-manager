@@ -72,7 +72,12 @@ func (m *manager) refreshExternalRegistry(sources map[string]externalSource, ids
 			source.digest = sha256.Sum256(data)
 		}
 		var device string
-		if source.device != "" {
+		if host.Features().SharedSupervision {
+			device = host.KMonadForms().ScopeID(source.device)
+			if host.KMonadForms().IsBinding(source.device) {
+				device = opaqueDeviceID(source.device)
+			}
+		} else if source.device != "" {
 			if identity, err := deviceID(source.device); err == nil {
 				if ids == nil {
 					ids = discoveredDeviceIDs()
@@ -316,6 +321,9 @@ func (m *manager) externalConfigurationResource(configuration externalConfigurat
 }
 
 func (m *manager) runtimeForConfiguration(path, deviceID string, enabled bool) RuntimeState {
+	if _, conflict := m.duplicates[path]; conflict && enabled && host.Features().SharedSupervision {
+		return RuntimeState{Phase: RuntimeDuplicate, ReasonCode: ReasonRuntimeDuplicateDevice, Reason: "keyboard capture conflicts with another configuration"}
+	}
 	if !enabled {
 		return RuntimeState{Phase: RuntimeDisabled, ReasonCode: ReasonConfigurationDisabled, Reason: "configuration is disabled"}
 	}
@@ -324,6 +332,9 @@ func (m *manager) runtimeForConfiguration(path, deviceID string, enabled bool) R
 			return RuntimeState{Phase: RuntimeRunning, ReasonCode: ReasonRuntimeRunning, Reason: "process healthy", Connected: true, Healthy: true, FailureCount: state.failures}
 		}
 		phase := runtimePhase(state.phase)
+		if phase == RuntimeRunning {
+			return RuntimeState{Phase: RuntimeWaiting, ReasonCode: ReasonRuntimeStarting, Reason: "waiting for a healthy mapping process", FailureCount: state.failures}
+		}
 		code, reason := ReasonRuntimeWaitingForDevice, "configuration is waiting for its keyboard"
 		if phase == RuntimeFailed {
 			code, reason = ReasonRuntimeActivationFailed, "configuration is waiting to retry after a failed activation"

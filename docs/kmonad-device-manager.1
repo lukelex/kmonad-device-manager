@@ -83,15 +83,18 @@ kmonad-device-manager \- supervise one KMonad process per configured keyboard
 .RI [ --json ]
 .SH DESCRIPTION
 .B kmonad-device-manager
-is a per-user Linux service that discovers KMonad configuration files, waits
+is a per-user service that discovers KMonad configuration files, waits
 for their input devices, and supervises one KMonad process for each available
 keyboard. It is a supervisor, not a replacement for KMonad; configuration
 syntax and remapping behavior are provided by KMonad.
 .PP
-The service requires the Linux evdev backend. On an unsupported platform
-backend, it exits with a structured \fBunsupported_platform\fR error rather
-than simulating device or process-management capabilities. macOS and Windows
-support standalone inventory but cannot run the service.
+Linux supports per-keyboard evdev mappings. On macOS and Windows, experimental
+shared supervision runs one external or managed mapping. Use input (iokit-name) or
+input (iokit-name "Product") on macOS, input (low-level-hook) on Windows.
+Privileged macOS capture requires the approved-snapshot broker.
+Multiple files conflict; a running
+mapping retains its claim. Status, manager metadata, snapshots, events,
+and managed configuration operations are available. Unsupported platforms exit 2.
 .PP
 Configuration files are read transactionally. The manager validates each file
 with \fBkmonad --dry-run\fR, refuses insecure world-writable paths, prevents
@@ -174,9 +177,9 @@ kmonad-device-manager --json
 .B kmonad-device-manager --doctor
 .RI [ --json ]
 .PP
-Check Linux evdev platform support, KMonad availability, manager settings, membership in the \fBinput\fR and
+Check backend support, KMonad availability, manager settings, membership in the \fBinput\fR and
 \fBuinput\fR groups, the uinput kernel module and device access, configuration
-security, configured input availability, KMonad dry-run parsing, and systemd
+security, configured input availability, KMonad dry-run parsing, and
 user-service state. A disconnected keyboard is a waiting condition rather than
 a required setup failure. On an unsupported platform backend, doctor emits one
 \fBplatform_unsupported\fR diagnostic with the detected platform/backend pair
@@ -244,9 +247,9 @@ kmonad-device-manager ps --json
 .RI [ --tree ] " [" --json ]
 .PP
 List keyboard interfaces. On macOS and Windows, experimental read-only
-inventory lists present interfaces only. The status \fBunsupported\fR means
-the manager cannot map that interface. IDs may change after reconnect.
-The \fB--tree\fR option is Linux-only. Linux also lists known disconnected
+inventory lists present interfaces only. Connected interfaces can be used for
+observation, not individual mapping. IDs may change after reconnect.
+With \fB--tree\fR, unknown USB ancestry produces standalone leaves. Linux also lists known disconnected
 devices. This command does not
 require the manager service to be running. It reports opaque manager device IDs,
 available display metadata, availability, and stable reason codes, but never
@@ -263,10 +266,10 @@ configuration claim data, and a stable reason code. Errors are JSON objects on
 standard error.
 .TP
 .B --tree
-Group present keyboards by USB parent and include active USB interfaces without
-keyboard inputs. Inputs without known USB ancestry stand alone. With --json,
+Group present keyboards by USB parent. Linux also includes active USB interfaces
+without keyboard inputs. Inputs without known USB ancestry stand alone. With --json,
 return a parents array with nested interfaces and keyboards. Use the leaf
-keyboard ID for mapping. Exit status is 0 on success, 1 on discovery or output
+keyboard ID for observation or Linux mapping. Exit status is 0 on success, 1 on discovery or output
 failure, or 2 for invalid usage or unsupported platform.
 .PP
 Examples:
@@ -381,6 +384,13 @@ The command exits 0 after a normal stream close or
 \fBmanager.resync_required\fR, 1 if the manager is unavailable or rejects the
 request, and 2 for invalid arguments.
 .SS IDENTIFY
+
+On desktop shared backends, identify and inputscan probe temporarily pause the
+shared mapping. Only one interactive observation may run at once. macOS needs
+an IOKit-enabled build and Input Monitoring. Windows requires a Raw Input
+interface. Scans need a readable HID descriptor; missing capabilities return
+an error rather than a guessed layout.
+
 .B kmonad-device-manager identify start
 .I DEVICE_ID
 .RI [ --timeout " SECONDS ] [ --json ]
@@ -395,9 +405,9 @@ request, and 2 for invalid arguments.
 .PP
 Ask the running manager to wait for a keypress from the opaque device ID
 reported by \fBdevices\fR. To account for KMonad's input grab, the manager
-pauses only the KMonad configuration using that device and restores it after
-success, timeout, cancellation, or hotplug. Other configured keyboards continue
-running. Only one identification session may run at once.
+pauses the selected per-device mapping or the entire shared mapping, even
+if it targets another product. It restores the mapping after success, timeout,
+cancellation, or hotplug. Only one identification session may run at once.
 .PP
 Arguments:
 .TP
@@ -456,11 +466,12 @@ event is consumed or intercepted, and no idempotency key or configuration
 revision applies to this read.
 .PP
 \fBprobe\fR starts a bounded single-key observation session like \fBidentify
-start\fR: the manager pauses only the KMonad configuration using that device,
+start\fR: the manager pauses the selected per-device mapping or the entire
+shared mapping, even if it targets another product. It
 waits for one keypress of the named \fBkmonad-v1\fR \fBTOKEN\fR (for example
 \fB102nd\fR), and restores the configuration after success, timeout,
-cancellation, or hotplug. Only one probe session may run at once; unrelated
-keyboards continue running. Tokens that are not in the \fBkmonad-v1\fR
+cancellation, or hotplug. Only one probe session may run at once.
+Tokens that are not in the \fBkmonad-v1\fR
 vocabulary are rejected with \fBinvalid_request\fR.
 .PP
 Each scan reports a per-device \fBgeneration\fR that starts at 1 and is bumped
@@ -509,6 +520,15 @@ returned operation has a terminal \fBfailed\fR, \fBcancelled\fR, or
 \fBsucceeded\fR state. They exit 1 when the manager is unavailable or rejects
 the request, and 2 for invalid command arguments.
 .SS VALIDATE
+For validate, apply and config on macOS and Windows, device_id must explicitly
+select scope:all (every keyboard) or, on macOS, scope:product:NAME (every
+keyboard with the exact product name). A physical ID cannot select a shared
+mapping. Adoption requires the same native input and default output with
+no extra defcfg settings. Example model:
+.EX
+{"device_id":"scope:all","behavior":"(defsrc a b) (deflayer base b a)"}
+.EE
+.PP
 .B kmonad-device-manager validate model
 .I MODEL_FILE
 .RI [ --json ]
@@ -519,7 +539,7 @@ the request, and 2 for invalid command arguments.
 .PP
 Ask the running manager to validate one candidate without applying it. The
 \fBmodel\fR form reads a JSON object containing \fBdevice_id\fR and
-\fBbehavior\fR; the manager renders the private Linux input target and
+\fBbehavior\fR; the manager renders the native input target and
 platform-owned output. Behavior must not declare \fBdefcfg\fR,
 \fBdevice-file\fR, or an output sink. The \fBfile\fR form reads KMonad candidate
 text directly. The manager checks size,
@@ -634,8 +654,8 @@ profile. Both are same-user API reads; without \fB--json\fR, content is printed
 to standard output. The inventory reports the durable desired revision separately
 from the last health-confirmed active revision, runtime/retry state, and the
 most recent retained operation. External \fB.kbd\fR files are read-only unless
-\fBadopt\fR can losslessly represent one canonical \fBdefcfg\fR device-file
-input form. Adoption never rewrites the source file, requires unchanged source
+\fBadopt\fR can losslessly represent one canonical native \fBdefcfg\fR input
+and output. Adoption never rewrites the source file, requires unchanged source
 bytes through managed activation, and hands supervision to the managed
 configuration only after validation and activation confirmation. \fBcreate\fR
 and \fBupdate\fR use the same
@@ -931,8 +951,7 @@ Successful command or healthy status query.
 Invalid setup, dependency failure, or unreadable status.
 .TP
 .B 2
-Invalid command-line usage or settings, or an operation that requires the
-unavailable Linux evdev backend.
+Invalid command-line usage or settings, or an unsupported platform backend.
 .TP
 .B 3
 The manager is not running for a status query.

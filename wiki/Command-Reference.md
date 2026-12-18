@@ -51,10 +51,13 @@ discovers `.kbd` files in the configured directory, waits for their input
 devices, validates each configuration, and supervises one KMonad process per
 available keyboard. It watches configuration and device directories while
 retaining polling as a fallback. The process runs until `SIGINT` or `SIGTERM`;
-this is the invocation used by the supplied systemd user unit. It requires the
-Linux evdev backend and otherwise exits with the structured
-`unsupported_platform` error. macOS and Windows support standalone inventory
-but cannot run the service.
+this is the invocation used by the supplied systemd user unit.
+
+On macOS and Windows, experimental shared supervision runs **one external or managed mapping**. Use `input (iokit-name)` or `input (iokit-name "Product")` on macOS,
+`input (low-level-hook)` on Windows. Privileged macOS capture requires the
+approved-snapshot broker. Multiple files conflict; an already running mapping
+keeps its claim. `ps`, `manager get`, `snapshot`, `events`, `config list` and
+`config read` work with shared capture. Other unsupported platforms exit 2.
 
 ### Options
 
@@ -75,10 +78,10 @@ kmonad-device-manager --json
 kmonad-device-manager --doctor [--json]
 ```
 
-Doctor checks Linux evdev platform support, KMonad availability, manager settings, membership in the
+Doctor checks the active backend, KMonad availability, manager settings, on Linux membership in the
 `input` and `uinput` groups, the `uinput` kernel module and device access,
 configuration-directory security, configured input availability, KMonad
-dry-run parsing, and systemd user-service state. A disconnected configured
+dry-run parsing, and user-service state. A disconnected configured
 keyboard is a waiting condition rather than a required setup failure. The exit
 status is the number of failed required checks, capped at 255. On an unsupported
 platform backend, it emits one `platform_unsupported` diagnostic with the
@@ -153,8 +156,8 @@ kmonad-device-manager devices [--tree] [--json]
 ```
 
 List keyboard interfaces. On macOS and Windows, experimental read-only
-inventory lists present interfaces only. `unsupported` means the manager
-cannot map that interface; IDs may change after reconnect. `--tree` is Linux-only.
+inventory lists present interfaces only. Connected interfaces can be used for
+observation, not individual mapping. IDs may change after reconnect. `--tree` lists standalone leaves when USB ancestry is unknown.
 On Linux, the list includes known disconnected devices. The command does not
 require the manager service to be running. It reports opaque manager device IDs,
 display name, vendor, product, serial when available, availability, identity
@@ -166,7 +169,7 @@ is `connected`, `disconnected`, `inaccessible`, `unsupported`, or `conflicting`.
 | Option | Description |
 |---|---|
 | `--json` | Return a `devices` array. Each item has an opaque `id`, display metadata, `availability`, `identity_stability`, `configured_by`, `runtime_conflict`, and `reason_code`. Errors are JSON objects on standard error. |
-| `--tree` | Show present keyboards grouped by USB parent, including active USB interfaces without keyboard inputs. Inputs without known USB ancestry stand alone. With `--json`, return a `parents` array with nested `interfaces` and `keyboards`. Use the leaf keyboard ID for mapping. |
+| `--tree` | Group keyboards by USB parent. Linux also includes active USB interfaces without keyboard inputs. Inputs without known USB ancestry stand alone. With `--json`, return a `parents` array with nested `interfaces` and `keyboards`. Use the leaf ID for observation or Linux mapping. |
 
 ### Examples
 
@@ -276,6 +279,13 @@ arguments.
 
 ## Identify
 
+On desktop shared backends, identify and inputscan probe temporarily pause the
+shared mapping. Only one interactive observation may run at once. macOS needs
+an IOKit-enabled build and Input Monitoring. Windows requires a Raw Input
+interface. Scans need a readable HID descriptor; missing capabilities return
+an error rather than a guessed layout.
+
+
 ```text
 kmonad-device-manager identify { start DEVICE_ID [--timeout SECONDS] | status OPERATION_ID | cancel OPERATION_ID } [--json]
 kmonad-device-manager identify start DEVICE_ID [--timeout SECONDS] [--json]
@@ -285,8 +295,9 @@ kmonad-device-manager identify cancel OPERATION_ID [--json]
 
 Ask the running manager to wait for a keypress from an opaque `DEVICE_ID`
 reported by `devices`. To account for KMonad's input grab, the manager pauses
-only the KMonad configuration using that device and restores it after success,
-timeout, cancellation, or hotplug. Other configured keyboards continue running.
+the selected per-device mapping or the entire shared mapping, even if it
+targets another product. It restores the mapping after success, timeout,
+cancellation, or hotplug.
 Only one identification session may run at once.
 
 ### Arguments
@@ -335,10 +346,11 @@ The node is opened read-only; no input event is consumed or intercepted, and no
 idempotency key or configuration revision applies to this read.
 
 `probe` starts a bounded single-key observation session like `identify start`:
-the manager pauses only the KMonad configuration using that device, waits for
+the manager pauses the selected per-device mapping or the entire shared
+mapping, even if it targets another product. It waits for
 one keypress of the named `kmonad-v1` `TOKEN` (for example `102nd`), and
 restores the configuration after success, timeout, cancellation, or hotplug.
-Only one probe session may run at once; unrelated keyboards continue running.
+Only one probe session may run at once.
 `TOKEN` values that are not in the `kmonad-v1` vocabulary are rejected with
 `invalid_request`.
 
@@ -380,6 +392,16 @@ request, and 2 for invalid command arguments.
 
 ## Validate
 
+For validate, apply and config on macOS and Windows, device_id must explicitly
+select scope:all (every keyboard) or, on macOS, scope:product:NAME (every
+keyboard with the exact product name). A physical ID cannot select a shared
+mapping. Adoption requires the same native input and default output with
+no extra defcfg settings. Example model:
+
+```json
+{"device_id":"scope:all","behavior":"(defsrc a b) (deflayer base b a)"}
+```
+
 ```text
 kmonad-device-manager validate { model MODEL_FILE | file KBD_FILE } [--json]
 kmonad-device-manager validate model MODEL_FILE [--json]
@@ -388,7 +410,7 @@ kmonad-device-manager validate file KBD_FILE [--json]
 
 Ask the running manager to validate one candidate without applying it. `model`
 reads a JSON object containing `device_id` and `behavior`; the manager renders
-the private Linux input target and the platform-owned output. `behavior` must
+the native input target and the platform-owned output. `behavior` must
 contain only KMonad behavior: it cannot declare `defcfg`, `device-file`, or an
 output sink. `file` reads KMonad candidate text directly.
 The manager checks size, device availability and conflicts, validates an
@@ -486,7 +508,7 @@ are same-user API reads; without `--json` they print content to standard output.
 The inventory reports the durable desired revision separately from the
 last health-confirmed active revision, the current runtime/retry state, and the
 most recent retained operation. External `.kbd` files are read-only unless `adopt` can
-losslessly represent one canonical `defcfg` device-file input form. Adoption
+losslessly represent one canonical native `defcfg` input and output. Adoption
 never rewrites the source file, requires unchanged source bytes through managed
 activation, and hands supervision to the new managed configuration only after
 validation and activation confirmation. `create` and `update` use the same transactional validation,
@@ -622,7 +644,7 @@ kmonad-device-manager --help --json
 |---|---|
 | `0` | The command succeeded; for doctor, no required check failed. |
 | `1` | A runtime, dependency, setup, lock, or status-reading operation failed. |
-| `2` | Command-line arguments or manager settings are invalid, or the requested operation requires the unavailable Linux evdev backend. |
+| `2` | Command-line arguments or manager settings are invalid, or the platform backend is unsupported. |
 | `3` | A status or `ps` query found that the manager is not running. |
 | `127` | Service mode could not find the configured KMonad executable. |
 

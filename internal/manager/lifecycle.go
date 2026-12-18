@@ -48,6 +48,12 @@ func (m *manager) setManagedConfigurationEnabled(ctx context.Context, params con
 		m.pruneOperations()
 		return commandResult{result: map[string]Operation{"operation": operation}}
 	}
+	if params.Enabled && host.Features().SharedSupervision {
+		target, err := readDeviceFileWithLimit(m.managedConfigurationPath(configuration), m.maxConfigBytes)
+		if err != nil || m.desktopClaimConflict(target) {
+			return commandResult{err: &apiError{Code: "conflict", Message: "cannot enable an invalid or overlapping mapping"}}
+		}
+	}
 	configuration.Enabled = params.Enabled
 	configuration.Revision++
 	if err := m.storeManagedConfigurationMetadata(configuration); err != nil {

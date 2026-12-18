@@ -6,8 +6,37 @@ All notable changes to KMonad Device Manager are documented here.
 
 ### Added
 
+- Unsigned desktop archives include a native manager and per-user installer.
+  A development Homebrew formula builds the macOS command from source.
+
+- macOS hardware-test builds (`kdm_serial_lab`) can supervise distinct
+  unique-serial mappings with the KMonad fork. Standard builds retain the
+  single shared mapping limit. A duplicate seen in inventory permanently
+  disqualifies that serial tuple from automatic rebinding in the same state.
+
+- Desktop identification and single-key probes use macOS IOKit or Windows Raw Input. Capability scans require a readable HID descriptor.
 - Experimental read-only `devices` inventory on macOS and Windows, including
-  `--json`. Mapping, the device tree and service mode still require Linux.
+  `--json` and `--tree`. The tree groups keyboard interfaces by USB ancestry
+  from IOService or Windows Configuration Manager when available.
+- Experimental shared-input supervision on macOS and Windows for one external
+  or managed mapping. Models must explicitly select `scope:all` or, on macOS,
+  `scope:product:NAME`. Physical device IDs never imply shared capture.
+- Per-user macOS LaunchAgent and Windows interactive task installers.
+- Optional macOS LaunchDaemon for KMonad builds requiring root. Only the
+  installing console user can request administrator-approved snapshot digests.
+- Windows revision recovery can reuse a read-only snapshot number left by
+  an interrupted update without deleting the last committed mapping.
+- Windows status readers allow the service to publish a new status file
+  while they finish reading the previous one.
+
+### Fixed
+
+- A rejected serial edit no longer blocks another keyboard's crash recovery
+  or reconnect. Desktop claim checks respect the configuration count limit.
+- Serial lab builds reject zero vendor or product IDs in external selectors,
+  matching the requirements for inventory and managed mappings.
+- macOS capture processes stop on controller death even before status is
+  written. Broker activation requires acknowledgement of the approved launch.
 
 ### Changed
 

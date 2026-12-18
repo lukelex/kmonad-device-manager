@@ -51,7 +51,7 @@ func (m *manager) startIdentification(ctx context.Context, params identifyStartP
 	if params.DeviceID == "" {
 		return commandResult{err: &apiError{Code: "invalid_request", Message: "device_id is required"}}
 	}
-	if m.identification != nil {
+	if m.identification != nil || (host.Features().SharedSupervision && m.probe != nil) {
 		return commandResult{err: &apiError{Code: "conflict", Message: "an identification session is already running"}}
 	}
 	timeout := defaultIdentificationTimeout
@@ -197,13 +197,23 @@ func (m *manager) identificationOperation(operationID string) commandResult {
 }
 
 func (m *manager) identifyingDevice(platformID string) bool {
-	return m.identification != nil && m.identification.platformID == platformID
+	return m.identification != nil && observationOverlaps(platformID, m.identification.platformID, m.identification.deviceID)
+}
+
+func observationOverlaps(mapping, node, publicID string) bool {
+	if host.KMonadForms().IsBinding(mapping) {
+		return opaqueDeviceID(mapping) == publicID
+	}
+	return host.Features().SharedSupervision || mapping == node
 }
 
 func (m *manager) pauseDeviceConfigurations(platformID string) {
 	deadline := time.Now().Add(m.stopTimeout)
 	for config, state := range m.states {
-		if state.deviceID != platformID {
+		if host.KMonadForms().IsBinding(state.deviceID) && !m.identifyingDevice(state.deviceID) && !m.probingDevice(state.deviceID) {
+			continue
+		}
+		if state.deviceID != platformID && !host.Features().SharedSupervision {
 			continue
 		}
 		m.stopProcess(config, state, deadline)

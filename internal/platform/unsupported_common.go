@@ -73,7 +73,7 @@ func (unsupportedSystem) FileSignature(string) (FileSignature, error) {
 	return FileSignature{}, unsupported()
 }
 
-func (FileSignature) WorldWritable() bool                                 { return false }
+func (s FileSignature) WorldWritable() bool                               { return s.mode&2 != 0 }
 func (unsupportedSystem) ListKeyboards() ([]KeyboardDevice, error)        { return nil, unsupported() }
 func (unsupportedSystem) KeyboardParent(KeyboardDevice) USBKeyboardParent { return USBKeyboardParent{} }
 func (unsupportedSystem) KeypressObserver(string) (KeypressObserver, error) {

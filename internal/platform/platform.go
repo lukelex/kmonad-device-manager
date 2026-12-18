@@ -75,6 +75,9 @@ type ProcessInfo struct {
 	Handle    ProcessHandle
 	StartTick uint64
 	GroupID   int
+	// ActivationTimeout includes any backend handshake before health can
+	// be observed. Zero uses the manager's normal exec observation window.
+	ActivationTimeout time.Duration
 }
 
 // KeyboardDevice contains platform discovery metadata. Identity and NodePath
@@ -86,6 +89,9 @@ type KeyboardDevice struct {
 	FallbackIdentity  string
 	IdentityStability string
 	NodePath          string
+	// CaptureInput is private native configuration, never public inventory.
+	CaptureInput     string `json:"-"`
+	ambiguousBinding string
 	// Virtual is true when the platform can establish that this input device is
 	// virtual rather than backed by a physical keyboard. It is discovery-only
 	// metadata; the manager decides the public semantic device role.
@@ -135,6 +141,9 @@ type KeypressObserver interface {
 // Features describes implemented operations, independent of current permissions
 // and connected hardware. The zero value advertises no backend support.
 type Features struct {
+	// SharedSupervision permits explicitly shared capture only.
+	// It does not authorize device-bound operations.
+	SharedSupervision                           bool
 	Description                                 string
 	Discovery, Identification, InputScan        bool
 	Validation, Rendering, Adoption, DeviceFile bool
@@ -151,13 +160,15 @@ type ReadinessCheck struct {
 // capture must never be interpreted as an exact binding, even if there is
 // currently only one keyboard connected.
 type KMonadForms struct {
+	SerialInput string
 	ExactInput  string
 	SharedInput string
+	SharedName  bool
 	Output      string
 }
 
 func (forms KMonadForms) Owns(symbol string) bool {
-	return symbol != "" && (symbol == forms.ExactInput || symbol == forms.SharedInput || symbol == forms.Output)
+	return symbol != "" && (symbol == forms.SerialInput || symbol == forms.ExactInput || symbol == forms.SharedInput || symbol == forms.Output)
 }
 
 // System is the complete OS-facing surface used by manager core code. New
@@ -179,6 +190,7 @@ type System interface {
 	EnsurePrivateDirectory(path string) error
 	PrepareStateDirectory(path string) error
 	CommitFile(staged, path string) error
+	ReadStateFile(path string) ([]byte, error)
 	RemoveState(path string, recursive bool) error
 	StateDir() (string, error)
 	AcquireLock() (Lock, string, error)

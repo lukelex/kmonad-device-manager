@@ -48,6 +48,7 @@ type processState struct {
 	exitResult       chan error
 	startedAt        time.Time
 	launchPath       string
+	inputTarget      string
 	unhealthySince   time.Time
 	releaseResources func() error
 }
@@ -117,6 +118,7 @@ type manager struct {
 	states                map[string]*configState
 	duplicates            map[string]string
 	activeConfigs         map[string]struct{}
+	desktopOwners         map[string]string
 	activeDevices         map[string]string
 	commands              chan managerCommand
 	devices               map[string]Device

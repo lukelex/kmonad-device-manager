@@ -5,6 +5,40 @@ repository**, not `kmonad-device-manager`. Baseline: [upstream source and
 installation findings](cross-os-discovery.md#upstream-kmonad-constraints).
 The two tasks are independent. Neither requires porting the manager.
 
+## Handoff: 2026-12-18
+
+Continue from [the fork at c7170ac](https://github.com/lukelex/kmonad/tree/c7170ac),
+branch `feature/device-isolation`. The original baseline and acceptance
+criteria below describe the requested end state. Do not reimplement the
+following work or mark physical acceptance complete from CI.
+
+- **KM-MAC implemented, pending hardware.** `c_src/mac/selector.hpp`,
+  `capture.hpp` and `keyio_mac.hpp` implement exact selection, fail-closed
+  acquisition, bounded input and termination. Use `make -C c_src/mac test`
+  and `c_src/mac/list-keyboards` (one JSON object per service). The fork
+  accepts `(iokit-registry-id N)` for *this connection only* or
+  `(iokit-serial VID PID "SERIAL")` for a verified stable tuple. Numbers
+  are decimal. Do not persist registry IDs. Follow the
+  [two-keyboard procedure](https://github.com/lukelex/kmonad/blob/c7170ac/doc/quick-reference.md)
+  and then the [manager lab](../tests/acceptance/desktop.md#macos-exact-capture-lab-separate-build).
+  The manager deliberately requires nonzero VID/PID, stable unique serials
+  and one matching service. Snapshot export contains the native selector.
+  Public IDs are opaque. No software can distinguish two never-co-present
+  units with the same tuple.
+- **KM-WIN feasibility gate open.** `c_src/keyio_win.c` now uses a bounded
+  hook queue and releases held injected keys on orderly shutdown. The hook
+  still has no physical identity. Follow the
+  [driver experiment](https://github.com/lukelex/kmonad/blob/c7170ac/doc/windows-device-isolation.md)
+  on an approved test host. Attach both six-step reports and the crash,
+  coexistence, removal and security-setting evidence before selecting a
+  driver strategy. Neither a driver slot nor a Raw Input handle is a saved
+  binding. Do not enable production exact capture from a successful probe.
+- **Software checks:** `docker compose run --rm test cabal test all
+  --enable-tests`, then `docker compose run --rm test bash test/desktop-ffi/run.sh`.
+  [Native CI](https://github.com/lukelex/kmonad/actions/runs/50301662319)
+  runs native startup, hook lifecycle, portable routing, sanitizer and FFI
+  checks. These jobs never install the Windows filter or seize a keyboard.
+
 ## KM-MAC — Select one physical keyboard among identical products
 
 **Goal.** In `kmonad/kmonad`, allow two concurrent KMonad processes to remap

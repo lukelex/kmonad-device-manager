@@ -197,11 +197,11 @@ func (m *manager) refreshWatchesFromStatus(watcher *fsnotify.Watcher, status []s
 	}
 	if status != nil {
 		for _, item := range status {
-			if item.Device != "" {
+			if item.Device != "" && host.Features().DeviceFile {
 				desired[filepath.Dir(item.Device)] = struct{}{}
 			}
 		}
-	} else if inputs, err := m.configurationInputs(); err == nil {
+	} else if inputs, err := m.configurationInputs(); err == nil && host.Features().DeviceFile {
 		for _, config := range inputs.paths {
 			if input := inputs.read(config, nil); input.err == nil && input.device != "" {
 				desired[filepath.Dir(input.device)] = struct{}{}

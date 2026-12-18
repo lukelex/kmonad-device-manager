@@ -52,12 +52,23 @@ func (m *manager) reconcile(now time.Time) []statusConfig {
 	}
 
 	names := m.claimNames()
+	// Shared inputs can overlap even when their product strings differ.
+	// Keep an existing owner through edits. Never elect a new one from a
+	// conflicting set based on filesystem ordering.
+	shared := host.Features().SharedSupervision
+	var claims desktopClaims
+	if shared {
+		claims = m.desktopClaims(configs[:min(len(configs), m.maxConfigs)], stopDeadline)
+	}
 	activeConfigs := resetStateMap(m.activeConfigs, len(configs))
 	activeDevices := resetStateMap(m.activeDevices, min(len(configs), m.maxConfigs))
 	m.activeConfigs, m.activeDevices = activeConfigs, activeDevices
 	for _, config := range configs {
 		name := names.name(config)
 		activeConfigs[config] = struct{}{}
+		if shared {
+			delete(m.duplicates, config)
+		}
 		configCount++
 		if configCount > m.maxConfigs {
 			logConfigEvent("configuration_limit", config, "configuration limit reached", map[string]any{"limit": m.maxConfigs})
@@ -77,6 +88,10 @@ func (m *manager) reconcile(now time.Time) []statusConfig {
 
 		device, data, err := readConfigAfterStat(config, m.maxConfigBytes, before)
 		if err != nil {
+			if state := m.states[config]; shared && errors.Is(err, errSharedSelector) && keepSharedOwner(state, "") {
+				state.failureReason = err.Error()
+				continue
+			}
 			if errors.Is(err, errConfigChanged) {
 				logf("configuration %s changed while it was being read; retrying", name)
 				continue
@@ -85,7 +100,20 @@ func (m *manager) reconcile(now time.Time) []statusConfig {
 			m.stopAndDelete(config, stopDeadline)
 			continue
 		}
+		if shared && claims.conflicts(config, device) {
+			if state := m.states[config]; keepSharedOwner(state, "") {
+				state.failureReason = "replacement overlaps another keyboard mapping; keeping the last known-good mapping"
+				continue
+			}
+			m.duplicates[config] = "desktop-capture"
+			m.stopAndDelete(config, stopDeadline)
+			continue
+		}
 		if !deviceReady(device) {
+			if state := m.states[config]; shared && keepSharedOwner(state, device) {
+				state.failureReason = "replacement input is unavailable; keeping the last known-good mapping"
+				continue
+			}
 			m.stopAndDelete(config, stopDeadline)
 			continue
 		}
@@ -123,6 +151,13 @@ func (m *manager) reconcile(now time.Time) []statusConfig {
 		}
 		signature := configurationDigest(data)
 		changed := state.deviceID != identity || state.signature != signature
+		if shared && !changed && state.process != nil {
+			if state.pendingSignature != "" {
+				state.pendingSignature = ""
+				state.retryAfter = time.Time{}
+			}
+			state.failureReason = ""
+		}
 		validation := m.takePrevalidated(config, signature)
 		if !changed && state.process != nil && validation != nil {
 			_ = removeConfigSnapshot(validation.launchPath)
@@ -207,6 +242,9 @@ func (m *manager) reconcile(now time.Time) []statusConfig {
 			continue
 		}
 		m.startConfig(config, state, now, device, signature, data, validation)
+		if shared && state.process != nil && host.KMonadForms().IsBinding(device) {
+			m.desktopOwners[config] = device
+		}
 	}
 
 	for config := range m.states {
@@ -220,6 +258,16 @@ func (m *manager) reconcile(now time.Time) []statusConfig {
 		}
 	}
 	return m.writeStatusWithNames(names)
+}
+
+// A bad edit must neither displace a live mapping nor keep a disconnected
+// product running just because the replacement has a different selector.
+func keepSharedOwner(state *configState, replacement string) bool {
+	if state == nil || state.process == nil || !processStillRunning(state.process) {
+		return false
+	}
+	active := state.process.inputTarget
+	return active != "" && active != replacement && deviceReady(active)
 }
 
 func (m *manager) takePrevalidated(config, signature string) *validatedConfig {
@@ -319,6 +367,7 @@ func (m *manager) startConfig(config string, state *configState, now time.Time, 
 	process.exitResult = make(chan error, 1)
 	process.startedAt = now
 	process.launchPath = validation.launchPath
+	process.inputTarget = validation.device
 	state.process = process
 	cleanupValidation = false
 	state.lastKnownGoodSignature = signature

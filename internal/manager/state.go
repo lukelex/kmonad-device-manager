@@ -82,6 +82,9 @@ func (m *manager) writeStatusWithNames(names claimNames) []statusConfig {
 				item.ReasonCode = ReasonRuntimeRunning
 				item.Reason = "process healthy"
 				if !item.Healthy {
+					if host.Features().SharedSupervision {
+						item.State = "waiting"
+					}
 					item.ReasonCode = ReasonRuntimeProcessUnhealthy
 					item.Reason = "process ownership or health check failed"
 				}
@@ -122,7 +125,7 @@ func (m *manager) statusWriteFailed(err error) {
 }
 
 func readStatusFile(path string) *statusFile {
-	data, err := os.ReadFile(path)
+	data, err := host.ReadStateFile(path)
 	if err != nil {
 		if !os.IsNotExist(err) {
 			logf("cannot read manager status: %v", err)
@@ -336,6 +339,13 @@ func readFileLimited(path string, maxBytes int64) ([]byte, error) {
 }
 
 func deviceFileFromData(data []byte) (string, error) {
+	if host.Features().SharedSupervision {
+		target, err := sharedInputFromData(data, host.KMonadForms())
+		if err != nil {
+			return "", fmt.Errorf("%w: %v", errSharedSelector, err)
+		}
+		return target, nil
+	}
 	// Match only the backend's exact selector, preserving later lexical errors.
 	exact := host.KMonadForms().ExactInput
 	var device string
@@ -364,9 +374,75 @@ func deviceFileFromData(data []byte) (string, error) {
 	return device, nil
 }
 
+var errSharedSelector = fmt.Errorf("invalid shared input")
+
+// Accept only explicit native capture. A missing, malformed or foreign
+// selector must never be broadened to the session-wide default.
+func sharedInputFromData(data []byte, forms platform.KMonadForms) (string, error) {
+	form := forms.SharedInput
+	tokens, err := tokenizeNative(data, forms.SerialInput != "")
+	if err != nil {
+		return "", err
+	}
+	var target string
+	depth := 0
+	inConfig := false
+	for i, t := range tokens {
+		switch t.kind {
+		case '(':
+			if depth == 0 {
+				inConfig = i+1 < len(tokens) && tokens[i+1].kind == 's' && tokens[i+1].value == "defcfg"
+			}
+			depth++
+		case ')':
+			depth--
+		case 's':
+			if depth != 1 || !inConfig || t.value != "input" {
+				continue
+			}
+			if target != "" || i+3 >= len(tokens) || tokens[i+1].kind != '(' || tokens[i+2].kind != 's' {
+				return "", fmt.Errorf("expected one native input")
+			}
+			if forms.SerialInput != "" && tokens[i+2].value == forms.SerialInput {
+				if i+6 >= len(tokens) || tokens[i+3].kind != 's' || tokens[i+4].kind != 's' || tokens[i+5].kind != 'q' || tokens[i+6].kind != ')' {
+					return "", fmt.Errorf("malformed serial input")
+				}
+				target, _, err = forms.SerialBinding(tokens[i+3].value, tokens[i+4].value, tokens[i+5].value)
+				if err != nil {
+					return "", err
+				}
+				continue
+			}
+			if tokens[i+2].value != form {
+				return "", fmt.Errorf("expected one native %s input", form)
+			}
+			target = form
+			end := i + 3
+			if tokens[end].kind == 'q' {
+				target, err = forms.SharedTarget("scope:product:" + tokens[end].value)
+				if err != nil {
+					return "", err
+				}
+				end++
+			}
+			if end >= len(tokens) || tokens[end].kind != ')' {
+				return "", fmt.Errorf("unsupported shared input options")
+			}
+		}
+	}
+	if target == "" {
+		return "", fmt.Errorf("missing native %s input", form)
+	}
+	return target, nil
+}
+
 func tokenizeConfig(data []byte) ([]configToken, error) {
+	return tokenizeNative(data, false)
+}
+
+func tokenizeNative(data []byte, strict bool) ([]configToken, error) {
 	tokens := make([]configToken, 0)
-	err := scanConfig(data, func(kind byte, symbol []byte, value string) bool {
+	err := scanNative(data, strict, func(kind byte, symbol []byte, value string) bool {
 		if kind == 's' {
 			value = string(symbol)
 		}
@@ -383,10 +459,27 @@ var symbolDelimiter = [256]bool{'(': true, ')': true, ';': true, '\t': true, '\r
 
 // A true result from emit means only lexical errors matter from here on.
 func scanConfig[T string | []byte](data T, emit func(byte, T, string) bool) error {
+	return scanNative(data, false, emit)
+}
+
+func scanNative[T string | []byte](data T, strict bool, emit func(byte, T, string) bool) error {
 	var empty T
 	for i := 0; i < len(data); {
+		if strict && i+1 < len(data) && string(data[i:i+2]) == "#|" {
+			end := bytes.Index([]byte(data[i+2:]), []byte("|#"))
+			if end < 0 {
+				return fmt.Errorf("unterminated block comment")
+			}
+			i += end + 4
+			continue
+		}
 		switch data[i] {
 		case ';':
+			if strict && (i+1 == len(data) || data[i+1] != ';') {
+				emit('s', data[i:i+1], "")
+				i++
+				continue
+			}
 			for i < len(data) && data[i] != '\n' {
 				i++
 			}
@@ -401,6 +494,10 @@ func scanConfig[T string | []byte](data T, emit func(byte, T, string) bool) erro
 			i++
 			for i < len(data) {
 				if data[i] == '\\' {
+					// Go and KMonad interpret numeric escapes differently.
+					if strict && i+1 < len(data) && data[i+1] != '\\' && data[i+1] != '"' {
+						return fmt.Errorf("unsupported escape in desktop configuration")
+					}
 					i += 2
 					continue
 				}

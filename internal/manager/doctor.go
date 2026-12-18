@@ -111,7 +111,7 @@ func doctor(s settings, jsonOutput bool) int {
 		fmt.Fprintln(os.Stdout, "KMonad Device Manager doctor")
 		fmt.Fprintf(os.Stdout, "Configuration directory: %s\n", s.configDir)
 	}
-	if !host.Supported() {
+	if !canSupervise() {
 		d.add(Diagnostic{ID: "doctor.platform", Severity: DiagnosticError, ReasonCode: ReasonPlatformUnsupported, Summary: fmt.Sprintf("Platform: %s/%s is unsupported; Linux evdev is required", host.Platform(), host.Backend()), Remediation: "Run KMonad Device Manager on Linux with the evdev backend."})
 		return d.finish(s.configDir)
 	}
@@ -194,6 +194,7 @@ func doctor(s settings, jsonOutput bool) int {
 			}
 		}
 		sort.Strings(configs)
+		var targets []string
 		if len(configs) == 0 {
 			d.bad("Configuration files: no .kbd files found")
 		}
@@ -207,8 +208,17 @@ func doctor(s settings, jsonOutput bool) int {
 				d.bad(fmt.Sprintf("Configuration %s: cannot read configuration: %v", config, readErr))
 				continue
 			}
+			if host.Features().SharedSupervision {
+				for _, target := range targets {
+					if desktopOverlap(target, device) {
+						d.bad(fmt.Sprintf("Configuration %s: keyboard capture overlaps another file", name))
+						break
+					}
+				}
+				targets = append(targets, device)
+			}
 			if device == "" {
-				d.bad(fmt.Sprintf("Configuration %s: no device-file input", name))
+				d.bad(fmt.Sprintf("Configuration %s: no supported keyboard input", name))
 			} else if availability, _, reason := configuredDeviceAvailability(device); availability == DeviceDisconnected {
 				d.wait(fmt.Sprintf("Input %s: %s", name, reason))
 			} else if availability != DeviceConnected {
@@ -217,8 +227,7 @@ func doctor(s settings, jsonOutput bool) int {
 				d.ok(fmt.Sprintf("Input %s: %s", name, device))
 			}
 			if host.KMonadAvailable(s.kmonadCommand) {
-				child, err := host.StartKMonad(s.kmonadCommand, []string{"--dry-run", config}, io.Discard, io.Discard)
-				if err == nil && child.Wait() == nil {
+				if err := dryRunContextWithWriters(context.Background(), s.kmonadCommand, s.dryRunTimeout, config, io.Discard, io.Discard); err == nil {
 					d.ok(fmt.Sprintf("Configuration %s: parses successfully", name))
 				} else {
 					d.bad(fmt.Sprintf("Configuration %s: KMonad validation failed", name))
@@ -228,7 +237,7 @@ func doctor(s settings, jsonOutput bool) int {
 	}
 
 	if available, enabled, active := host.UserServiceStatus("kmonad-device-manager.service"); !available {
-		d.bad("Service check: systemctl is missing")
+		d.bad("Service check: user service manager unavailable")
 	} else {
 		if enabled {
 			d.ok("Service: enabled")

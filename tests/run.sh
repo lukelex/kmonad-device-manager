@@ -253,6 +253,8 @@ export XDG_RUNTIME_DIR="$tmp_dir/run"
 manager_pid=$!
 wait_for_lines 3
 wait_for_socket "$tmp_dir/run/kmonad-device-manager/api.sock"
+# Children and the API can start before the first reconciliation publishes status.
+wait_for_file "$XDG_RUNTIME_DIR/status.json"
 
 "$manager" --status > "$tmp_dir/status.out"
 grep -q '^one.kbd[[:space:]]\+running[[:space:]]' "$tmp_dir/status.out" \

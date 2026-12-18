@@ -7,21 +7,37 @@ and [upstream dependencies](kmonad-platform-gaps.md).
 
 ## Implementation status
 
-- **Available for native testing:** `devices [--json]` queries IORegistry on
-  macOS and SetupAPI on Windows. This is a present-only inventory. It bypasses
-  configuration claims and persistence. Neither identity is a capture selector.
-- **Implemented behind the service gate:** instance locking, runtime locations,
-  snapshot directory protection, authenticated Unix sockets and Windows pipes.
-  [Native CI at 2e90089](https://github.com/lukelex/kmonad-device-manager/actions/runs/50276455916)
-  passed the initial portable contracts on macOS and Windows. That run predates
-  inventory, key translation and native state replacement.
-- **Shared changes:** adapter feature and readiness reports, exact vs shared
-  input forms, optional process resource policy, readiness and watchdog hooks,
-  HID and scan code translation, child signaling and native state replacement.
-  Portable fake-child tests cover validation, source edits, detach and cleanup.
-- **Remaining:** native key observation, child ownership and recovery,
-  crash testing of managed state, login integration, installation, native acceptance
-  and full lifecycle coverage. Exact mapping also requires KM-MAC and KM-WIN.
+- **Experimental desktop path:** [source installers](desktop-setup.md), one
+  explicitly shared external or managed mapping, private snapshots and state,
+  same-user IPC, status, CLI and API. Windows uses an interactive scheduled
+  task and kill-on-close jobs. macOS uses a LaunchAgent, process groups and an
+  optional root LaunchDaemon with administrator-approved snapshots.
+- **Observation:** present-only standalone inventory, USB ancestry when known,
+  IOKit (cgo) or Raw Input identification, HID capability scans and named key
+  probes. Reconciliation polls inventory and named product availability.
+  `scope:all` and `scope:product:NAME` are not physical device IDs.
+- **Evidence:** [shared desktop CI at abd256d](https://github.com/lukelex/kmonad-device-manager/actions/runs/50286833740)
+  passed all six jobs including both Mac architectures and Windows.
+  `TestPortableDesktopService` exercises a real
+  child, invalid edits, adoption, conflicting claims, revisions, disable/enable,
+  deletion, crash recovery without IPC and shutdown. `TestPortableApprovedLease`
+  checks wrong-user and altered-content rejection and cleanup on disconnect.
+- **macOS lab:** `kdm_serial_lab` plus cgo enables serial rendering, adoption,
+  export and independent supervision for the [fork](kmonad-platform-gaps.md).
+  `TestPortableIndependentSerialRecovery` runs two real children with
+  synthetic keyboard inventory. The API fixture exercises two managed
+  revisions. Observed duplicate tuples are quarantined across restarts.
+  Standard desktop builds still expose shared supervision only.
+- **Packaging:** [desktop CI](https://github.com/lukelex/kmonad-device-manager/actions/runs/50301092846)
+  builds unsigned kits. Installer tests stage two versions from the same
+  source, use temporary user directories and intercept login registration.
+  They test binary replacement, state retention and repeated uninstall.
+  They do not exercise actual login sessions or upgrades from old schemas.
+- **Release gates still open:** complete native runner verification,
+  test installation, upgrade, crash recovery, session switching, permissions
+  and [real hardware](../tests/acceptance/desktop.md), and verify signed
+  distribution. Windows still needs a proven exact input backend.
+  Keep per-device capabilities disabled until those gates pass.
 
 ## Phase A — Improve the abstraction on Linux
 
@@ -48,9 +64,10 @@ No upstream changes are needed for this phase.
 ## Phase B — Fill the native OS gaps
 
 After Phase A, run the two ports independently in the order below. Start
-native CI immediately for each port. Exercise unfinished adapters through
-tests while public startup remains gated. Use fake children until the relevant
-upstream task passes; a global remap is not per-device acceptance.
+native CI immediately for each port. Standard desktop builds permit
+experimental startup with one explicitly shared mapping. Keep per-device
+startup restricted to lab builds until hardware acceptance. Use fake
+children for CI; a global remap is not per-device acceptance.
 
 | Milestone | macOS (`darwin.go`) | Windows (`windows.go`) |
 | --- | --- | --- |

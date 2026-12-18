@@ -26,6 +26,13 @@ func (m *manager) renderManagedConfigurationWithSourceMap(model ManagedConfigura
 	if containsManagerOwnedConfiguration(model.Behavior) {
 		return nil, behaviorSourceMap{}, renderRejected(ReasonCandidateUnsupported, "behavior must not declare manager-owned KMonad configuration", "Remove defcfg and input/output forms; the manager renders them.", nil)
 	}
+	if host.Features().SharedSupervision && (host.KMonadForms().SerialInput == "" || strings.HasPrefix(model.DeviceID, "scope:")) {
+		defcfg, err := host.KMonadForms().SharedDefcfg(model.DeviceID)
+		if err != nil {
+			return nil, behaviorSourceMap{}, renderRejected(ReasonCandidateUnsupported, "this backend cannot target one physical keyboard", "Select an explicit shared capture scope instead of a physical device ID.", nil)
+		}
+		return renderedBehavior(defcfg, model.Behavior)
+	}
 	m.refreshDevices()
 	device, known := m.devices[model.DeviceID]
 	if !known {
@@ -39,7 +46,7 @@ func (m *manager) renderManagedConfigurationWithSourceMap(model ManagedConfigura
 	}
 	discovered, err := discoverKeyboardDevices()
 	if err != nil {
-		return nil, behaviorSourceMap{}, renderBlocked(ReasonDependencyUnavailable, "keyboard discovery is unavailable", "Retry after Linux input discovery is available.", model.DeviceID)
+		return nil, behaviorSourceMap{}, renderBlocked(ReasonDependencyUnavailable, "keyboard discovery is unavailable", "Retry after keyboard discovery is available.", model.DeviceID)
 	}
 	matches := make([]discoveredKeyboard, 0, 1)
 	for _, candidate := range discovered {
@@ -53,6 +60,13 @@ func (m *manager) renderManagedConfigurationWithSourceMap(model ManagedConfigura
 	if len(matches) != 1 {
 		return nil, behaviorSourceMap{}, renderBlocked(ReasonDeviceIdentityAmbiguous, "the selected device resolves to multiple input interfaces", "Disconnect duplicate devices or select an unambiguous keyboard.", model.DeviceID)
 	}
+	if forms := host.KMonadForms(); forms.SerialInput != "" {
+		defcfg, err := forms.BindingDefcfg(matches[0].source)
+		if err != nil {
+			return nil, behaviorSourceMap{}, renderBlocked(ReasonDeviceIdentityAmbiguous, "no unique keyboard serial", "Use a keyboard with a verified unique serial.", model.DeviceID)
+		}
+		return renderedBehavior(defcfg, model.Behavior)
+	}
 	defcfg, err := host.RenderKMonadDefcfg(matches[0].nodePath, managedOutputName(model.DeviceID))
 	if err != nil {
 		if errors.Is(err, platform.ErrKMonadOutputUnavailable) {
@@ -60,12 +74,16 @@ func (m *manager) renderManagedConfigurationWithSourceMap(model ManagedConfigura
 		}
 		return nil, behaviorSourceMap{}, renderBlocked(ReasonDeviceInaccessible, "the selected device cannot be rendered as a KMonad input/output configuration", "Check device access, then retry.", model.DeviceID)
 	}
+	return renderedBehavior(defcfg, model.Behavior)
+}
+
+func renderedBehavior(defcfg, behavior string) ([]byte, behaviorSourceMap, ValidationResult) {
 	content := defcfg + "\n"
 	behaviorStart := len(content)
-	if model.Behavior != "" {
-		content += model.Behavior + "\n"
+	if behavior != "" {
+		content += behavior + "\n"
 	}
-	return []byte(content), newBehaviorSourceMap([]byte(model.Behavior), behaviorStart), ValidationResult{Outcome: ValidationValid, ReasonCode: ReasonValidationSucceeded, Reason: "device resolved and manager-owned input/output rendered"}
+	return []byte(content), newBehaviorSourceMap([]byte(behavior), behaviorStart), ValidationResult{Outcome: ValidationValid, ReasonCode: ReasonValidationSucceeded, Reason: "input resolved and manager-owned input/output rendered"}
 }
 
 func containsManagerOwnedConfiguration(behavior string) bool {
@@ -78,7 +96,7 @@ func containsManagerOwnedConfiguration(behavior string) bool {
 		return found
 	})
 	if err != nil {
-		for _, name := range []string{"(defcfg", forms.ExactInput, forms.SharedInput, forms.Output} {
+		for _, name := range []string{"(defcfg", forms.ExactInput, forms.SerialInput, forms.SharedInput, forms.Output} {
 			if name != "" && strings.Contains(behavior, name) {
 				return true
 			}

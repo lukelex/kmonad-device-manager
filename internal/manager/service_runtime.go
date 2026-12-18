@@ -8,11 +8,13 @@ import (
 	"path/filepath"
 )
 
+func canSupervise() bool { return host.Supported() || host.Features().SharedSupervision }
+
 func runService(ctx context.Context, jsonOutput bool, buildVersion string) int {
 	if jsonOutput {
 		_ = os.Setenv("KMONAD_LOG_FORMAT", "json")
 	}
-	if !host.Supported() {
+	if !canSupervise() {
 		writeCLIError(os.Stderr, jsonOutput, "unsupported_platform", "KMonad Device Manager requires Linux with the evdev backend")
 		return 2
 	}

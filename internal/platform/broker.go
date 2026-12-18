@@ -303,7 +303,7 @@ func brokerAuditErrorCode(err error) string {
 }
 
 func validBrokerID(value string) bool {
-	if len(value) == 0 || len(value) > 128 {
+	if len(value) == 0 || len(value) > 128 || value == "." || value == ".." {
 		return false
 	}
 	for _, character := range value {

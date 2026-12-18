@@ -2,11 +2,30 @@
 
 **Status:** The same-user Unix-socket API v1 and the resource methods indexed
 below are implemented on the Linux backend. Capability responses describe
-runtime availability; non-Linux backends remain unavailable.
+runtime availability. Experimental macOS (Unix socket) and Windows (local
+user-restricted named pipe) shared capture supports `manager.get`, `snapshot.get`,
+`device.list`, `configuration.list`, `configuration.content.get`, `operation.get`
+`events.subscribe`, validation and the configuration lifecycle. Check `manager.get` for `device_identification` and
+`device_input_scan` before using `device.identify.*` and `device.inputscan.*`.
+Interactive observation pauses the shared mapping for the session. A missing HID
+descriptor returns `temporary_unavailable`, not an inferred list of keys.
+The Linux transport and per-device contracts below apply to Linux.
 
 This specifies the local control plane between clients and
 `kmonad-device-manager`. Clients do not access input devices,
 write manager-owned configuration files, or manage KMonad processes.
+
+## Desktop capture scopes
+
+For validate, apply and config on macOS and Windows, device_id must explicitly
+select scope:all (every keyboard) or, on macOS, scope:product:NAME (every
+keyboard with the exact product name). A physical ID cannot select a shared
+mapping. Adoption requires the same native input and default output with
+no extra defcfg settings. Example model:
+
+```json
+{"device_id":"scope:all","behavior":"(defsrc a b) (deflayer base b a)"}
+```
 
 ## Scope and compatibility
 

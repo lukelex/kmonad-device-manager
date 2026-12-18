@@ -53,7 +53,7 @@ var commandHelp = []cliCommandHelp{
 		Name:        "service",
 		Invocation:  "kmonad-device-manager [--json]",
 		Summary:     "Run the foreground manager service.",
-		Description: "Continuously discover .kbd files, wait for configured input devices, validate configurations, and supervise one KMonad process per available keyboard. This Linux evdev service exits with unsupported_platform on other platform backends; macOS and Windows are explicitly identified but remain unavailable until native integrations are complete. It is the default invocation used by the systemd user service and runs until it receives SIGINT or SIGTERM.",
+		Description: "Continuously discover .kbd files, wait for configured input devices, validate configurations, and supervise one KMonad process per available keyboard. Linux supports per-device evdev mappings. Experimental macOS and Windows shared supervision accepts one external or managed mapping using iokit-name or low-level-hook respectively. Multiple files conflict. Status, snapshots, events, manager get and configuration list/read are available. Physical device IDs never select shared capture. It is the default invocation used by the systemd user service and runs until it receives SIGINT or SIGTERM.",
 		Options:     []cliOptionHelp{jsonOptionHelp},
 		JSONOutput:  "With --json, operational logs are JSON Lines written to standard error. Each line contains time, event, message, and event-specific fields. KMonad stdout/stderr is wrapped as kmonad_stdout/kmonad_stderr events with an output field. This is equivalent to KMONAD_LOG_FORMAT=json for that invocation.",
 		Examples: []string{
@@ -65,7 +65,7 @@ var commandHelp = []cliCommandHelp{
 		Name:        "doctor",
 		Invocation:  "kmonad-device-manager --doctor [--json]",
 		Summary:     "Check whether the system is ready to run configured keyboards.",
-		Description: "Check Linux evdev platform support, KMonad availability, manager settings, input/uinput permissions, required groups and kernel facilities, configuration security, configured device availability, KMonad dry-run parsing, and systemd user-service state. Unsupported platform backends produce a platform_unsupported diagnostic that identifies the detected platform and backend. Disconnected configured keyboards are waiting conditions; required setup failures produce a nonzero exit status.",
+		Description: "Check the active backend, KMonad availability, manager settings, Linux input/uinput permissions and groups where applicable, configuration security, configured device availability, KMonad dry-run parsing, and user-service state. Unsupported platform backends produce a platform_unsupported diagnostic that identifies the detected platform and backend. Disconnected configured keyboards are waiting conditions; required setup failures produce a nonzero exit status.",
 		Options:     []cliOptionHelp{jsonOptionHelp},
 		JSONOutput:  "Returns command, config_dir, healthy, failures, waiting, and checks. Every check is a Diagnostic with stable ID, severity, reason_code, summary, remediation, and an optional affected resource.",
 		Examples: []string{
@@ -103,9 +103,9 @@ var commandHelp = []cliCommandHelp{
 		Name:        "devices",
 		Invocation:  "kmonad-device-manager devices [--tree] [--json]",
 		Summary:     "List known physical keyboard interfaces.",
-		Description: "List keyboard interfaces without a running service. Linux includes known disconnected devices. On macOS and Windows, experimental read-only inventory lists present interfaces only, marked unsupported for mapping. IDs may change after reconnect. --tree is Linux-only. Device IDs are opaque; platform paths are never displayed. Exit 0 on success, 1 on discovery or output failure, 2 on invalid usage or unsupported platform.",
+		Description: "List keyboard interfaces without a running service. Linux includes known disconnected devices. On macOS and Windows, experimental read-only inventory lists present interfaces only. Connected means observable, not individually mappable. IDs may change after reconnect. --tree lists standalone keyboards when USB ancestry is unknown. Device IDs are opaque; platform paths are never displayed. Exit 0 on success, 1 on discovery or output failure, 2 on invalid usage or unsupported platform.",
 		Options:     []cliOptionHelp{{"--tree", "Show present keyboards grouped by physical USB parent, including USB interfaces with no keyboard input. Inputs without a known USB parent stand alone."}, jsonOptionHelp},
-		JSONOutput:  "Returns a devices array. Each device contains an opaque ID, display name, vendor, product, serial when available, availability, identity stability, configuration claim data, and a stable reason code. With --tree, returns parents with nested interfaces and keyboard IDs. Use the leaf keyboard ID for mapping.",
+		JSONOutput:  "Returns a devices array. Each device contains an opaque ID, display name, vendor, product, serial when available, availability, identity stability, configuration claim data, and a stable reason code. With --tree, returns parents with nested interfaces and keyboard IDs. Use the leaf keyboard ID for observation or Linux mapping.",
 		Examples: []string{
 			"kmonad-device-manager devices",
 			"kmonad-device-manager devices --json",
@@ -159,7 +159,7 @@ var commandHelp = []cliCommandHelp{
 		Name:        "identify",
 		Invocation:  "kmonad-device-manager identify { start DEVICE_ID [--timeout SECONDS] | status OPERATION_ID | cancel OPERATION_ID } [--json]",
 		Summary:     "Run, inspect, or cancel a keyboard keypress identification session.",
-		Description: "Ask the running manager to wait for a keypress from one connected opaque device ID. The session pauses only the KMonad configuration using that device, then restores it after success, timeout, cancellation, or hotplug. Only one identification session may run at a time; unrelated keyboards continue running.",
+		Description: "Ask the running manager to wait for a keypress from one connected opaque device ID. Identification pauses the selected per-device mapping or the entire shared mapping, even if it targets another product. It restores the mapping after success, timeout, cancellation, or hotplug. Only one identification session may run at a time.",
 		Arguments: []cliArgumentHelp{
 			{Name: "DEVICE_ID", Description: "Opaque ID returned by devices; required by start."},
 			{Name: "OPERATION_ID", Description: "Opaque ID returned by start; required by status and cancel."},
@@ -179,7 +179,7 @@ var commandHelp = []cliCommandHelp{
 		Name:        "inputscan",
 		Invocation:  "kmonad-device-manager inputscan { get DEVICE_ID | probe DEVICE_ID TOKEN [--timeout SECONDS] | status OPERATION_ID | cancel OPERATION_ID } [--json]",
 		Summary:     "Scan a device's key capabilities or probe one named key.",
-		Description: "Read the versioned token set a connected keyboard's input node can emit (device.inputscan.get) or probe one named kmonad-v1 token by waiting for its keypress (probe). Scans are facts only: they never infer a layout, product, or geometry and never change a mapping. A probe pauses only the KMonad configuration using that device while it waits, then restores it after success, timeout, cancellation, or hotplug. Only one probe session may run at a time; unrelated keyboards continue running.",
+		Description: "Read the versioned token set a connected keyboard's input node can emit (device.inputscan.get) or probe one named kmonad-v1 token by waiting for its keypress (probe). Scans are facts only: they never infer a layout, product, or geometry and never change a mapping. Scans need a readable HID descriptor on macOS and Windows. A probe pauses the selected per-device mapping or the entire shared mapping, even if it targets another product. It restores the mapping after success, timeout, cancellation, or hotplug. Only one probe session may run at a time.",
 		Arguments: []cliArgumentHelp{
 			{Name: "DEVICE_ID", Description: "Opaque ID returned by devices; required by get and probe."},
 			{Name: "TOKEN", Description: "kmonad-v1 token to probe, for example 102nd; required by probe."},
@@ -201,7 +201,7 @@ var commandHelp = []cliCommandHelp{
 		Name:        "validate",
 		Invocation:  "kmonad-device-manager validate { model MODEL_FILE | file KBD_FILE } [--json]",
 		Summary:     "Preview a manager-owned model or KMonad candidate without applying it.",
-		Description: "Send one candidate to the running manager for bounded, side-effect-free validation. model reads a JSON managed configuration model with device_id and behavior only; file reads KMonad candidate text. The manager resolves the input device and platform-owned output, rejects model behavior that supplies defcfg or device/output forms, validates a private runtime snapshot with KMonad, and never writes the watched configuration directory or changes a running mapping.",
+		Description: "On macOS and Windows, device_id must explicitly select scope:all or (macOS only) scope:product:NAME. Send one candidate to the running manager for bounded, side-effect-free validation. model reads a JSON managed configuration model with device_id and behavior only; file reads KMonad candidate text. The manager resolves the input device and platform-owned output, rejects model behavior that supplies defcfg or device/output forms, validates a private runtime snapshot with KMonad, and never writes the watched configuration directory or changes a running mapping.",
 		Arguments: []cliArgumentHelp{
 			{Name: "MODEL_FILE", Description: "JSON file containing device_id and behavior; used by model."},
 			{Name: "KBD_FILE", Description: "KMonad candidate text file; used by file."},
@@ -217,7 +217,7 @@ var commandHelp = []cliCommandHelp{
 		Name:        "apply",
 		Invocation:  "kmonad-device-manager apply MODEL_FILE [--name NAME] [--id CONFIGURATION_ID --revision REVISION] [--idempotency-key KEY] [--json]",
 		Summary:     "Transactionally persist and activate a managed configuration model.",
-		Description: "Read a behavior-only managed configuration model and ask the running manager to resolve its private input and platform-owned output, validate it again, persist an immutable manager-owned revision, and activate only that configuration. A new configuration requires --name. Updating a configuration requires both its opaque --id and its current --revision to prevent overwriting a concurrent change. The operation succeeds only after its KMonad process is started, attached to its cgroup, and passes the manager ownership and health check.",
+		Description: "On macOS and Windows, device_id must explicitly select scope:all or (macOS only) scope:product:NAME. Read a behavior-only managed configuration model and ask the running manager to resolve its private input and platform-owned output, validate it again, persist an immutable manager-owned revision, and activate only that configuration. A new configuration requires --name. Updating a configuration requires both its opaque --id and its current --revision to prevent overwriting a concurrent change. The operation succeeds only after its KMonad process is started, isolated as configured, and passes the manager ownership and health check.",
 		Arguments: []cliArgumentHelp{
 			{Name: "MODEL_FILE", Description: "JSON file containing a managed configuration model with device_id and behavior."},
 			{Name: "NAME", Description: "Display name for a new managed configuration; required when --id is absent."},
@@ -242,7 +242,7 @@ var commandHelp = []cliCommandHelp{
 		Name:        "config",
 		Invocation:  "kmonad-device-manager config { list | read EXTERNAL_CONFIGURATION_ID CONTENT_REVISION | export CONFIGURATION_ID manager_rendered_kbd | create MODEL_FILE --name NAME | update CONFIGURATION_ID REVISION MODEL_FILE [--name NAME] | enable CONFIGURATION_ID REVISION | disable CONFIGURATION_ID REVISION | delete CONFIGURATION_ID REVISION | adopt EXTERNAL_CONFIGURATION_ID [--name NAME] } [--idempotency-key KEY] [--json]",
 		Summary:     "List or manage configurations while preserving external files as read-only.",
-		Description: "list inventories manager-owned and external configurations without exposing platform paths. read returns only external UTF-8 source text when its content_revision still matches; export returns a manager-rendered, device-bound KMonad artifact for a managed revision, never a portable profile. Both use the same-user API and do not change supervision. External .kbd files remain read-only unless adopt can losslessly represent their single device-file input configuration. Adoption never rewrites the source file, requires its bytes to remain unchanged until activation, and hands supervision to a newly persisted managed configuration only after validation. create and update use the transactional apply pipeline, including fresh validation and rollback after failed activation. enable retains the configuration for automatic reconnect recovery; disable stops only its KMonad process while retaining its immutable revision; delete stops it and removes its manager-owned revisions. Updates and lifecycle changes require the current revision, returned as configuration_revision by the prior operation. A manager-owned revision changed outside the manager is shown as failed and cannot be silently overwritten.",
+		Description: "On macOS and Windows, device_id must explicitly select scope:all or (macOS only) scope:product:NAME. list inventories manager-owned and external configurations without exposing platform paths. read returns only external UTF-8 source text when its content_revision still matches; export returns a manager-rendered, device-bound KMonad artifact for a managed revision, never a portable profile. Both use the same-user API and do not change supervision. External .kbd files remain read-only unless adopt can losslessly represent their native input configuration. Adoption never rewrites the source file, requires its bytes to remain unchanged until activation, and hands supervision to a newly persisted managed configuration only after validation. create and update use the transactional apply pipeline, including fresh validation and rollback after failed activation. enable retains the configuration for automatic reconnect recovery; disable stops only its KMonad process while retaining its immutable revision; delete stops it and removes its manager-owned revisions. Updates and lifecycle changes require the current revision, returned as configuration_revision by the prior operation. A manager-owned revision changed outside the manager is shown as failed and cannot be silently overwritten.",
 		Arguments: []cliArgumentHelp{
 			{Name: "MODEL_FILE", Description: "JSON file containing a managed configuration model with device_id and behavior; used by create and update."},
 			{Name: "NAME", Description: "Display name required by create and optional on update."},

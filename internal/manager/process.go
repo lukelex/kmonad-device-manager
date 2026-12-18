@@ -37,7 +37,7 @@ func newProcessState(child platform.ChildProcess) *processState {
 }
 
 func recoverOwnedProcesses(statusPath, kmonadCommand string) {
-	data, err := os.ReadFile(statusPath)
+	data, err := host.ReadStateFile(statusPath)
 	if err != nil {
 		return
 	}
