@@ -1928,7 +1928,7 @@ func TestKMonadVersionCompatibilityAndRuntimeAvailability(t *testing.T) {
 }
 
 func TestManagerCapabilitiesAndLimitationsAreCompleteAndTruthful(t *testing.T) {
-	capabilities := managerCapabilitiesFor("linux", "linux-evdev")
+	capabilities := managerCapabilities()
 	if len(capabilities) != 13 {
 		t.Fatalf("unexpected capability count: %#v", capabilities)
 	}
@@ -1937,7 +1937,7 @@ func TestManagerCapabilitiesAndLimitationsAreCompleteAndTruthful(t *testing.T) {
 			t.Fatalf("Linux capability is not truthfully available: %#v", capability)
 		}
 	}
-	for _, capability := range managerCapabilitiesFor("unsupported", "unsupported") {
+	for _, capability := range managerCapabilitiesFor(false, host.Features()) {
 		if capability.Available || capability.ReasonCode != ReasonPlatformUnsupported {
 			t.Fatalf("unsupported-platform capability was advertised: %#v", capability)
 		}
@@ -3521,4 +3521,15 @@ func FuzzReadDeviceFile(f *testing.F) {
 		}
 		_, _, _ = readConfig(path)
 	})
+}
+
+func TestPortableFeatureReporting(t *testing.T) {
+	features := platform.Features{Description: "fixture", Discovery: true, IndependentKeyboards: true}
+	got := map[CapabilityName]bool{}
+	for _, c := range managerCapabilitiesFor(true, features) {
+		got[c.Name] = c.Available
+	}
+	if !got[CapabilityDeviceDiscovery] || got[CapabilityDeviceInputScan] || got[CapabilityMultipleIndependentKeyboards] || got[CapabilityInputTargetDeviceFile] {
+		t.Fatalf("incorrect partial support: %v", got)
+	}
 }

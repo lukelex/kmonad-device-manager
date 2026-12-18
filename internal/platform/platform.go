@@ -127,10 +127,26 @@ type KeypressObserver interface {
 	WaitForKeyCode(context.Context, KeyCode) error
 }
 
+// Features describes implemented operations, independent of current permissions
+// and connected hardware. The zero value advertises no backend support.
+type Features struct {
+	Description                                 string
+	Discovery, Identification, InputScan        bool
+	Validation, Rendering, Adoption, DeviceFile bool
+	PerDevice, IndependentKeyboards, Hotplug    bool
+}
+
+type ReadinessCheck struct {
+	Ready   bool
+	Summary string
+}
+
 // System is the complete OS-facing surface used by manager core code. New
 // platform-dependent behavior belongs behind this interface and its per-OS
 // implementations, never in reconciliation or API/domain code.
 type System interface {
+	Features() Features
+	Readiness() []ReadinessCheck
 	Supported() bool
 	Platform() string
 	PlatformVersion() string
@@ -145,13 +161,9 @@ type System interface {
 	DialAPISocket(path string) (APIConnection, error)
 
 	DeviceAvailability(path string) DeviceAvailability
-	UinputReady(path string) bool
-	UinputDevice() string
-	UinputModuleLoaded() bool
 	WorldWritable(path string) (bool, error)
 	DeviceID(path string) (string, error)
 	FileSignature(path string) (FileSignature, error)
-	InGroup(name string) bool
 	ListKeyboards() ([]KeyboardDevice, error)
 	KeyboardParent(KeyboardDevice) USBKeyboardParent
 	KeypressObserver(path string) (KeypressObserver, error)

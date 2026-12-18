@@ -36,10 +36,6 @@ func processMatchesCommand(pid int, command, config string) bool {
 	return host.ProcessMatchesCommand(pid, command, config)
 }
 
-func inGroup(name string) bool {
-	return host.InGroup(name)
-}
-
 func newProcessState(child platform.ChildProcess) *processState {
 	pid := child.PID()
 	info := host.StartedProcess(pid)

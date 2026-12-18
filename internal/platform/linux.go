@@ -245,7 +245,7 @@ func deviceAvailability(path string) DeviceAvailability {
 	return DeviceConnected
 }
 
-func (defaultSystem) UinputReady(path string) bool {
+func (defaultSystem) uinputReady(path string) bool {
 	info, err := os.Stat(path)
 	if err != nil || info.Mode()&os.ModeCharDevice == 0 {
 		return false
@@ -257,9 +257,28 @@ func (defaultSystem) UinputReady(path string) bool {
 	return file.Close() == nil
 }
 
-func (defaultSystem) UinputDevice() string { return "/dev/uinput" }
+func (defaultSystem) Features() Features {
+	return Features{Description: "Linux evdev", Discovery: true, Identification: true, InputScan: true,
+		Validation: true, Rendering: true, Adoption: true, DeviceFile: true,
+		PerDevice: true, IndependentKeyboards: true, Hotplug: true}
+}
 
-func (defaultSystem) UinputModuleLoaded() bool {
+func (system defaultSystem) Readiness() []ReadinessCheck {
+	check := func(ok bool, success, failure string) ReadinessCheck {
+		if ok {
+			return ReadinessCheck{Ready: true, Summary: success}
+		}
+		return ReadinessCheck{Summary: failure}
+	}
+	return []ReadinessCheck{
+		check(system.inGroup("input"), "Group membership: input", "Group membership: input is missing"),
+		check(system.inGroup("uinput"), "Group membership: uinput", "Group membership: uinput is missing"),
+		check(system.uinputModuleLoaded(), "Kernel module: uinput is loaded", "Kernel module: uinput is not loaded"),
+		check(system.uinputReady("/dev/uinput"), "Device access: /dev/uinput is readable and writable", "Device access: /dev/uinput is unavailable or inaccessible"),
+	}
+}
+
+func (defaultSystem) uinputModuleLoaded() bool {
 	_, err := os.Stat("/sys/module/uinput")
 	return err == nil
 }
@@ -311,7 +330,7 @@ func (defaultSystem) FileSignature(path string) (FileSignature, error) {
 	}, nil
 }
 
-func (defaultSystem) InGroup(name string) bool {
+func (defaultSystem) inGroup(name string) bool {
 	group, err := user.LookupGroup(name)
 	if err != nil {
 		return false

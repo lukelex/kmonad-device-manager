@@ -1,5 +1,7 @@
 package manager
 
+import "github.com/lukelex/kmonad-device-manager/internal/platform"
+
 func (m *manager) managerInfo() ManagerInfo {
 	return ManagerInfo{
 		APIVersions:     []int{1},
@@ -31,30 +33,30 @@ func (m *manager) managerInfo() ManagerInfo {
 }
 
 func managerCapabilities() []Capability {
-	// Platform and backend are fixed for the manager lifetime.
-	return managerCapabilitiesFor(host.Platform(), host.Backend())
+	return managerCapabilitiesFor(host.Supported(), host.Features())
 }
 
-func managerCapabilitiesFor(platformName, backend string) []Capability {
-	available := platformName == "linux" && backend == "linux-evdev"
-	reasonCode, reason := ReasonCapabilityAvailable, "available on the Linux evdev backend"
-	if !available {
-		reasonCode, reason = ReasonPlatformUnsupported, "not available on this platform backend"
+func managerCapabilitiesFor(supported bool, f platform.Features) []Capability {
+	capability := func(name CapabilityName, enabled bool) Capability {
+		if !supported || !enabled {
+			return Capability{Name: name, ReasonCode: ReasonPlatformUnsupported, Reason: "not available on this platform backend"}
+		}
+		return Capability{Name: name, Available: true, ReasonCode: ReasonCapabilityAvailable, Reason: "available on the " + f.Description + " backend"}
 	}
 	return []Capability{
-		{Name: CapabilityDeviceDiscovery, Available: available, ReasonCode: reasonCode, Reason: reason},
-		{Name: CapabilityDeviceIdentification, Available: available, ReasonCode: reasonCode, Reason: reason},
-		{Name: CapabilityCandidateValidation, Available: available, ReasonCode: reasonCode, Reason: reason},
-		{Name: CapabilityManagedConfigurations, Available: available, ReasonCode: reasonCode, Reason: reason},
-		{Name: CapabilityExternalConfigurationAdoption, Available: available, ReasonCode: reasonCode, Reason: reason},
-		{Name: CapabilityEventStream, Available: available, ReasonCode: reasonCode, Reason: reason},
-		{Name: CapabilityMultipleIndependentKeyboards, Available: available, ReasonCode: reasonCode, Reason: reason},
-		{Name: CapabilityAutomaticHotplugRecovery, Available: available, ReasonCode: reasonCode, Reason: reason},
-		{Name: CapabilityPerDeviceMapping, Available: available, ReasonCode: reasonCode, Reason: reason},
-		{Name: CapabilityInputTargetDeviceFile, Available: available, ReasonCode: reasonCode, Reason: reason},
-		{Name: CapabilityConfigurationContentRead, Available: available, ReasonCode: reasonCode, Reason: reason},
-		{Name: CapabilityConfigurationExport, Available: available, ReasonCode: reasonCode, Reason: reason},
-		{Name: CapabilityDeviceInputScan, Available: available, ReasonCode: reasonCode, Reason: reason},
+		capability(CapabilityDeviceDiscovery, f.Discovery),
+		capability(CapabilityDeviceIdentification, f.Discovery && f.Identification),
+		capability(CapabilityCandidateValidation, f.Validation),
+		capability(CapabilityManagedConfigurations, f.Rendering && f.Validation),
+		capability(CapabilityExternalConfigurationAdoption, f.Adoption && f.Rendering && f.Validation),
+		capability(CapabilityEventStream, true),
+		capability(CapabilityMultipleIndependentKeyboards, f.PerDevice && f.IndependentKeyboards),
+		capability(CapabilityAutomaticHotplugRecovery, f.Hotplug),
+		capability(CapabilityPerDeviceMapping, f.PerDevice),
+		capability(CapabilityInputTargetDeviceFile, f.DeviceFile),
+		capability(CapabilityConfigurationContentRead, true),
+		capability(CapabilityConfigurationExport, f.Rendering),
+		capability(CapabilityDeviceInputScan, f.Discovery && f.InputScan),
 	}
 }
 

@@ -59,9 +59,6 @@ func (unsupportedSystem) AcquireLock() (Lock, string, error)           { return 
 func (unsupportedSystem) APISocketPath() (string, error)               { return "", unsupported() }
 func (unsupportedSystem) DialAPISocket(string) (APIConnection, error)  { return nil, unsupported() }
 func (unsupportedSystem) DeviceAvailability(string) DeviceAvailability { return DeviceUnsupported }
-func (unsupportedSystem) UinputReady(string) bool                      { return false }
-func (unsupportedSystem) UinputDevice() string                         { return "" }
-func (unsupportedSystem) UinputModuleLoaded() bool                     { return false }
 func (unsupportedSystem) WorldWritable(string) (bool, error)           { return false, unsupported() }
 func (unsupportedSystem) DeviceID(string) (string, error)              { return "", unsupported() }
 func (unsupportedSystem) FileSignature(string) (FileSignature, error) {
@@ -69,7 +66,6 @@ func (unsupportedSystem) FileSignature(string) (FileSignature, error) {
 }
 
 func (FileSignature) WorldWritable() bool                                 { return false }
-func (unsupportedSystem) InGroup(string) bool                             { return false }
 func (unsupportedSystem) ListKeyboards() ([]KeyboardDevice, error)        { return nil, unsupported() }
 func (unsupportedSystem) KeyboardParent(KeyboardDevice) USBKeyboardParent { return USBKeyboardParent{} }
 func (unsupportedSystem) KeypressObserver(string) (KeypressObserver, error) {
@@ -108,3 +104,6 @@ func (unsupportedKeypressObserver) WaitForKeypress(context.Context) error { retu
 func (unsupportedKeypressObserver) WaitForKeyCode(context.Context, KeyCode) error {
 	return unsupported()
 }
+
+func (unsupportedSystem) Features() Features          { return Features{} }
+func (unsupportedSystem) Readiness() []ReadinessCheck { return nil }

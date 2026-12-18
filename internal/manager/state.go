@@ -459,10 +459,6 @@ func configuredDeviceAvailability(path string) (DeviceAvailability, ReasonCode, 
 	}
 }
 
-func uinputReady(path string) bool {
-	return host.UinputReady(path)
-}
-
 func worldWritable(path string) (bool, error) {
 	return host.WorldWritable(path)
 }

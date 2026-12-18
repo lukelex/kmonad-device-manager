@@ -154,25 +154,12 @@ func doctor(s settings, jsonOutput bool) int {
 	} else {
 		d.ok(fmt.Sprintf("Watchdog timeout: %ss", s.watchdogTimeoutRaw))
 	}
-	if inGroup("input") {
-		d.ok("Group membership: input")
-	} else {
-		d.bad("Group membership: input is missing")
-	}
-	if inGroup("uinput") {
-		d.ok("Group membership: uinput")
-	} else {
-		d.bad("Group membership: uinput is missing")
-	}
-	if host.UinputModuleLoaded() {
-		d.ok("Kernel module: uinput is loaded")
-	} else {
-		d.bad("Kernel module: uinput is not loaded")
-	}
-	if uinputReady(host.UinputDevice()) {
-		d.ok("Device access: " + host.UinputDevice() + " is readable and writable")
-	} else {
-		d.bad("Device access: " + host.UinputDevice() + " is unavailable or inaccessible")
+	for _, check := range host.Readiness() {
+		if check.Ready {
+			d.ok(check.Summary)
+		} else {
+			d.bad(check.Summary)
+		}
 	}
 
 	if err := probeSnapshotWorkspace(); err != nil {
