@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -47,6 +48,10 @@ func (unavailableAPI) APISocketPath() (string, error) { return "", errors.New("A
 func TestPortableDesktopService(t *testing.T) {
 	t.Run("managed", func(t *testing.T) { exerciseDesktopService(t, true) })
 	t.Run("external without API", func(t *testing.T) { exerciseDesktopService(t, false) })
+	t.Run("serial", func(t *testing.T) {
+		serialHost(t)
+		exerciseDesktopService(t, true)
+	})
 }
 
 func TestPortableIndependentSerialRecovery(t *testing.T) {
@@ -123,6 +128,7 @@ func TestPortableIndependentSerialRecovery(t *testing.T) {
 }
 
 func exerciseDesktopService(t *testing.T, api bool) {
+	serial, exact := host.(*serialFixture)
 	root := t.TempDir()
 	if host.Platform() == "darwin" {
 		short, err := os.MkdirTemp("/tmp", "kdm")
@@ -138,7 +144,9 @@ func exerciseDesktopService(t *testing.T, api bool) {
 	}
 	if host.Platform() == "linux" {
 		previous := host
-		host = sessionFixture{previous}
+		if !exact {
+			host = sessionFixture{previous}
+		}
 		t.Cleanup(func() { host = previous })
 		if err := os.Chmod(root, 0o700); err != nil {
 			t.Fatal(err)
@@ -174,6 +182,14 @@ func exerciseDesktopService(t *testing.T, api bool) {
 		}
 	}
 	source := fmt.Sprintf("(defcfg input (%s) output (%s))", host.KMonadForms().SharedInput, host.KMonadForms().Output)
+	deviceID := "scope:all"
+	if exact {
+		source, err = serial.KMonadForms().BindingDefcfg(serial.devices[0])
+		if err != nil {
+			t.Fatal(err)
+		}
+		deviceID = opaqueDeviceID(serial.devices[0].Identity)
+	}
 	write(source)
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan int, 1)
@@ -229,7 +245,7 @@ func exerciseDesktopService(t *testing.T, api bool) {
 	}
 	write(source + "\nINVALID")
 	wait(func(c statusConfig) bool { return c.Healthy && c.ProcessID == first.ProcessID && c.FailureReason != "" })
-	write(source + "\n; replacement")
+	write(source + "\n;; replacement")
 	wait(func(c statusConfig) bool { return c.Healthy && c.LaunchPath != first.LaunchPath })
 	if _, err := os.Stat(first.LaunchPath); !os.IsNotExist(err) {
 		t.Fatalf("old snapshot: %v", err)
@@ -255,15 +271,29 @@ func exerciseDesktopService(t *testing.T, api bool) {
 	if data, rejection, err := requestManagerAPI("configuration.create", configurationApplyParams{Name: "Second", Model: ManagedConfigurationModel{DeviceID: "scope:all", Behavior: "(defsrc c)"}}); err != nil || rejection != nil || json.Unmarshal(data, &conflict) != nil || conflict.Operation.ReasonCode != ReasonDeviceConflicting {
 		t.Fatalf("second shared mapping: %s %v %v", data, rejection, err)
 	}
-	next := operation("configuration.update", configurationApplyParams{ConfigurationID: adopted.Resource.ID, ExpectedRevision: &adopted.ConfigurationRevision, Model: ManagedConfigurationModel{DeviceID: "scope:all", Behavior: "(defsrc a)"}})
+	var sibling Operation
+	if exact {
+		sibling = operation("configuration.create", configurationApplyParams{Name: "Sibling", Model: ManagedConfigurationModel{DeviceID: opaqueDeviceID(serial.devices[1].Identity), Behavior: "(defsrc a)\n(deflayer base c)"}})
+	}
+	next := operation("configuration.update", configurationApplyParams{ConfigurationID: adopted.Resource.ID, ExpectedRevision: &adopted.ConfigurationRevision, Model: ManagedConfigurationModel{DeviceID: deviceID, Behavior: "(defsrc a)"}})
 	if next.ConfigurationRevision <= adopted.ConfigurationRevision {
 		t.Fatal("managed update did not advance revision")
 	}
 	off := operation("configuration.set_enabled", configurationSetEnabledParams{ConfigurationID: next.Resource.ID, ExpectedRevision: next.ConfigurationRevision})
 	on := operation("configuration.set_enabled", configurationSetEnabledParams{ConfigurationID: next.Resource.ID, ExpectedRevision: off.ConfigurationRevision, Enabled: true})
+	if exact {
+		for i, op := range []Operation{on, sibling} {
+			data, rejection, err := requestManagerAPI("configuration.export", configurationExportParams{ConfigurationID: op.Resource.ID, Format: managerRenderedKBDFormat})
+			var exported configurationExportResult
+			if rejection != nil || err != nil || json.Unmarshal(data, &exported) != nil || !strings.Contains(exported.Content, serial.devices[i].CaptureInput) || exported.Digest != "sha256:"+configurationDigest([]byte(exported.Content)) {
+				t.Fatalf("export %d: %s %v %v", i, data, rejection, err)
+			}
+		}
+		operation("configuration.delete", configurationDeleteParams{ConfigurationID: sibling.Resource.ID, ExpectedRevision: sibling.ConfigurationRevision})
+	}
 	operation("configuration.delete", configurationDeleteParams{ConfigurationID: next.Resource.ID, ExpectedRevision: on.ConfigurationRevision})
 	wait(func(c statusConfig) bool { return c.Name == "shared.kbd" && c.Healthy })
-	if data, err := os.ReadFile(path); err != nil || string(data) != source+"\n; replacement" {
+	if data, err := os.ReadFile(path); err != nil || string(data) != source+"\n;; replacement" {
 		t.Fatal("adoption changed external configuration")
 	}
 }
