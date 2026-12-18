@@ -159,7 +159,7 @@ var commandHelp = []cliCommandHelp{
 		Name:        "identify",
 		Invocation:  "kmonad-device-manager identify { start DEVICE_ID [--timeout SECONDS] | status OPERATION_ID | cancel OPERATION_ID } [--json]",
 		Summary:     "Run, inspect, or cancel a keyboard keypress identification session.",
-		Description: "Ask the running manager to wait for a keypress from one connected opaque device ID. The session pauses the selected mapping (the shared mapping on macOS and Windows), then restores it after success, timeout, cancellation, or hotplug. Only one identification session may run at a time; unrelated keyboards continue running.",
+		Description: "Ask the running manager to wait for a keypress from one connected opaque device ID. Identification pauses the selected per-device mapping or the entire shared mapping, even if it targets another product. It restores the mapping after success, timeout, cancellation, or hotplug. Only one identification session may run at a time.",
 		Arguments: []cliArgumentHelp{
 			{Name: "DEVICE_ID", Description: "Opaque ID returned by devices; required by start."},
 			{Name: "OPERATION_ID", Description: "Opaque ID returned by start; required by status and cancel."},
@@ -179,7 +179,7 @@ var commandHelp = []cliCommandHelp{
 		Name:        "inputscan",
 		Invocation:  "kmonad-device-manager inputscan { get DEVICE_ID | probe DEVICE_ID TOKEN [--timeout SECONDS] | status OPERATION_ID | cancel OPERATION_ID } [--json]",
 		Summary:     "Scan a device's key capabilities or probe one named key.",
-		Description: "Read the versioned token set a connected keyboard's input node can emit (device.inputscan.get) or probe one named kmonad-v1 token by waiting for its keypress (probe). Scans are facts only: they never infer a layout, product, or geometry and never change a mapping. Scans need a readable HID descriptor on macOS and Windows. A probe pauses the selected mapping (the shared mapping on those systems) while it waits, then restores it after success, timeout, cancellation, or hotplug. Only one probe session may run at a time; unrelated keyboards continue running.",
+		Description: "Read the versioned token set a connected keyboard's input node can emit (device.inputscan.get) or probe one named kmonad-v1 token by waiting for its keypress (probe). Scans are facts only: they never infer a layout, product, or geometry and never change a mapping. Scans need a readable HID descriptor on macOS and Windows. A probe pauses the selected per-device mapping or the entire shared mapping, even if it targets another product. It restores the mapping after success, timeout, cancellation, or hotplug. Only one probe session may run at a time.",
 		Arguments: []cliArgumentHelp{
 			{Name: "DEVICE_ID", Description: "Opaque ID returned by devices; required by get and probe."},
 			{Name: "TOKEN", Description: "kmonad-v1 token to probe, for example 102nd; required by probe."},

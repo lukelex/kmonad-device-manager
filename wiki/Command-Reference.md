@@ -295,8 +295,9 @@ kmonad-device-manager identify cancel OPERATION_ID [--json]
 
 Ask the running manager to wait for a keypress from an opaque `DEVICE_ID`
 reported by `devices`. To account for KMonad's input grab, the manager pauses
-only the KMonad configuration using that device and restores it after success,
-timeout, cancellation, or hotplug. Other configured keyboards continue running.
+the selected per-device mapping or the entire shared mapping, even if it
+targets another product. It restores the mapping after success, timeout,
+cancellation, or hotplug.
 Only one identification session may run at once.
 
 ### Arguments
@@ -345,10 +346,11 @@ The node is opened read-only; no input event is consumed or intercepted, and no
 idempotency key or configuration revision applies to this read.
 
 `probe` starts a bounded single-key observation session like `identify start`:
-the manager pauses only the KMonad configuration using that device, waits for
+the manager pauses the selected per-device mapping or the entire shared
+mapping, even if it targets another product. It waits for
 one keypress of the named `kmonad-v1` `TOKEN` (for example `102nd`), and
 restores the configuration after success, timeout, cancellation, or hotplug.
-Only one probe session may run at once; unrelated keyboards continue running.
+Only one probe session may run at once.
 `TOKEN` values that are not in the `kmonad-v1` vocabulary are rejected with
 `invalid_request`.
 

@@ -64,9 +64,10 @@ No upstream changes are needed for this phase.
 ## Phase B — Fill the native OS gaps
 
 After Phase A, run the two ports independently in the order below. Start
-native CI immediately for each port. Exercise unfinished adapters through
-tests while public startup remains gated. Use fake children until the relevant
-upstream task passes; a global remap is not per-device acceptance.
+native CI immediately for each port. Standard desktop builds permit
+experimental startup with one explicitly shared mapping. Keep per-device
+startup restricted to lab builds until hardware acceptance. Use fake
+children for CI; a global remap is not per-device acceptance.
 
 | Milestone | macOS (`darwin.go`) | Windows (`windows.go`) |
 | --- | --- | --- |

@@ -92,6 +92,11 @@ grant. Check `/private/var/log/kdm-launch.log` for broker sessions. The public
 API never runs in the daemon. The adapter requests a digest, never a path or
 command. The daemon verifies the peer, console owner and private copy, then
 dry-runs that copy before launching it. A disconnect releases the lease.
+Upgrade the adapter and daemon with the manager. The manager waits for the
+adapter to acknowledge the approved executable and snapshot before reporting
+a healthy process. This confirms launch, not physical keyboard capture.
+The daemon handles one lease at a time. Use direct, permitted KMonad
+processes for simultaneous serial lab mappings.
 
 Every edit needs a new approval. For managed mappings the digest covers
 the exact rendered `.kbd`, including `defcfg` and trailing newlines, not the

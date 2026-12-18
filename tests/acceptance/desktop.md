@@ -61,7 +61,8 @@ use duplicate, synthetic or absent serials, or restore registry IDs.
    with `CGO_ENABLED=1 go build -tags kdm_serial_lab -o ./kdm-lab ./cmd/kmonad-device-manager`.
    Put only the two tested `iokit-serial` configurations in an isolated
    private directory. Set `KMONAD_CONFIG_DIR` to that directory and
-   `KMONAD_COMMAND` to the fork or approved broker client. Start `./kdm-lab`.
+   `KMONAD_COMMAND` to a directly runnable fork with capture permissions.
+   The broker supports only one lease. Start `./kdm-lab`.
 2. Check `./kdm-lab devices --json`, `./kdm-lab config list --json` and
    `./kdm-lab ps --json`. Expect distinct opaque serial-based IDs and two
    healthy PIDs. Use the opaque IDs for managed models, never the serials.

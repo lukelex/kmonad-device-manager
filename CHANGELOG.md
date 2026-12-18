@@ -29,6 +29,13 @@ All notable changes to KMonad Device Manager are documented here.
 - Windows status readers allow the service to publish a new status file
   while they finish reading the previous one.
 
+### Fixed
+
+- A rejected serial edit no longer blocks another keyboard's crash recovery
+  or reconnect. Desktop claim checks respect the configuration count limit.
+- macOS capture processes stop on controller death even before status is
+  written. Broker activation requires acknowledgement of the approved launch.
+
 ### Changed
 
 - Process isolation failures now use `resource_attach_failed` and
