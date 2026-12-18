@@ -20,9 +20,12 @@ jobs:
           go-version: stable
           check-latest: true
       - run: go build ./cmd/kmonad-device-manager
-      - run: go test -v -run '^TestPortable' ./...
+      # The transport and service contracts both bind the current user's pipe.
+      - run: go test -p 1 -v -run '^TestPortable' ./...
       - name: Enumerate present keyboard interfaces
-        run: go run ./cmd/kmonad-device-manager devices --json
+        run: |
+          go run ./cmd/kmonad-device-manager devices --json
+          go run ./cmd/kmonad-device-manager devices --tree --json
       - name: Check LaunchAgent installer
         if: runner.os == 'macOS'
         run: bash -n install-macos.sh

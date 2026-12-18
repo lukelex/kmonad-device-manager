@@ -8,6 +8,36 @@ package platform
 #include <IOKit/hid/IOHIDManager.h>
 #include <stdlib.h>
 
+// Follow only the IOService parent chain. A product or location property
+// alone cannot establish that two collections belong to the same device.
+static uint64_t usb_parent(uint64_t identity, int *number) {
+	CFMutableDictionaryRef match = IORegistryEntryIDMatching(identity);
+	if (!match) return 0;
+	io_registry_entry_t node = IOServiceGetMatchingService(0, match);
+	uint64_t parent = 0;
+	while (node) {
+		if (IOObjectConformsTo(node,"IOUSBHostInterface")) {
+			CFTypeRef value = IORegistryEntryCreateCFProperty(node, CFSTR("bInterfaceNumber"), NULL, 0);
+			if (value) {
+				if (CFGetTypeID(value)==CFNumberGetTypeID())
+					CFNumberGetValue((CFNumberRef)value,kCFNumberIntType,number);
+				CFRelease(value);
+			}
+		}
+		if (IOObjectConformsTo(node,"IOUSBHostDevice")) {
+			IORegistryEntryGetRegistryEntryID(node,&parent);
+			IOObjectRelease(node);
+			break;
+		}
+		io_registry_entry_t next = 0;
+		IOReturn status = IORegistryEntryGetParentEntry(node,kIOServicePlane,&next);
+		IOObjectRelease(node);
+		if (status != kIOReturnSuccess) break;
+		node = next;
+	}
+	return parent;
+}
+
 static IOHIDDeviceRef keyboard(uint64_t identity) {
 	CFMutableDictionaryRef match = IORegistryEntryIDMatching(identity);
 	if (!match) return NULL;
@@ -80,12 +110,21 @@ import "C"
 import (
 	"context"
 	"errors"
+	"fmt"
 	"runtime"
 	"strconv"
 	"strings"
 )
 
 const hidObservation = true
+
+func (defaultSystem) KeyboardParent(device KeyboardDevice) USBKeyboardParent {
+	number := C.int(-1)
+	if id := C.usb_parent(entryID(device.Identity), &number); id != 0 && number >= 0 && number <= 255 {
+		return USBKeyboardParent{Identity: fmt.Sprintf("usb:%d", id), InterfaceNumber: fmt.Sprintf("%02x", number)}
+	}
+	return USBKeyboardParent{}
+}
 
 func entryID(path string) C.uint64_t {
 	raw, ok := strings.CutPrefix(path, "ioreg:")

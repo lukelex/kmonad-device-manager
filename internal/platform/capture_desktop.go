@@ -21,8 +21,7 @@ func (s defaultSystem) DeviceID(target string) (string, error) {
 	if observable(target) {
 		return target, nil
 	}
-	form := s.KMonadForms().SharedInput
-	if target == form || (form == "iokit-name" && strings.HasPrefix(target, form+":") && len(target) > len(form)+1) {
+	if s.KMonadForms().ScopeID(target) != "" {
 		return "shared-session", nil
 	}
 	return "", errors.New("not a shared keyboard source")
@@ -53,7 +52,7 @@ func (s defaultSystem) DeviceAvailability(target string) DeviceAvailability {
 		return DeviceInaccessible
 	}
 	for _, device := range devices {
-		if device.DisplayName == name {
+		if !device.Virtual && device.DisplayName == name {
 			return DeviceConnected
 		}
 	}
