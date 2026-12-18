@@ -40,7 +40,16 @@ func (sessionFixture) DeviceAvailability(path string) platform.DeviceAvailabilit
 	return platform.DeviceUnsupported
 }
 
+type unavailableAPI struct{ platform.System }
+
+func (unavailableAPI) APISocketPath() (string, error) { return "", errors.New("API disabled for test") }
+
 func TestPortableDesktopService(t *testing.T) {
+	t.Run("managed", func(t *testing.T) { exerciseDesktopService(t, true) })
+	t.Run("external without API", func(t *testing.T) { exerciseDesktopService(t, false) })
+}
+
+func exerciseDesktopService(t *testing.T, api bool) {
 	root := t.TempDir()
 	if host.Platform() == "darwin" {
 		short, err := os.MkdirTemp("/tmp", "kdm")
@@ -63,6 +72,11 @@ func TestPortableDesktopService(t *testing.T) {
 		}
 	}
 	dir := filepath.Join(root, "config")
+	if !api {
+		previous := host
+		host = unavailableAPI{previous}
+		t.Cleanup(func() { host = previous })
+	}
 	if err := os.Mkdir(dir, 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -117,6 +131,25 @@ func TestPortableDesktopService(t *testing.T) {
 	first := wait(func(c statusConfig) bool { b, _ := os.ReadFile(marker); return c.Healthy && string(b) == source })
 	if first.LaunchPath == path || first.LaunchPath == "" {
 		t.Fatal("expected private snapshot")
+	}
+	if !api {
+		write("(defcfg input (foreign))")
+		wait(func(c statusConfig) bool { return c.Healthy && c.ProcessID == first.ProcessID && c.FailureReason != "" })
+		write(source)
+		wait(func(c statusConfig) bool { return c.Healthy && c.ProcessID == first.ProcessID && c.FailureReason == "" })
+		if err := os.WriteFile(marker+".crash", nil, 0600); err != nil {
+			t.Fatal(err)
+		}
+		restarted := wait(func(c statusConfig) bool { return c.Healthy && c.LaunchPath != first.LaunchPath })
+		if _, err := os.Stat(first.LaunchPath); !os.IsNotExist(err) {
+			t.Fatalf("crashed child snapshot: %v", err)
+		}
+		t.Cleanup(func() {
+			if _, err := os.Stat(restarted.LaunchPath); !os.IsNotExist(err) {
+				t.Fatalf("shutdown snapshot: %v", err)
+			}
+		})
+		return
 	}
 	if _, apiErr, err := requestManagerAPI("manager.get", struct{}{}); err != nil || apiErr != nil {
 		t.Fatalf("manager.get: %v %v", apiErr, err)

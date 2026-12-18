@@ -48,6 +48,7 @@ type processState struct {
 	exitResult       chan error
 	startedAt        time.Time
 	launchPath       string
+	inputTarget      string
 	unhealthySince   time.Time
 	releaseResources func() error
 }

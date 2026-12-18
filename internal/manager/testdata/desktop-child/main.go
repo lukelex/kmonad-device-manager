@@ -22,5 +22,10 @@ func main() {
 	if err := os.WriteFile(os.Getenv("KDM_TEST_LAUNCH"), data, 0o600); err != nil {
 		panic(err)
 	}
-	time.Sleep(time.Minute)
+	for range 1200 {
+		if os.Remove(os.Getenv("KDM_TEST_LAUNCH")+".crash") == nil {
+			os.Exit(17)
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
 }
