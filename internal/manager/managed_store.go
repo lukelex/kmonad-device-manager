@@ -37,10 +37,7 @@ func (m *manager) openManagedConfigurationStore(base string) error {
 	if base == "" {
 		return fmt.Errorf("manager state directory is empty")
 	}
-	if err := os.MkdirAll(base, 0o700); err != nil {
-		return err
-	}
-	if err := os.Chmod(base, 0o700); err != nil {
+	if err := host.PrepareStateDirectory(base); err != nil {
 		return err
 	}
 	m.managedConfigDir = filepath.Join(base, "configurations")
@@ -52,10 +49,7 @@ func (m *manager) openManagedConfigurationStore(base string) error {
 		m.idempotencyPath = ""
 	}
 	m.externalRegistryPath = filepath.Join(base, "external-configurations.json")
-	if err := os.MkdirAll(m.managedConfigDir, 0o700); err != nil {
-		return err
-	}
-	if err := os.Chmod(m.managedConfigDir, 0o700); err != nil {
+	if err := host.PrepareStateDirectory(m.managedConfigDir); err != nil {
 		return err
 	}
 	if m.managedConfigs == nil {
@@ -113,10 +107,7 @@ func (m *manager) storeManagedConfiguration(configuration managedConfiguration, 
 		return fmt.Errorf("managed configuration content does not match its digest")
 	}
 	directory := filepath.Dir(m.managedConfigurationPath(configuration))
-	if err := os.MkdirAll(directory, 0o700); err != nil {
-		return err
-	}
-	if err := os.Chmod(directory, 0o700); err != nil {
+	if err := host.PrepareStateDirectory(directory); err != nil {
 		return err
 	}
 	if err := writeAtomicPrivateFile(m.managedConfigurationPath(configuration), content, 0o400); err != nil {
@@ -155,11 +146,11 @@ func (m *manager) removeManagedConfigurationMetadata(id string) error {
 	if !validConfigurationID(id) || m.managedConfigDir == "" {
 		return fmt.Errorf("managed configuration storage is unavailable")
 	}
-	if err := os.Remove(m.managedConfigurationMetadataPath(id)); err != nil && !os.IsNotExist(err) {
+	if err := host.RemoveState(m.managedConfigurationMetadataPath(id), false); err != nil {
 		return err
 	}
 	delete(m.managedConfigs, id)
-	return syncDirectory(m.managedConfigDir)
+	return nil
 }
 
 func (m *manager) confirmManagedConfigurationActive(path string) error {
@@ -178,11 +169,11 @@ func (m *manager) confirmManagedConfigurationActive(path string) error {
 }
 
 func writeAtomicFile(path string, data []byte, mode os.FileMode) error {
-	temporary := path + ".tmp"
-	file, err := os.OpenFile(temporary, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, mode)
+	file, err := os.CreateTemp(filepath.Dir(path), ".kdm-state-*")
 	if err != nil {
 		return err
 	}
+	temporary := file.Name()
 	remove := true
 	defer func() {
 		_ = file.Close()
@@ -202,11 +193,11 @@ func writeAtomicFile(path string, data []byte, mode os.FileMode) error {
 	if err := file.Close(); err != nil {
 		return err
 	}
-	if err := os.Rename(temporary, path); err != nil {
+	if err := host.CommitFile(temporary, path); err != nil {
 		return err
 	}
 	remove = false
-	return syncDirectory(filepath.Dir(path))
+	return nil
 }
 
 // Compare the actual sidecar so missing, damaged or mispermissioned
@@ -222,15 +213,6 @@ func writeRegistry(path string, data []byte) error {
 
 func writeAtomicPrivateFile(path string, data []byte, mode os.FileMode) error {
 	return writeAtomicFile(path, data, mode)
-}
-
-func syncDirectory(path string) error {
-	directory, err := os.Open(path)
-	if err != nil {
-		return err
-	}
-	defer directory.Close()
-	return directory.Sync()
 }
 
 func (m *manager) configurationPaths() ([]string, error) {

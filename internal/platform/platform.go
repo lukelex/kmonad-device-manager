@@ -176,6 +176,9 @@ type System interface {
 	KMonadVersion(ctx context.Context, command string) (string, error)
 	RuntimeDir() (string, error)
 	EnsurePrivateDirectory(path string) error
+	PrepareStateDirectory(path string) error
+	CommitFile(staged, path string) error
+	RemoveState(path string, recursive bool) error
 	StateDir() (string, error)
 	AcquireLock() (Lock, string, error)
 	APISocketPath() (string, error)

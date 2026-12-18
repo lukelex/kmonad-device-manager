@@ -3,7 +3,6 @@ package manager
 import (
 	"context"
 	"fmt"
-	"os"
 	"path/filepath"
 	"time"
 )
@@ -89,11 +88,8 @@ func (m *manager) deleteManagedConfiguration(ctx context.Context, params configu
 	m.reconcile(time.Now())
 	// The ID is generated and validated before use, so this removes only the
 	// manager-owned revision directory for the requested configuration.
-	if err := os.RemoveAll(filepath.Join(m.managedConfigDir, configuration.ID)); err != nil {
+	if err := host.RemoveState(filepath.Join(m.managedConfigDir, configuration.ID), true); err != nil {
 		return commandResult{err: &apiError{Code: "internal", Message: "configuration was stopped but its stored revisions could not be removed"}}
-	}
-	if err := syncDirectory(m.managedConfigDir); err != nil {
-		return commandResult{err: &apiError{Code: "internal", Message: "configuration was stopped but its deletion could not be synchronized"}}
 	}
 	operation := m.newLifecycleOperation(configuration, "configuration deleted and its KMonad process stopped")
 	if params.operationID != "" {

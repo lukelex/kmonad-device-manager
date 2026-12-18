@@ -17,6 +17,8 @@ All notable changes to KMonad Device Manager are documented here.
 ### Security
 
 - Local API clients now verify the server's user identity before sending requests.
+- State writes use unique staging files. The manager rejects symlinks and
+  directories owned by another user when opening private state or snapshots.
 
 ## [1.3.2] - 2026-12-02
 

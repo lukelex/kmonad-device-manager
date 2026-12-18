@@ -27,6 +27,31 @@ type portableHost struct {
 
 type portableChild struct{ exit chan error }
 
+func TestPortableStateCommit(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "state")
+	if err := host.PrepareStateDirectory(dir); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(dir, "active.json")
+	for _, revision := range []string{"previous", "current"} {
+		if err := writeAtomicPrivateFile(path, []byte(revision), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := host.CommitFile(filepath.Join(dir, "missing"), path); err == nil {
+		t.Fatal("commit of missing stage succeeded")
+	}
+	if data, err := os.ReadFile(path); err != nil || string(data) != "current" {
+		t.Fatalf("lost committed revision: %s, %v", data, err)
+	}
+	if err := host.RemoveState(path, false); err != nil {
+		t.Fatal(err)
+	}
+	if entries, err := os.ReadDir(dir); err != nil || len(entries) != 0 {
+		t.Fatalf("leftover state: %v, %v", entries, err)
+	}
+}
+
 type inventoryFixture struct{ unsupportedTestSystem }
 
 func (inventoryFixture) Features() platform.Features { return platform.Features{Discovery: true} }
