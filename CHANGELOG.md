@@ -4,6 +4,10 @@ All notable changes to KMonad Device Manager are documented here.
 
 ## [Unreleased]
 
+### Security
+
+- Local API clients now verify the server's user identity before sending requests.
+
 ## [1.3.2] - 2026-12-02
 
 ### Added
