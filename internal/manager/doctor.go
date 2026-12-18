@@ -194,9 +194,7 @@ func doctor(s settings, jsonOutput bool) int {
 			}
 		}
 		sort.Strings(configs)
-		if host.Features().SharedSupervision && len(configs) > 1 {
-			d.bad("Shared keyboard capture requires exactly one external .kbd file")
-		}
+		var targets []string
 		if len(configs) == 0 {
 			d.bad("Configuration files: no .kbd files found")
 		}
@@ -209,6 +207,15 @@ func doctor(s settings, jsonOutput bool) int {
 			if readErr != nil {
 				d.bad(fmt.Sprintf("Configuration %s: cannot read configuration: %v", config, readErr))
 				continue
+			}
+			if host.Features().SharedSupervision {
+				for _, target := range targets {
+					if desktopOverlap(target, device) {
+						d.bad(fmt.Sprintf("Configuration %s: keyboard capture overlaps another file", name))
+						break
+					}
+				}
+				targets = append(targets, device)
 			}
 			if device == "" {
 				d.bad(fmt.Sprintf("Configuration %s: no supported keyboard input", name))

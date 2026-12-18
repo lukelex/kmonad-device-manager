@@ -18,7 +18,7 @@ import (
 type defaultSystem struct{ unsupportedSystem }
 
 func (defaultSystem) KMonadForms() KMonadForms {
-	return KMonadForms{SharedInput: "iokit-name", SharedName: true, Output: "kext"}
+	return KMonadForms{SerialInput: serialInput, SharedInput: "iokit-name", SharedName: true, Output: "kext"}
 }
 
 func (defaultSystem) Platform() string { return "darwin" }

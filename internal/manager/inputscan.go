@@ -457,7 +457,7 @@ func (m *manager) cancelProbeOperation(operationID string) commandResult {
 // probingDevice reports whether an interactive probe currently holds the given
 // node identity; reconciliation must keep its configurations paused while so.
 func (m *manager) probingDevice(platformID string) bool {
-	return m.probe != nil && (host.Features().SharedSupervision || m.probe.platformID == platformID)
+	return m.probe != nil && observationOverlaps(platformID, m.probe.platformID, m.probe.deviceID)
 }
 
 func (m *manager) cancelProbe() {

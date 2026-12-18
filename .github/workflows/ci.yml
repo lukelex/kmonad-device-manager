@@ -33,6 +33,7 @@ jobs:
           bash -n install-macos.sh
           bash -n install-macos-broker.sh
           go build ./cmd/kdm-launch
+          go test -tags kdm_serial_lab -p 1 -run '^TestPortable(Serial|Independent)' ./...
       - name: Check interactive task installer
         if: runner.os == 'Windows'
         shell: pwsh

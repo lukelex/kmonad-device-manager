@@ -9,7 +9,6 @@ import (
 	"math/rand"
 	"os"
 	"path/filepath"
-	"slices"
 	"sync"
 	"time"
 
@@ -57,20 +56,9 @@ func (m *manager) reconcile(now time.Time) []statusConfig {
 	// Keep an existing owner through edits. Never elect a new one from a
 	// conflicting set based on filesystem ordering.
 	shared := host.Features().SharedSupervision
-	sharedOwner := ""
+	var claims desktopClaims
 	if shared {
-		for path, state := range m.states {
-			if state.process != nil {
-				if !slices.Contains(configs, path) {
-					// Adoption and managed updates replace the source path.
-					// Release it before starting the validated replacement.
-					m.stopAndDelete(path, stopDeadline)
-					continue
-				}
-				sharedOwner = path
-				break
-			}
-		}
+		claims = m.desktopClaims(configs, stopDeadline)
 	}
 	activeConfigs := resetStateMap(m.activeConfigs, len(configs))
 	activeDevices := resetStateMap(m.activeDevices, min(len(configs), m.maxConfigs))
@@ -78,11 +66,6 @@ func (m *manager) reconcile(now time.Time) []statusConfig {
 	for _, config := range configs {
 		name := names.name(config)
 		activeConfigs[config] = struct{}{}
-		if shared && (len(configs) > 1 || sharedOwner != "") && sharedOwner != config {
-			m.duplicates[config] = "shared-session"
-			m.stopAndDelete(config, stopDeadline)
-			continue
-		}
 		if shared {
 			delete(m.duplicates, config)
 		}
@@ -114,6 +97,15 @@ func (m *manager) reconcile(now time.Time) []statusConfig {
 				continue
 			}
 			logf("cannot read %s; stopping it: %v", name, err)
+			m.stopAndDelete(config, stopDeadline)
+			continue
+		}
+		if shared && claims.conflicts(config, device) {
+			if state := m.states[config]; keepSharedOwner(state, "") {
+				state.failureReason = "replacement overlaps another keyboard mapping; keeping the last known-good mapping"
+				continue
+			}
+			m.duplicates[config] = "desktop-capture"
 			m.stopAndDelete(config, stopDeadline)
 			continue
 		}

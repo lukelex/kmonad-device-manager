@@ -49,6 +49,79 @@ func TestPortableDesktopService(t *testing.T) {
 	t.Run("external without API", func(t *testing.T) { exerciseDesktopService(t, false) })
 }
 
+func TestPortableIndependentSerialRecovery(t *testing.T) {
+	s := serialHost(t)
+	dir := t.TempDir()
+	command := filepath.Join(dir, "keyboard.exe")
+	if output, err := exec.Command("go", "build", "-o", command, "./testdata/desktop-child").CombinedOutput(); err != nil {
+		t.Fatalf("%v: %s", err, output)
+	}
+	t.Setenv("KDM_TEST_LAUNCH", filepath.Join(dir, "started"))
+	m := testManager(t, dir, command)
+	m.stopTimeout = 3 * time.Second
+	m.dryRunTimeout = 5 * time.Second
+	m.watchdogTimeout = time.Minute
+	a, b := filepath.Join(dir, "a.kbd"), filepath.Join(dir, "b.kbd")
+	write := func(path, text string) {
+		t.Helper()
+		if err := os.WriteFile(path, []byte(text), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	left, _ := s.KMonadForms().BindingDefcfg(s.devices[0])
+	right, _ := s.KMonadForms().BindingDefcfg(s.devices[1])
+	write(a, left)
+	write(b, left)
+	reconcile := func() { m.reconcile(time.Now()) }
+	reconcile()
+	if len(m.states) != 0 || len(m.duplicates) != 2 {
+		t.Fatal("cold conflict elected a winner")
+	}
+	write(b, right)
+	reconcile()
+	running := func(path string) string {
+		t.Helper()
+		state := m.states[path]
+		if state == nil || state.process == nil || !processStillRunning(state.process) {
+			t.Fatalf("missing child: %s %+v", path, state)
+		}
+		return state.process.launchPath
+	}
+	first, second := running(a), running(b)
+	for _, edit := range []string{right, "(defcfg input (iokit-name))", `(defcfg input (iokit-name "Twin"))`, left + "\nINVALID"} {
+		write(a, edit)
+		reconcile()
+		if running(a) != first || running(b) != second {
+			t.Fatal("bad edit displaced a live owner")
+		}
+	}
+	write(a, left)
+	reconcile()
+	s.devices[0].Availability = platform.DeviceDisconnected
+	reconcile()
+	if m.states[a] != nil || running(b) != second {
+		t.Fatal("unplug affected sibling")
+	}
+	s.devices[0].Availability = platform.DeviceConnected
+	s.devices[0].NodePath = "ioreg:99"
+	reconcile()
+	if running(a) == first || running(b) != second {
+		t.Fatal("failed independent reconnect")
+	}
+	crashed := m.states[a].process
+	signalProcess(crashed, platform.SignalKill)
+	select {
+	case <-crashed.done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("child did not exit")
+	}
+	reconcile()
+	m.reconcile(time.Now().Add(time.Hour))
+	if running(a) == crashed.launchPath || running(b) != second {
+		t.Fatal("failed independent crash recovery")
+	}
+}
+
 func exerciseDesktopService(t *testing.T, api bool) {
 	root := t.TempDir()
 	if host.Platform() == "darwin" {

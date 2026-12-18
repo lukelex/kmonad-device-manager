@@ -197,12 +197,22 @@ func (m *manager) identificationOperation(operationID string) commandResult {
 }
 
 func (m *manager) identifyingDevice(platformID string) bool {
-	return m.identification != nil && (host.Features().SharedSupervision || m.identification.platformID == platformID)
+	return m.identification != nil && observationOverlaps(platformID, m.identification.platformID, m.identification.deviceID)
+}
+
+func observationOverlaps(mapping, node, publicID string) bool {
+	if host.KMonadForms().IsBinding(mapping) {
+		return opaqueDeviceID(mapping) == publicID
+	}
+	return host.Features().SharedSupervision || mapping == node
 }
 
 func (m *manager) pauseDeviceConfigurations(platformID string) {
 	deadline := time.Now().Add(m.stopTimeout)
 	for config, state := range m.states {
+		if host.KMonadForms().IsBinding(state.deviceID) && !m.identifyingDevice(state.deviceID) && !m.probingDevice(state.deviceID) {
+			continue
+		}
 		if state.deviceID != platformID && !host.Features().SharedSupervision {
 			continue
 		}

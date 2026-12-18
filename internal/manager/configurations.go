@@ -322,7 +322,7 @@ func (m *manager) externalConfigurationResource(configuration externalConfigurat
 
 func (m *manager) runtimeForConfiguration(path, deviceID string, enabled bool) RuntimeState {
 	if _, conflict := m.duplicates[path]; conflict && enabled && host.Features().SharedSupervision {
-		return RuntimeState{Phase: RuntimeDuplicate, ReasonCode: ReasonRuntimeDuplicateDevice, Reason: "shared capture conflicts with another configuration"}
+		return RuntimeState{Phase: RuntimeDuplicate, ReasonCode: ReasonRuntimeDuplicateDevice, Reason: "keyboard capture conflicts with another configuration"}
 	}
 	if !enabled {
 		return RuntimeState{Phase: RuntimeDisabled, ReasonCode: ReasonConfigurationDisabled, Reason: "configuration is disabled"}

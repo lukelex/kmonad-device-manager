@@ -49,9 +49,9 @@ func (m *manager) setManagedConfigurationEnabled(ctx context.Context, params con
 		return commandResult{result: map[string]Operation{"operation": operation}}
 	}
 	if params.Enabled && host.Features().SharedSupervision {
-		paths, err := m.configurationPaths()
-		if err != nil || len(paths) != 0 {
-			return commandResult{err: &apiError{Code: "conflict", Message: "disable the active shared mapping before enabling another"}}
+		target, err := readDeviceFileWithLimit(m.managedConfigurationPath(configuration), m.maxConfigBytes)
+		if err != nil || m.desktopClaimConflict(target) {
+			return commandResult{err: &apiError{Code: "conflict", Message: "cannot enable an invalid or overlapping mapping"}}
 		}
 	}
 	configuration.Enabled = params.Enabled

@@ -61,6 +61,12 @@ func managerCapabilitiesFor(supported bool, f platform.Features) []Capability {
 }
 
 func managerLimitations() []FeatureLimitation {
+	if host.KMonadForms().SerialInput != "" {
+		return []FeatureLimitation{
+			{ID: "input.experimental_serial", ReasonCode: ReasonCandidateUnsupported, Summary: "Experimental exact capture requires a verified unique serial and a compatible KMonad fork.", Remediation: "Use distinct serial bindings or one explicit shared scope."},
+			{ID: "api.local_same_user_only", ReasonCode: ReasonOperationUnsupported, Summary: "The local API is restricted to the manager user.", Remediation: "Run clients as the same user."},
+		}
+	}
 	if host.Features().SharedSupervision {
 		return []FeatureLimitation{
 			{ID: "input.shared_capture", ReasonCode: ReasonCandidateUnsupported, Summary: "Only one explicit shared input can run at a time.", Remediation: "Use a native " + host.KMonadForms().SharedInput + " input in one external .kbd file."},
