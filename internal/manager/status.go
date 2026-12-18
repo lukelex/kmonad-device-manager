@@ -16,7 +16,7 @@ func showStatus(jsonOutput bool) int {
 		writeCLIError(os.Stderr, jsonOutput, "runtime_directory_unavailable", fmt.Sprintf("cannot locate runtime directory: %v", err))
 		return 1
 	}
-	data, err := os.ReadFile(filepath.Join(base, "status.json"))
+	data, err := host.ReadStateFile(filepath.Join(base, "status.json"))
 	if err != nil {
 		if os.IsNotExist(err) {
 			writeCLIError(os.Stderr, jsonOutput, "manager_not_running", "manager is not running")

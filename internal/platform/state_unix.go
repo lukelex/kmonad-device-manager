@@ -26,6 +26,8 @@ func (defaultSystem) PrepareStateDirectory(path string) error {
 	return os.Chmod(path, 0o700)
 }
 
+func (defaultSystem) ReadStateFile(path string) ([]byte, error) { return os.ReadFile(path) }
+
 func (defaultSystem) CommitFile(staged, path string) error {
 	if err := os.Rename(staged, path); err != nil {
 		return err

@@ -18,6 +18,8 @@ All notable changes to KMonad Device Manager are documented here.
   installing console user can request administrator-approved snapshot digests.
 - Windows revision recovery can reuse a read-only snapshot number left by
   an interrupted update without deleting the last committed mapping.
+- Windows status readers allow the service to publish a new status file
+  while they finish reading the previous one.
 
 ### Changed
 

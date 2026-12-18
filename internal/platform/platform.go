@@ -183,6 +183,7 @@ type System interface {
 	EnsurePrivateDirectory(path string) error
 	PrepareStateDirectory(path string) error
 	CommitFile(staged, path string) error
+	ReadStateFile(path string) ([]byte, error)
 	RemoveState(path string, recursive bool) error
 	StateDir() (string, error)
 	AcquireLock() (Lock, string, error)

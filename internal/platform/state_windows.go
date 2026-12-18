@@ -3,8 +3,10 @@ package platform
 import (
 	"crypto/rand"
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
+	"time"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
@@ -12,6 +14,35 @@ import (
 
 func (system defaultSystem) PrepareStateDirectory(path string) error {
 	return system.EnsurePrivateDirectory(path)
+}
+
+// A status reader must allow the owner to replace the directory entry.
+// The open handle continues to refer to one complete revision.
+func (defaultSystem) ReadStateFile(path string) ([]byte, error) {
+	file, err := openStateReader(path)
+	if err != nil {
+		return nil, err
+	}
+	defer file.Close()
+	return io.ReadAll(file)
+}
+
+func openStateReader(path string) (*os.File, error) {
+	name, err := windows.UTF16PtrFromString(path)
+	if err != nil {
+		return nil, err
+	}
+	const share = windows.FILE_SHARE_READ | windows.FILE_SHARE_WRITE | windows.FILE_SHARE_DELETE
+	for attempt := 0; ; attempt++ {
+		h, err := windows.CreateFile(name, windows.GENERIC_READ, share, nil, windows.OPEN_EXISTING, windows.FILE_ATTRIBUTE_NORMAL, 0)
+		if err == nil {
+			return os.NewFile(uintptr(h), path), nil
+		}
+		if !errors.Is(err, windows.ERROR_SHARING_VIOLATION) || attempt == 4 {
+			return nil, &os.PathError{Op: "open", Path: path, Err: err}
+		}
+		time.Sleep(time.Millisecond << attempt)
+	}
 }
 
 // Stage and commit in the same directory. Windows cannot fsync a directory

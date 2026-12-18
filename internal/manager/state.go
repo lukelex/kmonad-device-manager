@@ -122,7 +122,7 @@ func (m *manager) statusWriteFailed(err error) {
 }
 
 func readStatusFile(path string) *statusFile {
-	data, err := os.ReadFile(path)
+	data, err := host.ReadStateFile(path)
 	if err != nil {
 		if !os.IsNotExist(err) {
 			logf("cannot read manager status: %v", err)
