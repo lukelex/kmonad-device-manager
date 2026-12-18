@@ -15,11 +15,10 @@ func (defaultSystem) ConfigureChild(cmd *exec.Cmd) {
 	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: windows.CREATE_SUSPENDED | windows.CREATE_NEW_PROCESS_GROUP}
 }
 
-func (*desktopChild) configureReadiness() {}
-
 // The child must not run user code or create descendants before it belongs
 // to the job. Closing the last job handle also covers manager crashes.
-func startDesktopCommand(cmd *exec.Cmd) (func(), error) {
+func (child *desktopChild) startCommand() (func(), error) {
+	cmd := child.cmd
 	if err := cmd.Start(); err != nil {
 		return nil, err
 	}

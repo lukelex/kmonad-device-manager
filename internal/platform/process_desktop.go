@@ -64,8 +64,7 @@ func (s defaultSystem) StartKMonad(command string, args []string, stdout, stderr
 	cmd.WaitDelay = 2 * time.Second
 	s.ConfigureChild(cmd)
 	child := &desktopChild{cmd: cmd, args: cmd.Args}
-	child.configureReadiness()
-	release, err := startDesktopCommand(cmd)
+	release, err := child.startCommand()
 	if err != nil {
 		if errors.Is(err, exec.ErrNotFound) || errors.Is(err, os.ErrNotExist) {
 			return nil, ErrCommandNotFound

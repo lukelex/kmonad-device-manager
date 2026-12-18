@@ -14,10 +14,7 @@ func (defaultSystem) ConfigureChild(cmd *exec.Cmd) {
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 }
 
-func (child *desktopChild) configureReadiness() {
-	if len(child.args) != 2 || child.args[1] == "--version" {
-		return
-	}
+func (child *desktopChild) configureBrokerReadiness() {
 	const adapter = launchRoot + "/kdm-launch"
 	if child.cmd.Path != adapter {
 		expected, err := os.Stat(adapter)
@@ -34,8 +31,10 @@ func (child *desktopChild) configureReadiness() {
 	child.cmd.Stdout, child.ready = ack, &ack.ready
 }
 
-func startDesktopCommand(cmd *exec.Cmd) (func(), error) {
+func (child *desktopChild) startCommand() (func(), error) {
+	cmd := child.cmd
 	if len(cmd.Args) == 2 && cmd.Args[1] != "--version" {
+		child.configureBrokerReadiness()
 		return startLeasedCommand(cmd)
 	}
 	if err := cmd.Start(); err != nil {
