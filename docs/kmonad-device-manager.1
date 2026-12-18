@@ -89,12 +89,11 @@ keyboard. It is a supervisor, not a replacement for KMonad; configuration
 syntax and remapping behavior are provided by KMonad.
 .PP
 Linux supports per-keyboard evdev mappings. On macOS and Windows, experimental
-shared supervision runs one external .kbd file. Use input (iokit-name) or
+shared supervision runs one external or managed mapping. Use input (iokit-name) or
 input (iokit-name "Product") on macOS, input (low-level-hook) on Windows.
 KMonad must work as the logged-in user. Multiple files conflict; a running
 mapping retains its claim. Status, manager metadata, snapshots, events,
-configuration list and read are available. Device-bound operations return
-operation_unsupported (exit 1). Unsupported platforms exit 2.
+and managed configuration operations are available. Unsupported platforms exit 2.
 .PP
 Configuration files are read transactionally. The manager validates each file
 with \fBkmonad --dry-run\fR, refuses insecure world-writable paths, prevents
@@ -519,6 +518,15 @@ returned operation has a terminal \fBfailed\fR, \fBcancelled\fR, or
 \fBsucceeded\fR state. They exit 1 when the manager is unavailable or rejects
 the request, and 2 for invalid command arguments.
 .SS VALIDATE
+For validate, apply and config on macOS and Windows, device_id must explicitly
+select scope:all (every keyboard) or, on macOS, scope:product:NAME (every
+keyboard with the exact product name). A physical ID cannot select a shared
+mapping. Adoption requires the same native input and default output with
+no extra defcfg settings. Example model:
+.EX
+{"device_id":"scope:all","behavior":"(defsrc a b) (deflayer base b a)"}
+.EE
+.PP
 .B kmonad-device-manager validate model
 .I MODEL_FILE
 .RI [ --json ]
@@ -529,7 +537,7 @@ the request, and 2 for invalid command arguments.
 .PP
 Ask the running manager to validate one candidate without applying it. The
 \fBmodel\fR form reads a JSON object containing \fBdevice_id\fR and
-\fBbehavior\fR; the manager renders the private Linux input target and
+\fBbehavior\fR; the manager renders the native input target and
 platform-owned output. Behavior must not declare \fBdefcfg\fR,
 \fBdevice-file\fR, or an output sink. The \fBfile\fR form reads KMonad candidate
 text directly. The manager checks size,

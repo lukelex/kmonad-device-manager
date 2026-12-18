@@ -26,6 +26,13 @@ func (m *manager) renderManagedConfigurationWithSourceMap(model ManagedConfigura
 	if containsManagerOwnedConfiguration(model.Behavior) {
 		return nil, behaviorSourceMap{}, renderRejected(ReasonCandidateUnsupported, "behavior must not declare manager-owned KMonad configuration", "Remove defcfg and input/output forms; the manager renders them.", nil)
 	}
+	if host.Features().SharedSupervision {
+		defcfg, err := host.KMonadForms().SharedDefcfg(model.DeviceID)
+		if err != nil {
+			return nil, behaviorSourceMap{}, renderRejected(ReasonCandidateUnsupported, "this backend cannot target one physical keyboard", "Select an explicit shared capture scope instead of a physical device ID.", nil)
+		}
+		return renderedBehavior(defcfg, model.Behavior)
+	}
 	m.refreshDevices()
 	device, known := m.devices[model.DeviceID]
 	if !known {
@@ -60,12 +67,16 @@ func (m *manager) renderManagedConfigurationWithSourceMap(model ManagedConfigura
 		}
 		return nil, behaviorSourceMap{}, renderBlocked(ReasonDeviceInaccessible, "the selected device cannot be rendered as a KMonad input/output configuration", "Check device access, then retry.", model.DeviceID)
 	}
+	return renderedBehavior(defcfg, model.Behavior)
+}
+
+func renderedBehavior(defcfg, behavior string) ([]byte, behaviorSourceMap, ValidationResult) {
 	content := defcfg + "\n"
 	behaviorStart := len(content)
-	if model.Behavior != "" {
-		content += model.Behavior + "\n"
+	if behavior != "" {
+		content += behavior + "\n"
 	}
-	return []byte(content), newBehaviorSourceMap([]byte(model.Behavior), behaviorStart), ValidationResult{Outcome: ValidationValid, ReasonCode: ReasonValidationSucceeded, Reason: "device resolved and manager-owned input/output rendered"}
+	return []byte(content), newBehaviorSourceMap([]byte(behavior), behaviorStart), ValidationResult{Outcome: ValidationValid, ReasonCode: ReasonValidationSucceeded, Reason: "input resolved and manager-owned input/output rendered"}
 }
 
 func containsManagerOwnedConfiguration(behavior string) bool {

@@ -64,7 +64,7 @@ func managerLimitations() []FeatureLimitation {
 	if host.Features().SharedSupervision {
 		return []FeatureLimitation{
 			{ID: "input.shared_capture", ReasonCode: ReasonCandidateUnsupported, Summary: "Only one explicit shared input can run at a time.", Remediation: "Use a native " + host.KMonadForms().SharedInput + " input in one external .kbd file."},
-			{ID: "configuration.external_read_only", ReasonCode: ReasonConfigurationExternalReadOnly, Summary: "Shared capture cannot bind a managed configuration to a physical device.", Remediation: "Edit the external .kbd file directly."},
+			{ID: "input.shared_scope_required", ReasonCode: ReasonCandidateUnsupported, Summary: "Shared capture cannot bind a managed configuration to a physical device.", Remediation: "Use scope:all for an explicit session-wide mapping."},
 			{ID: "api.local_same_user_only", ReasonCode: ReasonOperationUnsupported, Summary: "The local API is restricted to the manager user.", Remediation: "Run clients as the same user."},
 		}
 	}

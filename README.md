@@ -23,11 +23,10 @@ This is a companion service, not a KMonad replacement. All remapping behavior an
 | OS | Device Manager | KMonad input selection |
 | --- | --- | --- |
 | Linux | Supported: discovery, hotplug, supervision, CLI and local API | Individual keyboards via evdev |
-| macOS | Experimental shared supervision, inventory and read-only API | All keyboards or by product name |
-| Windows | Experimental shared supervision, inventory and read-only API | All keyboards together |
+| macOS | Experimental shared mapping, inventory, CLI and API | All keyboards or by product name |
+| Windows | Experimental shared mapping, inventory, CLI and API | All keyboards together |
 
-On macOS and Windows, `connected` means observable, not independently mappable. Use **one external `.kbd`** with an explicit shared
-input. Device-bound validation, editing and adoption still require Linux.
+On macOS and Windows, `connected` means observable, not independently mappable. Use **one active mapping** with an explicit shared input.
 See [desktop setup](docs/desktop-setup.md) and the [porting plan](docs/manager-platform-plan.md).
 
 ## How it works on Linux

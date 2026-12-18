@@ -48,6 +48,12 @@ func (m *manager) setManagedConfigurationEnabled(ctx context.Context, params con
 		m.pruneOperations()
 		return commandResult{result: map[string]Operation{"operation": operation}}
 	}
+	if params.Enabled && host.Features().SharedSupervision {
+		paths, err := m.configurationPaths()
+		if err != nil || len(paths) != 0 {
+			return commandResult{err: &apiError{Code: "conflict", Message: "disable the active shared mapping before enabling another"}}
+		}
+	}
 	configuration.Enabled = params.Enabled
 	configuration.Revision++
 	if err := m.storeManagedConfigurationMetadata(configuration); err != nil {

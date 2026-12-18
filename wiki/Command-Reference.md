@@ -53,13 +53,11 @@ available keyboard. It watches configuration and device directories while
 retaining polling as a fallback. The process runs until `SIGINT` or `SIGTERM`;
 this is the invocation used by the supplied systemd user unit.
 
-On macOS and Windows, experimental shared supervision runs **one external
-`.kbd`**. Use `input (iokit-name)` or `input (iokit-name "Product")` on macOS,
+On macOS and Windows, experimental shared supervision runs **one external or managed mapping**. Use `input (iokit-name)` or `input (iokit-name "Product")` on macOS,
 `input (low-level-hook)` on Windows. Only use a KMonad executable that works
 as your logged-in user. Multiple files conflict; an already running mapping
 keeps its claim. `ps`, `manager get`, `snapshot`, `events`, `config list` and
-`config read` work with shared capture. Device-bound operations return
-`operation_unsupported` (exit 1). Other unsupported platforms exit 2.
+`config read` work with shared capture. Other unsupported platforms exit 2.
 
 ### Options
 
@@ -392,6 +390,16 @@ request, and 2 for invalid command arguments.
 
 ## Validate
 
+For validate, apply and config on macOS and Windows, device_id must explicitly
+select scope:all (every keyboard) or, on macOS, scope:product:NAME (every
+keyboard with the exact product name). A physical ID cannot select a shared
+mapping. Adoption requires the same native input and default output with
+no extra defcfg settings. Example model:
+
+```json
+{"device_id":"scope:all","behavior":"(defsrc a b) (deflayer base b a)"}
+```
+
 ```text
 kmonad-device-manager validate { model MODEL_FILE | file KBD_FILE } [--json]
 kmonad-device-manager validate model MODEL_FILE [--json]
@@ -400,7 +408,7 @@ kmonad-device-manager validate file KBD_FILE [--json]
 
 Ask the running manager to validate one candidate without applying it. `model`
 reads a JSON object containing `device_id` and `behavior`; the manager renders
-the private Linux input target and the platform-owned output. `behavior` must
+the native input target and the platform-owned output. `behavior` must
 contain only KMonad behavior: it cannot declare `defcfg`, `device-file`, or an
 output sink. `file` reads KMonad candidate text directly.
 The manager checks size, device availability and conflicts, validates an

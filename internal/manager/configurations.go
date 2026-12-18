@@ -72,7 +72,9 @@ func (m *manager) refreshExternalRegistry(sources map[string]externalSource, ids
 			source.digest = sha256.Sum256(data)
 		}
 		var device string
-		if source.device != "" {
+		if host.Features().SharedSupervision {
+			device = host.KMonadForms().ScopeID(source.device)
+		} else if source.device != "" {
 			if identity, err := deviceID(source.device); err == nil {
 				if ids == nil {
 					ids = discoveredDeviceIDs()
@@ -316,6 +318,9 @@ func (m *manager) externalConfigurationResource(configuration externalConfigurat
 }
 
 func (m *manager) runtimeForConfiguration(path, deviceID string, enabled bool) RuntimeState {
+	if _, conflict := m.duplicates[path]; conflict && enabled && host.Features().SharedSupervision {
+		return RuntimeState{Phase: RuntimeDuplicate, ReasonCode: ReasonRuntimeDuplicateDevice, Reason: "shared capture conflicts with another configuration"}
+	}
 	if !enabled {
 		return RuntimeState{Phase: RuntimeDisabled, ReasonCode: ReasonConfigurationDisabled, Reason: "configuration is disabled"}
 	}

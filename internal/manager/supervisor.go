@@ -9,6 +9,7 @@ import (
 	"math/rand"
 	"os"
 	"path/filepath"
+	"slices"
 	"sync"
 	"time"
 
@@ -60,6 +61,12 @@ func (m *manager) reconcile(now time.Time) []statusConfig {
 	if shared {
 		for path, state := range m.states {
 			if state.process != nil {
+				if !slices.Contains(configs, path) {
+					// Adoption and managed updates replace the source path.
+					// Release it before starting the validated replacement.
+					m.stopAndDelete(path, stopDeadline)
+					continue
+				}
 				sharedOwner = path
 				break
 			}

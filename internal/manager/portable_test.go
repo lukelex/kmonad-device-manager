@@ -92,6 +92,8 @@ func TestPortableInventoryWithoutService(t *testing.T) {
 
 type syntaxFixture struct{ platform.System }
 
+func (syntaxFixture) Features() platform.Features { return platform.Features{DeviceFile: true} }
+
 func (syntaxFixture) KMonadForms() platform.KMonadForms {
 	return platform.KMonadForms{ExactInput: "unit", SharedInput: "product", Output: "sink"}
 }

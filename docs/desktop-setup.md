@@ -40,3 +40,20 @@ foreground prerequisites. Test a bad edit: the valid running snapshot should
 remain active. Restore valid content and confirm the replacement in `ps`.
 If multiple files exist, resolve the conflict manually. No shared input can
 be adopted as a mapping for one physical keyboard.
+
+## Managed mappings
+
+For validate, apply and config on macOS and Windows, device_id must explicitly
+select scope:all (every keyboard) or, on macOS, scope:product:NAME (every
+keyboard with the exact product name). A physical ID cannot select a shared
+mapping. Adoption requires the same native input and default output with
+no extra defcfg settings. Example model:
+
+```json
+{"device_id":"scope:all","behavior":"(defsrc a b) (deflayer base b a)"}
+```
+
+Save this as `shared.json`. With no other active configuration, run
+`kmonad-device-manager validate model shared.json --json`, then
+`kmonad-device-manager apply shared.json --name Shared --json`. The example
+swaps A and B. Use `config list --json` to find its ID and revision.

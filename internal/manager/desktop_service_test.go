@@ -4,6 +4,7 @@ package manager
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -21,10 +22,10 @@ type sessionFixture struct{ platform.System }
 
 func (sessionFixture) Supported() bool { return false }
 func (sessionFixture) Features() platform.Features {
-	return platform.Features{SharedSupervision: true, Discovery: true}
+	return platform.Features{SharedSupervision: true, Discovery: true, Rendering: true, Adoption: true, Validation: true}
 }
 func (sessionFixture) KMonadForms() platform.KMonadForms {
-	return platform.KMonadForms{SharedInput: "fixture"}
+	return platform.KMonadForms{SharedInput: "fixture", Output: "fixture-sink"}
 }
 func (sessionFixture) DeviceID(path string) (string, error) {
 	if path != "fixture" {
@@ -85,7 +86,7 @@ func TestPortableDesktopService(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	source := fmt.Sprintf("(defcfg input (%s))", host.KMonadForms().SharedInput)
+	source := fmt.Sprintf("(defcfg input (%s) output (%s))", host.KMonadForms().SharedInput, host.KMonadForms().Output)
 	write(source)
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan int, 1)
@@ -127,6 +128,38 @@ func TestPortableDesktopService(t *testing.T) {
 	if _, err := os.Stat(first.LaunchPath); !os.IsNotExist(err) {
 		t.Fatalf("old snapshot: %v", err)
 	}
+	operation := func(method string, params any) Operation {
+		t.Helper()
+		data, apiErr, err := requestManagerAPI(method, params)
+		if err != nil || apiErr != nil {
+			t.Fatalf("%s: %v %v", method, err, apiErr)
+		}
+		var result struct {
+			Operation Operation `json:"operation"`
+		}
+		if err := json.Unmarshal(data, &result); err != nil || result.Operation.State != OperationSucceeded {
+			t.Fatalf("%s: %s %v", method, data, err)
+		}
+		return result.Operation
+	}
+	adopted := operation("configuration.adopt", configurationAdoptParams{ConfigurationID: opaqueExternalConfigurationID(path)})
+	var conflict struct {
+		Operation Operation `json:"operation"`
+	}
+	if data, rejection, err := requestManagerAPI("configuration.create", configurationApplyParams{Name: "Second", Model: ManagedConfigurationModel{DeviceID: "scope:all", Behavior: "(defsrc c)"}}); err != nil || rejection != nil || json.Unmarshal(data, &conflict) != nil || conflict.Operation.ReasonCode != ReasonDeviceConflicting {
+		t.Fatalf("second shared mapping: %s %v %v", data, rejection, err)
+	}
+	next := operation("configuration.update", configurationApplyParams{ConfigurationID: adopted.Resource.ID, ExpectedRevision: &adopted.ConfigurationRevision, Model: ManagedConfigurationModel{DeviceID: "scope:all", Behavior: "(defsrc a)"}})
+	if next.ConfigurationRevision <= adopted.ConfigurationRevision {
+		t.Fatal("managed update did not advance revision")
+	}
+	off := operation("configuration.set_enabled", configurationSetEnabledParams{ConfigurationID: next.Resource.ID, ExpectedRevision: next.ConfigurationRevision})
+	on := operation("configuration.set_enabled", configurationSetEnabledParams{ConfigurationID: next.Resource.ID, ExpectedRevision: off.ConfigurationRevision, Enabled: true})
+	operation("configuration.delete", configurationDeleteParams{ConfigurationID: next.Resource.ID, ExpectedRevision: on.ConfigurationRevision})
+	wait(func(c statusConfig) bool { return c.Name == "shared.kbd" && c.Healthy })
+	if data, err := os.ReadFile(path); err != nil || string(data) != source+"\n; replacement" {
+		t.Fatal("adoption changed external configuration")
+	}
 }
 
 func TestPortableSharedInput(t *testing.T) {
@@ -138,6 +171,22 @@ func TestPortableSharedInput(t *testing.T) {
 	}
 	if got, err := sharedInputFromData([]byte(`(defcfg input (source "a:b"))`), forms); err != nil || got != "source:a:b" {
 		t.Fatalf("got %s %v", got, err)
+	}
+	forms.Output = "sink"
+	for _, id := range []string{"scope:all", `scope:product:USB "keyboard":42`} {
+		header, err := forms.SharedDefcfg(id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		target, err := sharedInputFromData([]byte(header), forms)
+		if err != nil || forms.ScopeID(target) != id {
+			t.Fatalf("lost scope %s: %q %v", id, target, err)
+		}
+	}
+	for _, bad := range []string{"dev_keyboard", "scope:product:", "scope:product:\n", ""} {
+		if _, err := forms.SharedDefcfg(bad); err == nil {
+			t.Fatalf("broadened %q to shared capture", bad)
+		}
 	}
 }
 
