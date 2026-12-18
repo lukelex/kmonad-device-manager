@@ -2,9 +2,9 @@
 
 ## Status
 
-**Not implemented or advertised.** The current Darwin platform descriptor
-truthfully reports unavailable capabilities. This document scopes the native
-backend required before that status can change.
+**Experimental shared capture.** See [desktop setup](../docs/desktop-setup.md)
+for source installation, the optional broker and limitations. The milestones
+below describe the separate per-keyboard release target.
 
 ## Accepted product decisions
 
@@ -119,9 +119,11 @@ Only a successful opaque start authorization can reopen that copy, which is
 checked again for type, size, owner-only mode, and digest before launch.
 Failed broker snapshot handoff aborts its matching start reservation, preventing
 a failed launch from blocking a later valid revision for that configuration.
-Neither is a broker implementation: MAC-002 still requires authenticated IPC,
-the Darwin-specific verified reader handoff, child lifecycle, audit-log
-persistence, and macOS integration coverage.
+`internal/platform/launch_darwin.go` authenticates the local peer against
+the installing UID and console owner. `broker_session.go` binds one shared
+capture lease to that connection and checks the administrator-approved digest
+before dry-run and launch. Revocation restarts the daemon. MAC-002 still
+requires native integration evidence and independent per-device leases.
 
 ### 3. Darwin `platform.System` backend
 

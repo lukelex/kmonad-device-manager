@@ -3,7 +3,8 @@
 package platform
 
 /*
-#cgo LDFLAGS: -framework IOKit -framework CoreFoundation
+#cgo LDFLAGS: -framework IOKit -framework CoreFoundation -framework CoreGraphics
+#include <CoreGraphics/CoreGraphics.h>
 #include <IOKit/IOKitLib.h>
 #include <IOKit/hid/IOHIDManager.h>
 #include <stdlib.h>
@@ -117,6 +118,8 @@ import (
 )
 
 const hidObservation = true
+
+func inputMonitoring() bool { return bool(C.CGPreflightListenEventAccess()) }
 
 func (defaultSystem) KeyboardParent(device KeyboardDevice) USBKeyboardParent {
 	number := C.int(-1)

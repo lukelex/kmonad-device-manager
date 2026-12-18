@@ -12,7 +12,7 @@ func (s defaultSystem) Readiness() []ReadinessCheck {
 	if err != nil {
 		return []ReadinessCheck{{Summary: "Native keyboard discovery failed: " + err.Error()}}
 	}
-	return []ReadinessCheck{{Ready: true, Summary: "Native keyboard inventory available; shared input: " + s.KMonadForms().SharedInput}}
+	return append([]ReadinessCheck{{Ready: true, Summary: "Native keyboard inventory available; shared input: " + s.KMonadForms().SharedInput}}, captureChecks()...)
 }
 
 // A shared source is never a physical device ID. Use one collision domain

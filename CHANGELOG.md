@@ -14,6 +14,8 @@ All notable changes to KMonad Device Manager are documented here.
   or managed mapping. Models must explicitly select `scope:all` or, on macOS,
   `scope:product:NAME`. Physical device IDs never imply shared capture.
 - Per-user macOS LaunchAgent and Windows interactive task installers.
+- Optional macOS LaunchDaemon for KMonad builds requiring root. Only the
+  installing console user can request administrator-approved snapshot digests.
 
 ### Changed
 

@@ -2,8 +2,8 @@
 
 Use Go 1.27+ and an installed KMonad executable. Start with **one** external
 `.kbd` in the directory below. The manager does not convert Linux mappings.
-Test the file with KMonad directly as your logged-in user, then stop that
-instance before starting the manager. A dry run does not test capture or output.
+Check the file with `kmonad --dry-run FILE`. Stop any other instance before
+starting the manager. A dry run does not test capture or output.
 
 | | macOS | Windows |
 | --- | --- | --- |
@@ -22,8 +22,8 @@ macOS uses a LaunchAgent and writes errors to
 `~/Library/Logs/kmonad-device-manager.log`. Follow the
 [KMonad setup instructions](https://github.com/kmonad/kmonad/blob/master/doc/installation.md)
 for Input Monitoring and the matching virtual HID driver and daemon. A KMonad
-build that requires root cannot be launched by this user agent. Do not run the
-manager as root. A product name can match multiple keyboards.
+build that requires root needs the broker below. Keep the manager running
+as your login user. A product name can match multiple keyboards.
 
 Windows uses an interactive, limited-privilege scheduled task in the current
 user's account. The global hook applies to keyboards in that session.
@@ -40,6 +40,42 @@ foreground prerequisites. Test a bad edit: the valid running snapshot should
 remain active. Restore valid content and confirm the replacement in `ps`.
 If multiple files exist, resolve the conflict manually. No shared input can
 be adopted as a mapping for one physical keyboard.
+
+## macOS: KMonad builds requiring root
+
+Upstream documents privileged capture. The experimental broker runs a fixed
+copy of KMonad as root, only for approved file contents and the installing
+console user. Treat the checkout, KMonad binary and its linked libraries, and
+every approved mapping as **root code**. Use a trusted self-contained build.
+Review the entire mapping, including command execution and external references.
+Do not approve user-writable dependencies. This is a source install, not a
+signed/notarized distribution.
+
+```sh
+KMONAD_COMMAND=/absolute/path/to/kmonad ./install-macos-broker.sh install
+file="$HOME/Library/Application Support/kmonad/shared.kbd"
+shasum -a 256 "$file"
+# Substitute the SHA-256 of the reviewed bytes:
+./install-macos-broker.sh approve "$file" REVIEWED_SHA256
+export KMONAD_COMMAND=/private/var/db/kdm-launch/kdm-launch
+./install-macos.sh
+kmonad-device-manager --doctor --json
+```
+
+Grant Input Monitoring to the capture executable as required by macOS.
+Doctor checks the invoking process's permission, not another executable's
+grant. Check `/private/var/log/kdm-launch.log` for broker sessions. The public
+API never runs in the daemon. The adapter requests a digest, never a path or
+command. The daemon verifies the peer, console owner and private copy, then
+dry-runs that copy before launching it. A disconnect releases the lease.
+
+Every edit needs a new approval. For managed mappings the digest covers
+the exact rendered `.kbd`, including `defcfg` and trailing newlines, not the
+JSON model. Prefer an external file when using the broker. Revoke old approvals
+with `./install-macos-broker.sh revoke SHA256` (restarts the daemon). To remove
+the installation run `./install-macos.sh uninstall` followed by
+`./install-macos-broker.sh uninstall`. The latter deletes broker copies and
+approvals. The original files stay in place.
 
 ## Managed mappings
 

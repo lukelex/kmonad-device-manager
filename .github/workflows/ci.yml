@@ -28,7 +28,10 @@ jobs:
           go run ./cmd/kmonad-device-manager devices --tree --json
       - name: Check LaunchAgent installer
         if: runner.os == 'macOS'
-        run: bash -n install-macos.sh
+        run: |
+          bash -n install-macos.sh
+          bash -n install-macos-broker.sh
+          go build ./cmd/kdm-launch
       - name: Check interactive task installer
         if: runner.os == 'Windows'
         shell: pwsh
@@ -121,4 +124,4 @@ jobs:
           sudo apt-get install --yes shellcheck
           systemd-analyze --user verify systemd/kmonad-device-manager.service
           bash -n install.sh uninstall.sh tests/run.sh tests/install.sh tests/systemd-user.sh tests/check-coverage.sh tests/check-release.sh packaging/arch/PKGBUILD
-          shellcheck install.sh uninstall.sh tests/run.sh tests/install.sh tests/systemd-user.sh tests/check-coverage.sh tests/check-release.sh
+          shellcheck install.sh install-macos.sh install-macos-broker.sh uninstall.sh tests/run.sh tests/install.sh tests/systemd-user.sh tests/check-coverage.sh tests/check-release.sh

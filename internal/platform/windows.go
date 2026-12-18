@@ -16,8 +16,7 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-// defaultSystem identifies Windows explicitly while its native backend remains
-// unavailable. Do not set Supported true until a complete Windows backend exists.
+// Shared capture does not imply support for exact physical selectors.
 type defaultSystem struct{ unsupportedSystem }
 
 func (defaultSystem) KMonadForms() KMonadForms {
@@ -25,7 +24,15 @@ func (defaultSystem) KMonadForms() KMonadForms {
 }
 
 func (defaultSystem) Platform() string { return "windows" }
-func (defaultSystem) Backend() string  { return "windows-hook-shared" }
+
+func captureChecks() []ReadinessCheck {
+	var session uint32
+	if windows.ProcessIdToSessionId(windows.GetCurrentProcessId(), &session) != nil || session == 0 {
+		return []ReadinessCheck{{Summary: "Windows hook requires an interactive user session"}}
+	}
+	return []ReadinessCheck{{Ready: true, Summary: "Running outside Windows service session zero"}}
+}
+func (defaultSystem) Backend() string { return "windows-hook-shared" }
 
 func (defaultSystem) PlatformVersion() string {
 	v := windows.RtlGetVersion()
