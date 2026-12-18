@@ -139,6 +139,12 @@ func exerciseDesktopService(t *testing.T, api bool) {
 		root = short
 	}
 	command := filepath.Join(root, "fixture child.exe")
+	cli := filepath.Join(root, "manager client.exe")
+	if exact {
+		if output, err := exec.Command("go", "build", "-o", cli, "../../cmd/kmonad-device-manager").CombinedOutput(); err != nil {
+			t.Fatalf("build CLI: %v: %s", err, output)
+		}
+	}
 	if output, err := exec.Command("go", "build", "-o", command, "./testdata/desktop-child").CombinedOutput(); err != nil {
 		t.Fatalf("%v: %s", err, output)
 	}
@@ -288,6 +294,21 @@ func exerciseDesktopService(t *testing.T, api bool) {
 			if rejection != nil || err != nil || json.Unmarshal(data, &exported) != nil || !strings.Contains(exported.Content, serial.devices[i].CaptureInput) || exported.Digest != "sha256:"+configurationDigest([]byte(exported.Content)) {
 				t.Fatalf("export %d: %s %v %v", i, data, rejection, err)
 			}
+			args := []string{"config", "export", op.Resource.ID, managerRenderedKBDFormat}
+			text, err := exec.Command(cli, args...).CombinedOutput()
+			if err != nil || string(text) != exported.Content {
+				t.Fatalf("text export %d: %s %v", i, text, err)
+			}
+			raw, err := exec.Command(cli, append(args, "--json")...).CombinedOutput()
+			var result configurationExportResult
+			if err != nil || json.Unmarshal(raw, &result) != nil || result != exported {
+				t.Fatalf("JSON export %d: %s %v", i, raw, err)
+			}
+		}
+		bad, err := exec.Command(cli, "config", "export", on.Resource.ID, "portable", "--json").CombinedOutput()
+		var exit *exec.ExitError
+		if !errors.As(err, &exit) || exit.ExitCode() != 2 || !json.Valid(bad) || !strings.Contains(string(bad), "invalid_arguments") {
+			t.Fatalf("invalid export: %s %v", bad, err)
 		}
 		operation("configuration.delete", configurationDeleteParams{ConfigurationID: sibling.Resource.ID, ExpectedRevision: sibling.ConfigurationRevision})
 	}
