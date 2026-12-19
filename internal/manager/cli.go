@@ -207,8 +207,8 @@ var commandHelp = []cliCommandHelp{
 		Summary:     "Preview a manager-owned model or KMonad candidate without applying it.",
 		Description: "Exit 0 on success, 1 on blocked or rejected validation, unsuccessful mutation (including rollback), or runtime error, and 2 on invalid arguments. Completed results remain on stdout. On macOS and Windows, device_id must explicitly select scope:all or (macOS only) scope:product:NAME. Send one candidate to the running manager for bounded, side-effect-free validation. model reads a JSON managed configuration model with device_id and behavior only; file reads KMonad candidate text. The manager resolves the input device and platform-owned output, rejects model behavior that supplies defcfg or device/output forms, validates a private runtime snapshot with KMonad, and never writes the watched configuration directory or changes a running mapping.",
 		Arguments: []cliArgumentHelp{
-			{Name: "MODEL_FILE", Description: "JSON file containing device_id and behavior; used by model."},
-			{Name: "KBD_FILE", Description: "KMonad candidate text file; used by file."},
+			{Name: "MODEL_FILE", Description: "Use - for standard input. JSON file containing device_id and behavior; used by model."},
+			{Name: "KBD_FILE", Description: "Use - for standard input. KMonad candidate text file; used by file."},
 		},
 		Options:    []cliOptionHelp{jsonOptionHelp},
 		JSONOutput: "Returns a validation object with outcome, reason_code, reason, and structured diagnostics. Errors are JSON objects on standard error.",
@@ -223,7 +223,7 @@ var commandHelp = []cliCommandHelp{
 		Summary:     "Transactionally persist and activate a managed configuration model.",
 		Description: "Exit 0 on success, 1 on blocked or rejected validation, unsuccessful mutation (including rollback), or runtime error, and 2 on invalid arguments. Completed results remain on stdout. On macOS and Windows, device_id must explicitly select scope:all or (macOS only) scope:product:NAME. Read a behavior-only managed configuration model and ask the running manager to resolve its private input and platform-owned output, validate it again, persist an immutable manager-owned revision, and activate only that configuration. A new configuration requires --name. Updating a configuration requires both its opaque --id and its current --revision to prevent overwriting a concurrent change. The operation succeeds only after its KMonad process is started, isolated as configured, and passes the manager ownership and health check.",
 		Arguments: []cliArgumentHelp{
-			{Name: "MODEL_FILE", Description: "JSON file containing a managed configuration model with device_id and behavior."},
+			{Name: "MODEL_FILE", Description: "Use - for standard input. JSON file containing a managed configuration model with device_id and behavior."},
 			{Name: "NAME", Description: "Display name for a new managed configuration; required when --id is absent."},
 			{Name: "CONFIGURATION_ID", Description: "Opaque managed configuration ID to update; used with --id."},
 			{Name: "REVISION", Description: "Current positive revision required when updating; used with --revision."},
@@ -248,7 +248,7 @@ var commandHelp = []cliCommandHelp{
 		Summary:     "List or manage configurations while preserving external files as read-only.",
 		Description: "Exit 0 on success, 1 on blocked or rejected validation, unsuccessful mutation (including rollback), or runtime error, and 2 on invalid arguments. Completed results remain on stdout. On macOS and Windows, device_id must explicitly select scope:all or (macOS only) scope:product:NAME. list inventories manager-owned and external configurations without exposing platform paths. Text output from config list includes enabled state, desired and active revisions, and the external content revision when available. read returns only external UTF-8 source text when its content_revision still matches; export returns a manager-rendered, device-bound KMonad artifact for a managed revision, never a portable profile. Both use the same-user API and do not change supervision. External .kbd files remain read-only unless adopt can losslessly represent their native input configuration. Adoption rejects a stale content revision and never rewrites the source file, requires its bytes to remain unchanged until activation, and hands supervision to a newly persisted managed configuration only after validation. create and update use the transactional apply pipeline, including fresh validation and rollback after failed activation. enable retains the configuration for automatic reconnect recovery; disable stops only its KMonad process while retaining its immutable revision; delete stops it and removes its manager-owned revisions. Updates and lifecycle changes require the current revision, returned as configuration_revision by the prior operation. A manager-owned revision changed outside the manager is shown as failed and cannot be silently overwritten.",
 		Arguments: []cliArgumentHelp{
-			{Name: "MODEL_FILE", Description: "JSON file containing a managed configuration model with device_id and behavior; used by create and update."},
+			{Name: "MODEL_FILE", Description: "Use - for standard input. JSON file containing a managed configuration model with device_id and behavior; used by create and update."},
 			{Name: "NAME", Description: "Display name required by create and optional on update."},
 			{Name: "CONFIGURATION_ID", Description: "Opaque managed configuration ID returned by create; required by update, enable, disable, and delete."},
 			{Name: "EXTERNAL_CONFIGURATION_ID", Description: "Opaque external configuration ID from list; required by adopt."},

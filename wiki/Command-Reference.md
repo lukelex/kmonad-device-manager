@@ -44,6 +44,8 @@ it occurs. Errors requested as JSON are objects with `error.code` and
 
 ## Global output option
 
+Use - for MODEL_FILE or KBD_FILE to read bounded standard input, e.g. kmonad-device-manager validate model - --json.
+
 | Option | Description |
 |---|---|
 | `--json` | Emit machine-readable JSON. In service mode this selects one JSON log object per line. Every one-shot command emits one JSON document; JSON errors are written to standard error. |
@@ -796,8 +798,8 @@ kmonad-device-manager device probe dev_0123 102nd --timeout 10
 
 Exit 0 on success, 1 on blocked or rejected validation, unsuccessful mutation (including rollback), or runtime error, and 2 on invalid arguments. Completed results remain on stdout. On macOS and Windows, device_id must explicitly select scope:all or (macOS only) scope:product:NAME. Send one candidate to the running manager for bounded, side-effect-free validation. model reads a JSON managed configuration model with device_id and behavior only; file reads KMonad candidate text. The manager resolves the input device and platform-owned output, rejects model behavior that supplies defcfg or device/output forms, validates a private runtime snapshot with KMonad, and never writes the watched configuration directory or changes a running mapping.
 
-- `MODEL_FILE`: JSON file containing device_id and behavior; used by model.
-- `KBD_FILE`: KMonad candidate text file; used by file.
+- `MODEL_FILE`: Use - for standard input. JSON file containing device_id and behavior; used by model.
+- `KBD_FILE`: Use - for standard input. KMonad candidate text file; used by file.
 - `--json`: Emit machine-readable JSON. Service mode emits one JSON object per log line; all one-shot commands emit one JSON document.
 
 Returns a validation object with outcome, reason_code, reason, and structured diagnostics. Errors are JSON objects on standard error.

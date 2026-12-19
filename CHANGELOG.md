@@ -6,6 +6,8 @@ All notable changes to KMonad Device Manager are documented here.
 
 ### Added
 
+- Read candidate models and KMonad text from bounded standard input with `-`.
+
 - Resource-first commands include `device list`, `device identify`, `device scan`, `device probe`, `config validate`, `doctor`, `status`, `completion`, and `version`.
 
 - Use `help COMMAND [ACTION]` or append `--help` for contextual text or JSON help.

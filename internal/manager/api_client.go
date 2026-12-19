@@ -405,7 +405,7 @@ func validateCLI(arguments []string, jsonOutput bool) int {
 	if limit <= 0 {
 		limit = defaultMaxConfigBytes
 	}
-	data, err := readFileLimited(arguments[1], limit)
+	data, err := readCandidate(arguments[1], limit)
 	if err != nil {
 		writeCLIError(os.Stderr, jsonOutput, "candidate_unreadable", err.Error())
 		return 1
@@ -456,7 +456,7 @@ func applyCLI(arguments []string, jsonOutput bool, key ...string) int {
 	if limit <= 0 {
 		limit = defaultMaxConfigBytes
 	}
-	data, err := readFileLimited(arguments[0], limit)
+	data, err := readCandidate(arguments[0], limit)
 	if err != nil {
 		writeCLIError(os.Stderr, jsonOutput, "candidate_unreadable", err.Error())
 		return 1
@@ -675,7 +675,7 @@ func readManagedModelCLI(path string, jsonOutput bool) (ManagedConfigurationMode
 	if limit <= 0 {
 		limit = defaultMaxConfigBytes
 	}
-	data, err := readFileLimited(path, limit)
+	data, err := readCandidate(path, limit)
 	if err != nil {
 		writeCLIError(os.Stderr, jsonOutput, "candidate_unreadable", err.Error())
 		return ManagedConfigurationModel{}, 1
@@ -743,4 +743,18 @@ func clientFailed(jsonOutput bool, failure *apiError, err error) bool {
 		writeCLIError(os.Stderr, false, failure.Code, failure.Message)
 	}
 	return true
+}
+
+func readCandidate(path string, limit int64) ([]byte, error) {
+	if path != "-" {
+		return readFileLimited(path, limit)
+	}
+	return readCandidateStream(os.Stdin, limit)
+}
+func readCandidateStream(r io.Reader, limit int64) ([]byte, error) {
+	data, err := io.ReadAll(io.LimitReader(r, limit+1))
+	if int64(len(data)) > limit {
+		return nil, fmt.Errorf("configuration exceeds %d-byte limit", limit)
+	}
+	return data, err
 }

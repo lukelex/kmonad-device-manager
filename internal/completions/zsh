@@ -10,9 +10,9 @@ case "$words[2]" in
   events) candidates=(--after --help --json --server subscribe) ;;
   identify) candidates=(--help --json --timeout cancel start status) ;;
   inputscan) candidates=(--help --json --timeout cancel get probe status) ;;
-  validate) candidates=(--help --json file model) ;;
-  apply) candidates=(--help --id --idempotency-key --json --name --revision) ;;
-  config) candidates=(--help --idempotency-key --json --name adopt create delete disable enable export file list model read update validate) ;;
+  validate) candidates=(- --help --json file model) ;;
+  apply) candidates=(- --help --id --idempotency-key --json --name --revision) ;;
+  config) candidates=(- --help --idempotency-key --json --name adopt create delete disable enable export file list model read update validate) ;;
   --completion) candidates=(--completion --help --json bash fish zsh) ;;
   --version) candidates=(--help --json --version) ;;
   --help) candidates=(--help --json) ;;

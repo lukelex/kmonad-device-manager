@@ -28,3 +28,11 @@ func TestResourceCatalog(t *testing.T) {
 		}
 	}
 }
+func TestCatalogInputLimit(t *testing.T) {
+	for _, data := range []string{"abcd", "abcde"} {
+		got, err := readCandidateStream(strings.NewReader(data), 4)
+		if (err == nil) != (len(data) == 4) || err == nil && string(got) != data {
+			t.Fatalf("%q %v", got, err)
+		}
+	}
+}

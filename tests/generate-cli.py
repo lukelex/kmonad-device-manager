@@ -48,6 +48,8 @@ for cmd in commands:
     words = choices.setdefault(root, set())
     words.update(re.findall(r'(?:^|[{|] )([a-z]+)\b', usage.split(' ', 2)[-1]))
     words.update(re.findall(r'--[a-z-]+', usage))
+    if 'MODEL_FILE' in usage or 'KBD_FILE' in usage:
+        words.add('-')
     words.add('--help')
 
 md = replace(md, '## Command index\n', '## Global output option', '\n'+'\n'.join(rows)+'\n\n')
@@ -72,10 +74,10 @@ for root, values in choices.items():
     bash.append(f'    {root}) words="{opts}" ;;')
     zsh.append(f'  {root}) candidates=({opts}) ;;')
     for word in sorted(values):
-        option = '-l '+word[2:] if word.startswith('--') else '-a '+word
+        option = '-l '+word[2:] if word.startswith('--') else "-a '-'" if word == '-' else '-a '+word
         fish.append(f"complete -c kmonad-device-manager -n '__fish_seen_subcommand_from {root}' {option}")
 for word in roots.split():
-    option = '-l '+word[2:] if word.startswith('--') else '-s h' if word == '-h' else '-a '+word
+    option = '-l '+word[2:] if word.startswith('--') else '-s h' if word == '-h' else "-a '-'" if word == '-' else '-a '+word
     fish.append(f"complete -c kmonad-device-manager -n '__fish_use_subcommand' {option}")
 bash.extend([f'    *) words="{roots}" ;;', '  esac',
              '  COMPREPLY=( $(compgen -W "$words" -- "${COMP_WORDS[COMP_CWORD]}") )',
