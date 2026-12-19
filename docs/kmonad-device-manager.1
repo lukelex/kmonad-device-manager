@@ -24,7 +24,7 @@ kmonad-device-manager \- supervise one KMonad process per configured keyboard
 .RI [ --json ]
 .br
 .B kmonad-device-manager events subscribe
-.RI [ --after " EVENT_ID ] [ --server " SERVER_ID ] [ --json ]
+.RI [ --after " EVENT_ID --server " SERVER_ID ] [ --json ]
 .br
 .B kmonad-device-manager identify start
 .I DEVICE_ID
@@ -340,9 +340,10 @@ The command exits 0 after a successful manager response, 1 if the manager is
 unavailable or rejects the request, and 2 for invalid arguments.
 .SS EVENTS
 .B kmonad-device-manager events subscribe
-.RI [ --after " EVENT_ID ] [ --server " SERVER_ID ] [ --json ]
+.RI [ --after " EVENT_ID --server " SERVER_ID ] [ --json ]
 .PP
-Stream ordered public state-transition events from the running manager. With
+Stream ordered public state-transition events from the running manager.
+Supply both cursor options to resume or omit both for live events only. With
 \fB--after\fR, retained events newer than \fBEVENT_ID\fR are replayed before
 live events. Pair a resumed cursor with the snapshot
 \fBevent_cursor.server_id\fR using \fB--server\fR; a manager restart,

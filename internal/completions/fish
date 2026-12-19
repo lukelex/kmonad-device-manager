@@ -18,3 +18,6 @@ complete -c kmonad-device-manager -f -a config -d 'List or manage configurations
 complete -c kmonad-device-manager -n '__fish_seen_subcommand_from config' -f -a 'list read export create update enable disable delete adopt' -d 'Configuration action'
 complete -c kmonad-device-manager -n '__fish_seen_subcommand_from devices' -l tree -d 'Show keyboard interface tree'
 complete -c kmonad-device-manager -n '__fish_seen_subcommand_from adopt; and test (count (commandline -opc)) -ge 5' -l name -x -d 'Display name for the inspected revision'
+complete -c kmonad-device-manager -n '__fish_seen_subcommand_from events' -f -a subscribe -d 'Stream manager events'
+complete -c kmonad-device-manager -n '__fish_seen_subcommand_from subscribe' -l after -x -d 'Event ID paired with --server'
+complete -c kmonad-device-manager -n '__fish_seen_subcommand_from subscribe' -l server -x -d 'Server ID paired with --after'

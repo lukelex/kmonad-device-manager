@@ -4,6 +4,10 @@ _kmonad_device_manager() {
   previous="${COMP_WORDS[COMP_CWORD - 1]}"
 
   case "$previous" in
+    events)
+      COMPREPLY=( $(compgen -W 'subscribe' -- "$current") )
+      return
+      ;;
     devices)
       COMPREPLY=( $(compgen -W '--tree --json' -- "$current") )
       return
@@ -13,6 +17,13 @@ _kmonad_device_manager() {
       return
       ;;
   esac
+
+  if [[ "${COMP_WORDS[1]}" == events && "${COMP_WORDS[2]}" == subscribe ]]; then
+    COMPREPLY=()
+    case "$previous" in --server|--after) return ;; esac
+    COMPREPLY=( $(compgen -W '--after --server --json' -- "$current") )
+    return
+  fi
 
   if [[ "${COMP_WORDS[1]}" == "config" ]]; then
     if [[ "${COMP_WORDS[2]}" == adopt ]]; then

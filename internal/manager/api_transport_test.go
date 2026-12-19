@@ -272,7 +272,13 @@ func TestAPIServerReplaysOrderedEvents(t *testing.T) {
 	if response := readAPIResponse(t, reader); response.Error != nil {
 		t.Fatalf("hello failed: %#v", response)
 	}
-	writeAPIRequest(t, connection, `{"type":"request","id":"events","method":"events.subscribe","params":{"after_event_id":0}}`)
+	for _, params := range []string{`{"after_event_id":0}`, `{"after_server_id":"srv_one"}`, `{"after_server_id":""}`, `{"after_event_id":null,"after_server_id":null}`, `{"after_event_id":0,"after_server_id":" "}`} {
+		writeAPIRequest(t, connection, `{"type":"request","id":"partial","method":"events.subscribe","params":`+params+`}`)
+		if reply := readAPIResponse(t, reader); reply.Error == nil || reply.Error.Code != "invalid_request" {
+			t.Fatalf("accepted partial cursor %s: %#v", params, reply)
+		}
+	}
+	writeAPIRequest(t, connection, `{"type":"request","id":"events","method":"events.subscribe","params":{"after_event_id":0,"after_server_id":"`+server.serverID+`"}}`)
 	if response := readAPIResponse(t, reader); response.ID != "events" || response.Error != nil {
 		t.Fatalf("event subscription failed: %#v", response)
 	}

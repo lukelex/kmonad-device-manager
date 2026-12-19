@@ -138,11 +138,13 @@ var commandHelp = []cliCommandHelp{
 	},
 	{
 		Name:        "events",
-		Invocation:  "kmonad-device-manager events subscribe [--after EVENT_ID] [--server SERVER_ID] [--json]",
+		Invocation:  "kmonad-device-manager events subscribe [--after EVENT_ID --server SERVER_ID] [--json]",
 		Summary:     "Stream ordered public manager state-transition events.",
-		Description: "Subscribe to the running manager's ordered event stream. --after replays retained events strictly newer than EVENT_ID before live events. Pair it with the server_id from snapshot event_cursor using --server so a manager restart cannot silently reuse a cursor. If the server changed, history expired, the cursor is invalid, or the client falls behind, the manager emits manager.resync_required and ends the stream; fetch snapshot and subscribe again. The stream never controls or blocks reconciliation.",
+		Description: "Subscribe to the running manager's ordered event stream. Supply both --after and --server or omit both for live events. Exit 0 on stream close or resync, 1 on request failure, 2 on invalid arguments. --after replays retained events strictly newer than EVENT_ID before live events. Pair it with the server_id from snapshot event_cursor using --server so a manager restart cannot silently reuse a cursor. If the server changed, history expired, the cursor is invalid, or the client falls behind, the manager emits manager.resync_required and ends the stream; fetch snapshot and subscribe again. The stream never controls or blocks reconciliation.",
 		Arguments: []cliArgumentHelp{{
 			Name: "EVENT_ID", Description: "Optional non-negative opaque event sequence from a prior stream; used with --after.",
+		}, {
+			Name: "SERVER_ID", Description: "Manager instance from the same snapshot event_cursor; required with --after.",
 		}},
 		Options: []cliOptionHelp{
 			jsonOptionHelp,
@@ -352,7 +354,7 @@ func helpDocument() cliHelpDocument {
 			"kmonad-device-manager devices [--tree] [--json]",
 			"kmonad-device-manager manager get [--json]",
 			"kmonad-device-manager snapshot [--json]",
-			"kmonad-device-manager events subscribe [--after EVENT_ID] [--server SERVER_ID] [--json]",
+			"kmonad-device-manager events subscribe [--after EVENT_ID --server SERVER_ID] [--json]",
 			"kmonad-device-manager identify start DEVICE_ID [--timeout SECONDS] [--json]",
 			"kmonad-device-manager identify status OPERATION_ID [--json]",
 			"kmonad-device-manager identify cancel OPERATION_ID [--json]",

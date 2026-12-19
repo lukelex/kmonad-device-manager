@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"strings"
 	"sync"
 	"time"
 
@@ -309,12 +310,12 @@ func serveAPIClient(serverContext context.Context, connection platform.APIConnec
 				return
 			}
 			if request.Method == "events.subscribe" {
-				var params eventsSubscribeParams
-				if err := json.Unmarshal(request.Params, &params); err != nil {
-					_ = writer.error(request.ID, apiError{Code: "invalid_request", Message: "invalid events.subscribe parameters"})
+				params, err := parseEventCursor(request.Params)
+				if err != nil {
+					_ = writer.error(request.ID, apiError{Code: "invalid_request", Message: err.Error()})
 					return
 				}
-				if params.AfterEventID != nil && params.AfterServerID != "" && params.AfterServerID != serverID {
+				if params.AfterEventID != nil && params.AfterServerID != serverID {
 					params.forceResync = true
 				}
 				result := owner.submitCommand(requestContext, func(_ context.Context, m *manager) commandResult {
@@ -457,6 +458,27 @@ func serveAPIClient(serverContext context.Context, connection platform.APIConnec
 			_ = writer.result(request.ID, result.result)
 		}(request)
 	}
+}
+
+func parseEventCursor(raw json.RawMessage) (eventsSubscribeParams, error) {
+	// Only omission of both fields means live-only. Explicit null must not
+	// silently turn a replay request into a live subscription.
+	var cursor struct {
+		Event  json.RawMessage `json:"after_event_id"`
+		Server json.RawMessage `json:"after_server_id"`
+	}
+	var params eventsSubscribeParams
+	if err := json.Unmarshal(raw, &cursor); err != nil {
+		return params, fmt.Errorf("invalid events.subscribe parameters")
+	}
+	if cursor.Event == nil && cursor.Server == nil {
+		return params, nil
+	}
+	if json.Unmarshal(cursor.Event, &params.AfterEventID) != nil || params.AfterEventID == nil ||
+		json.Unmarshal(cursor.Server, &params.AfterServerID) != nil || strings.TrimSpace(params.AfterServerID) == "" {
+		return params, fmt.Errorf("resuming events requires both after_event_id and a non-empty after_server_id")
+	}
+	return params, nil
 }
 
 func parseConfigurationApplyParams(method string, raw json.RawMessage) (configurationApplyParams, *apiError) {

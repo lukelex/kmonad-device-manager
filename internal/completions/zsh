@@ -1,6 +1,10 @@
 #compdef kmonad-device-manager
 
 _kmonad-device-manager() {
+  if [[ $words[2] == events ]]; then
+    _arguments '2:action:(subscribe)' '--after[event ID paired with --server]:event ID:' '--server[server ID paired with --after]:server ID:' '--json[emit JSON]'
+    return
+  fi
   if [[ $words[2] == config && $words[3] == adopt ]]; then
     _arguments '3:external configuration ID:' '4:content revision from config list:' '--name[display name]:name:' '--idempotency-key[reuse a durable mutation key]:key:' '--json[emit JSON]'
     return

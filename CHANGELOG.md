@@ -44,6 +44,8 @@ All notable changes to KMonad Device Manager are documented here.
 
 ### Changed
 
+- Resuming events requires both `--after` and `--server` (API: `after_event_id` and `after_server_id`). Omit both to follow live events.
+
 - `config adopt ID CONTENT_REVISION` and `configuration.adopt` now require the external revision from inventory to prevent adopting unseen edits.
 
 - `validate`, `apply`, and configuration mutations now exit 1 for unsuccessful outcomes while preserving structured results on stdout.

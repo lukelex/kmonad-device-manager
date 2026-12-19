@@ -1506,6 +1506,17 @@ func TestEnvironmentValue(t *testing.T) {
 	}
 }
 
+func TestEventResumeRequiresBothCursorFields(t *testing.T) {
+	for _, args := range [][]string{{"--after", "0"}, {"--server", "srv_one"}} {
+		if code := eventsCLI(append([]string{"subscribe"}, args...), true); code != 2 {
+			t.Fatalf("partial cursor %v returned %d", args, code)
+		}
+	}
+	if params, err := parseEventCursor(json.RawMessage(`{}`)); err != nil || params.AfterEventID != nil {
+		t.Fatalf("live-only subscription: %#v %v", params, err)
+	}
+}
+
 func TestParseCLIInvocationAcceptsJSONForEveryPosition(t *testing.T) {
 	tests := []struct {
 		arguments []string
@@ -1572,6 +1583,9 @@ func TestPublicCommandDocumentationSurfacesStayIndexed(t *testing.T) {
 		}
 	}
 	for name, data := range map[string][]byte{"GitHub Wiki": wiki, "man page": manual} {
+		if !bytes.Contains(data, []byte("events subscribe --after 42 --server srv_0123")) {
+			t.Errorf("%s is missing the complete replay cursor example", name)
+		}
 		if !bytes.Contains(data, []byte("config adopt cfg_0123 12345")) {
 			t.Errorf("%s is missing the revision-bound adoption example", name)
 		}

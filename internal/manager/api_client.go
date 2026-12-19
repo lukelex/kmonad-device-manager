@@ -91,7 +91,7 @@ func eventsCLI(arguments []string, jsonOutput bool) int {
 			}
 			params.AfterEventID = &after
 		case "--server":
-			if params.AfterServerID != "" || arguments[index+1] == "" {
+			if params.AfterServerID != "" || strings.TrimSpace(arguments[index+1]) == "" {
 				writeCLIError(os.Stderr, jsonOutput, "invalid_arguments", "--server requires one server ID")
 				return 2
 			}
@@ -100,6 +100,10 @@ func eventsCLI(arguments []string, jsonOutput bool) int {
 			writeCLIError(os.Stderr, jsonOutput, "invalid_arguments", "events accepts only --after EVENT_ID and --server SERVER_ID")
 			return 2
 		}
+	}
+	if (params.AfterEventID != nil) != (params.AfterServerID != "") {
+		writeCLIError(os.Stderr, jsonOutput, "invalid_arguments", "--after and --server must be supplied together")
+		return 2
 	}
 	session, apiErr, err := openManagerSession()
 	if err != nil {

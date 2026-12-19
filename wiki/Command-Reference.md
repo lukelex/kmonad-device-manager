@@ -22,7 +22,7 @@ it occurs. Errors requested as JSON are objects with `error.code` and
 | [devices](#devices) | `kmonad-device-manager devices [--tree] [--json]` | List keyboards or inspect their USB interface trees. |
 | [manager](#manager) | `kmonad-device-manager manager get [--json]` | Read public manager metadata and capabilities. |
 | [snapshot](#snapshot) | `kmonad-device-manager snapshot [--json]` | Read authoritative public manager state. |
-| [events](#events) | `kmonad-device-manager events subscribe [--after EVENT_ID] [--server SERVER_ID] [--json]` | Stream ordered public manager events. |
+| [events](#events) | `kmonad-device-manager events subscribe [--after EVENT_ID --server SERVER_ID] [--json]` | Stream ordered public manager events. |
 | [identify](#identify) | `kmonad-device-manager identify {start DEVICE_ID [--timeout SECONDS]\|status OPERATION_ID\|cancel OPERATION_ID} [--json]` | Run, inspect, or cancel a keypress identification session. |
 | [inputscan](#inputscan) | `kmonad-device-manager inputscan {get DEVICE_ID\|probe DEVICE_ID TOKEN [--timeout SECONDS]\|status OPERATION_ID\|cancel OPERATION_ID} [--json]` | Scan a device's key capabilities or probe one named key. |
 | [validate](#validate) | `kmonad-device-manager validate {model MODEL_FILE\|file KBD_FILE} [--json]` | Preview one candidate without applying it. |
@@ -241,10 +241,11 @@ unavailable or rejects the request, and 2 for invalid arguments.
 ## Events
 
 ```text
-kmonad-device-manager events subscribe [--after EVENT_ID] [--server SERVER_ID] [--json]
+kmonad-device-manager events subscribe [--after EVENT_ID --server SERVER_ID] [--json]
 ```
 
-Stream ordered public state-transition events from the running manager. With
+Stream ordered public state-transition events from the running manager.
+Supply both cursor options to resume or omit both for live events only. With
 `--after`, retained events newer than `EVENT_ID` are replayed before live
 events. Pair a resumed cursor with the snapshot `event_cursor.server_id` using
 `--server`; a manager restart, expired/future cursor, or slow client produces

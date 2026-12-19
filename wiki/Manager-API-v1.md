@@ -895,8 +895,10 @@ manager state, devices, configurations, retained operations, diagnostics, and
 health. Snapshot diagnostics are derived by the reconciliation owner from the
 same public device, configuration, and manager-health state; they never require
 a client or an API request to keep supervision running.
-`events.subscribe` accepts optional `after_event_id` and `after_server_id` from
-the latest snapshot cursor:
+`events.subscribe` accepts `{}` for live events only. To resume, send both
+`after_event_id` (a non-negative integer) and `after_server_id` (a nonblank
+string) from the same snapshot cursor. Partial or null cursors return
+`invalid_request`. Example:
 
 ```json
 {"after_event_id":42,"after_server_id":"srv_01J..."}
