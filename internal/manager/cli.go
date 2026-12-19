@@ -1,3 +1,4 @@
+//go:generate python3 ../../tests/generate-cli.py
 package manager
 
 import (
@@ -24,6 +25,7 @@ type cliArgumentHelp struct {
 }
 
 type cliCommandHelp struct {
+	Generated   bool              `json:"generated,omitempty"`
 	Name        string            `json:"name"`
 	Invocation  string            `json:"invocation"`
 	Summary     string            `json:"summary"`
@@ -48,7 +50,7 @@ var jsonOptionHelp = cliOptionHelp{
 	Description: "Emit machine-readable JSON. Service mode emits one JSON object per log line; all one-shot commands emit one JSON document.",
 }
 
-var commandHelp = []cliCommandHelp{
+var commandHelp = buildCatalog([]cliCommandHelp{
 	{
 		Name:        "service",
 		Invocation:  "kmonad-device-manager [--json]",
@@ -138,11 +140,13 @@ var commandHelp = []cliCommandHelp{
 	},
 	{
 		Name:        "events",
-		Invocation:  "kmonad-device-manager events subscribe [--after EVENT_ID] [--server SERVER_ID] [--json]",
+		Invocation:  "kmonad-device-manager events subscribe [--after EVENT_ID --server SERVER_ID] [--json]",
 		Summary:     "Stream ordered public manager state-transition events.",
-		Description: "Subscribe to the running manager's ordered event stream. --after replays retained events strictly newer than EVENT_ID before live events. Pair it with the server_id from snapshot event_cursor using --server so a manager restart cannot silently reuse a cursor. If the server changed, history expired, the cursor is invalid, or the client falls behind, the manager emits manager.resync_required and ends the stream; fetch snapshot and subscribe again. The stream never controls or blocks reconciliation.",
+		Description: "Subscribe to the running manager's ordered event stream. Supply both --after and --server or omit both for live events. Exit 0 on stream close or resync, 1 on request failure, 2 on invalid arguments. --after replays retained events strictly newer than EVENT_ID before live events. Pair it with the server_id from snapshot event_cursor using --server so a manager restart cannot silently reuse a cursor. If the server changed, history expired, the cursor is invalid, or the client falls behind, the manager emits manager.resync_required and ends the stream; fetch snapshot and subscribe again. The stream never controls or blocks reconciliation.",
 		Arguments: []cliArgumentHelp{{
 			Name: "EVENT_ID", Description: "Optional non-negative opaque event sequence from a prior stream; used with --after.",
+		}, {
+			Name: "SERVER_ID", Description: "Manager instance from the same snapshot event_cursor; required with --after.",
 		}},
 		Options: []cliOptionHelp{
 			jsonOptionHelp,
@@ -201,10 +205,10 @@ var commandHelp = []cliCommandHelp{
 		Name:        "validate",
 		Invocation:  "kmonad-device-manager validate { model MODEL_FILE | file KBD_FILE } [--json]",
 		Summary:     "Preview a manager-owned model or KMonad candidate without applying it.",
-		Description: "On macOS and Windows, device_id must explicitly select scope:all or (macOS only) scope:product:NAME. Send one candidate to the running manager for bounded, side-effect-free validation. model reads a JSON managed configuration model with device_id and behavior only; file reads KMonad candidate text. The manager resolves the input device and platform-owned output, rejects model behavior that supplies defcfg or device/output forms, validates a private runtime snapshot with KMonad, and never writes the watched configuration directory or changes a running mapping.",
+		Description: "Exit 0 on success, 1 on blocked or rejected validation, unsuccessful mutation (including rollback), or runtime error, and 2 on invalid arguments. Completed results remain on stdout. On macOS and Windows, device_id must explicitly select scope:all or (macOS only) scope:product:NAME. Send one candidate to the running manager for bounded, side-effect-free validation. model reads a JSON managed configuration model with device_id and behavior only; file reads KMonad candidate text. The manager resolves the input device and platform-owned output, rejects model behavior that supplies defcfg or device/output forms, validates a private runtime snapshot with KMonad, and never writes the watched configuration directory or changes a running mapping.",
 		Arguments: []cliArgumentHelp{
-			{Name: "MODEL_FILE", Description: "JSON file containing device_id and behavior; used by model."},
-			{Name: "KBD_FILE", Description: "KMonad candidate text file; used by file."},
+			{Name: "MODEL_FILE", Description: "Use - for standard input. JSON file containing device_id and behavior; used by model."},
+			{Name: "KBD_FILE", Description: "Use - for standard input. KMonad candidate text file; used by file."},
 		},
 		Options:    []cliOptionHelp{jsonOptionHelp},
 		JSONOutput: "Returns a validation object with outcome, reason_code, reason, and structured diagnostics. Errors are JSON objects on standard error.",
@@ -217,9 +221,9 @@ var commandHelp = []cliCommandHelp{
 		Name:        "apply",
 		Invocation:  "kmonad-device-manager apply MODEL_FILE [--name NAME] [--id CONFIGURATION_ID --revision REVISION] [--idempotency-key KEY] [--json]",
 		Summary:     "Transactionally persist and activate a managed configuration model.",
-		Description: "On macOS and Windows, device_id must explicitly select scope:all or (macOS only) scope:product:NAME. Read a behavior-only managed configuration model and ask the running manager to resolve its private input and platform-owned output, validate it again, persist an immutable manager-owned revision, and activate only that configuration. A new configuration requires --name. Updating a configuration requires both its opaque --id and its current --revision to prevent overwriting a concurrent change. The operation succeeds only after its KMonad process is started, isolated as configured, and passes the manager ownership and health check.",
+		Description: "Apply is shorthand for config create or config update. Retry with the original command to preserve the idempotency key binding. Exit 0 on success, 1 on blocked or rejected validation, unsuccessful mutation (including rollback), or runtime error, and 2 on invalid arguments. Completed results remain on stdout. On macOS and Windows, device_id must explicitly select scope:all or (macOS only) scope:product:NAME. Read a behavior-only managed configuration model and ask the running manager to resolve its private input and platform-owned output, validate it again, persist an immutable manager-owned revision, and activate only that configuration. A new configuration requires --name. Updating a configuration requires both its opaque --id and its current --revision to prevent overwriting a concurrent change. The operation succeeds only after its KMonad process is started, isolated as configured, and passes the manager ownership and health check.",
 		Arguments: []cliArgumentHelp{
-			{Name: "MODEL_FILE", Description: "JSON file containing a managed configuration model with device_id and behavior."},
+			{Name: "MODEL_FILE", Description: "Use - for standard input. JSON file containing a managed configuration model with device_id and behavior."},
 			{Name: "NAME", Description: "Display name for a new managed configuration; required when --id is absent."},
 			{Name: "CONFIGURATION_ID", Description: "Opaque managed configuration ID to update; used with --id."},
 			{Name: "REVISION", Description: "Current positive revision required when updating; used with --revision."},
@@ -240,15 +244,15 @@ var commandHelp = []cliCommandHelp{
 	},
 	{
 		Name:        "config",
-		Invocation:  "kmonad-device-manager config { list | read EXTERNAL_CONFIGURATION_ID CONTENT_REVISION | export CONFIGURATION_ID manager_rendered_kbd | create MODEL_FILE --name NAME | update CONFIGURATION_ID REVISION MODEL_FILE [--name NAME] | enable CONFIGURATION_ID REVISION | disable CONFIGURATION_ID REVISION | delete CONFIGURATION_ID REVISION | adopt EXTERNAL_CONFIGURATION_ID [--name NAME] } [--idempotency-key KEY] [--json]",
+		Invocation:  "kmonad-device-manager config { list | read EXTERNAL_CONFIGURATION_ID CONTENT_REVISION | export CONFIGURATION_ID manager_rendered_kbd | create MODEL_FILE --name NAME | update CONFIGURATION_ID REVISION MODEL_FILE [--name NAME] | enable CONFIGURATION_ID REVISION | disable CONFIGURATION_ID REVISION | delete CONFIGURATION_ID REVISION | adopt EXTERNAL_CONFIGURATION_ID CONTENT_REVISION [--name NAME] } [--idempotency-key KEY] [--json]",
 		Summary:     "List or manage configurations while preserving external files as read-only.",
-		Description: "On macOS and Windows, device_id must explicitly select scope:all or (macOS only) scope:product:NAME. list inventories manager-owned and external configurations without exposing platform paths. read returns only external UTF-8 source text when its content_revision still matches; export returns a manager-rendered, device-bound KMonad artifact for a managed revision, never a portable profile. Both use the same-user API and do not change supervision. External .kbd files remain read-only unless adopt can losslessly represent their native input configuration. Adoption never rewrites the source file, requires its bytes to remain unchanged until activation, and hands supervision to a newly persisted managed configuration only after validation. create and update use the transactional apply pipeline, including fresh validation and rollback after failed activation. enable retains the configuration for automatic reconnect recovery; disable stops only its KMonad process while retaining its immutable revision; delete stops it and removes its manager-owned revisions. Updates and lifecycle changes require the current revision, returned as configuration_revision by the prior operation. A manager-owned revision changed outside the manager is shown as failed and cannot be silently overwritten.",
+		Description: "Exit 0 on success, 1 on blocked or rejected validation, unsuccessful mutation (including rollback), or runtime error, and 2 on invalid arguments. Completed results remain on stdout. On macOS and Windows, device_id must explicitly select scope:all or (macOS only) scope:product:NAME. list inventories manager-owned and external configurations without exposing platform paths. Text output from config list includes enabled state, desired and active revisions, and the external content revision when available. read returns only external UTF-8 source text when its content_revision still matches; export returns a manager-rendered, device-bound KMonad artifact for a managed revision, never a portable profile. Both use the same-user API and do not change supervision. External .kbd files remain read-only unless adopt can losslessly represent their native input configuration. Adoption rejects a stale content revision and never rewrites the source file, requires its bytes to remain unchanged until activation, and hands supervision to a newly persisted managed configuration only after validation. create and update use the transactional apply pipeline, including fresh validation and rollback after failed activation. enable retains the configuration for automatic reconnect recovery; disable stops only its KMonad process while retaining its immutable revision; delete stops it and removes its manager-owned revisions. Updates and lifecycle changes require the current revision, returned as configuration_revision by the prior operation. A manager-owned revision changed outside the manager is shown as failed and cannot be silently overwritten.",
 		Arguments: []cliArgumentHelp{
-			{Name: "MODEL_FILE", Description: "JSON file containing a managed configuration model with device_id and behavior; used by create and update."},
+			{Name: "MODEL_FILE", Description: "Use - for standard input. JSON file containing a managed configuration model with device_id and behavior; used by create and update."},
 			{Name: "NAME", Description: "Display name required by create and optional on update."},
 			{Name: "CONFIGURATION_ID", Description: "Opaque managed configuration ID returned by create; required by update, enable, disable, and delete."},
 			{Name: "EXTERNAL_CONFIGURATION_ID", Description: "Opaque external configuration ID from list; required by adopt."},
-			{Name: "CONTENT_REVISION", Description: "Positive content_revision token from list required by read; rejects changed external source."},
+			{Name: "CONTENT_REVISION", Description: "Positive content_revision token from list required by read and adopt; rejects changed external source."},
 			{Name: "manager_rendered_kbd", Description: "Only supported export format; the result is bound to this manager and its selected keyboard."},
 			{Name: "REVISION", Description: "Current positive configuration revision required by update, enable, disable, and delete."},
 		},
@@ -262,7 +266,7 @@ var commandHelp = []cliCommandHelp{
 			"kmonad-device-manager config list --json",
 			"kmonad-device-manager config read cfg_external 12345 --json",
 			"kmonad-device-manager config export cfg_managed manager_rendered_kbd --json",
-			"kmonad-device-manager config adopt cfg_0123 --name 'Imported keyboard' --json",
+			"kmonad-device-manager config adopt cfg_0123 12345 --name 'Imported keyboard' --json",
 			"kmonad-device-manager config create laptop.json --name 'Laptop keyboard' --json",
 			"kmonad-device-manager config update cfg_0123 1 laptop.json --json",
 			"kmonad-device-manager config disable cfg_0123 2 --json",
@@ -313,7 +317,7 @@ var commandHelp = []cliCommandHelp{
 			"kmonad-device-manager --help --json",
 		},
 	},
-}
+})
 
 func parseCLIInvocation(arguments []string) (cliInvocation, error) {
 	invocation := cliInvocation{args: make([]string, 0, len(arguments))}
@@ -340,33 +344,19 @@ func parseCLIInvocation(arguments []string) (cliInvocation, error) {
 	return invocation, nil
 }
 
+func commandUsage(commands []cliCommandHelp) []string {
+	usage := make([]string, len(commands))
+	for i, c := range commands {
+		usage[i] = c.Invocation
+	}
+	return usage
+}
+
 func helpDocument() cliHelpDocument {
 	return cliHelpDocument{
-		Program: "kmonad-device-manager",
-		Summary: "Supervise one KMonad process per connected configured keyboard.",
-		Usage: []string{
-			"kmonad-device-manager [--json]",
-			"kmonad-device-manager --doctor [--json]",
-			"kmonad-device-manager --status [--json]",
-			"kmonad-device-manager ps [--json]",
-			"kmonad-device-manager devices [--tree] [--json]",
-			"kmonad-device-manager manager get [--json]",
-			"kmonad-device-manager snapshot [--json]",
-			"kmonad-device-manager events subscribe [--after EVENT_ID] [--server SERVER_ID] [--json]",
-			"kmonad-device-manager identify start DEVICE_ID [--timeout SECONDS] [--json]",
-			"kmonad-device-manager identify status OPERATION_ID [--json]",
-			"kmonad-device-manager identify cancel OPERATION_ID [--json]",
-			"kmonad-device-manager inputscan get DEVICE_ID [--json]",
-			"kmonad-device-manager inputscan probe DEVICE_ID TOKEN [--timeout SECONDS] [--json]",
-			"kmonad-device-manager inputscan status OPERATION_ID [--json]",
-			"kmonad-device-manager inputscan cancel OPERATION_ID [--json]",
-			"kmonad-device-manager validate { model MODEL_FILE | file KBD_FILE } [--json]",
-			"kmonad-device-manager apply MODEL_FILE [--name NAME] [--id CONFIGURATION_ID --revision REVISION] [--idempotency-key KEY] [--json]",
-			"kmonad-device-manager config { list | read EXTERNAL_CONFIGURATION_ID CONTENT_REVISION | export CONFIGURATION_ID manager_rendered_kbd | create MODEL_FILE --name NAME | update CONFIGURATION_ID REVISION MODEL_FILE [--name NAME] | enable CONFIGURATION_ID REVISION | disable CONFIGURATION_ID REVISION | delete CONFIGURATION_ID REVISION | adopt EXTERNAL_CONFIGURATION_ID [--name NAME] } [--idempotency-key KEY] [--json]",
-			"kmonad-device-manager --completion SHELL [--json]",
-			"kmonad-device-manager --version [--json]",
-			"kmonad-device-manager {-h|--help} [--json]",
-		},
+		Program:  "kmonad-device-manager",
+		Summary:  "Supervise one KMonad process per connected configured keyboard.",
+		Usage:    commandUsage(commandHelp),
 		Commands: commandHelp,
 		ExitStatus: []cliOptionHelp{
 			{Syntax: "0", Description: "The command succeeded; for doctor, no required check failed."},
@@ -380,7 +370,10 @@ func helpDocument() cliHelpDocument {
 }
 
 func writeHelp(writer io.Writer, jsonOutput bool) error {
-	document := helpDocument()
+	return renderHelp(writer, jsonOutput, helpDocument())
+}
+
+func renderHelp(writer io.Writer, jsonOutput bool, document cliHelpDocument) error {
 	if jsonOutput {
 		encoder := json.NewEncoder(writer)
 		encoder.SetIndent("", "  ")

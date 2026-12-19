@@ -16,11 +16,24 @@ func Run(ctx context.Context, arguments []string, buildVersion string) int {
 		writeCLIError(os.Stderr, containsJSONOption(arguments), "invalid_arguments", err.Error())
 		return 2
 	}
-	if invocation.idempotencyKey != "" && !(len(invocation.args) > 0 && (invocation.args[0] == "apply" || (len(invocation.args) > 1 && invocation.args[0] == "config" && (invocation.args[1] == "create" || invocation.args[1] == "update" || invocation.args[1] == "enable" || invocation.args[1] == "disable" || invocation.args[1] == "delete" || invocation.args[1] == "adopt")))) {
+	if invocation.idempotencyKey != "" && !(len(invocation.args) > 0 && (invocation.args[0] == "apply" || (len(invocation.args) > 1 && invocation.args[0] == "config" && (invocation.args[1] == "create" || invocation.args[1] == "update" || invocation.args[1] == "enable" || invocation.args[1] == "disable" || invocation.args[1] == "delete" || invocation.args[1] == "adopt" || invocation.args[1] == "rollback")))) {
 		writeCLIError(os.Stderr, invocation.jsonOutput, "invalid_arguments", "--idempotency-key is only available for configuration mutations")
 		return 2
 	}
 
+	// Resolve help before translating resource-first commands.
+	args := invocation.args
+	if len(args) > 0 && args[0] == "help" {
+		return contextualHelp(args[1:], invocation.jsonOutput)
+	}
+	if len(args) > 1 && (args[len(args)-1] == "--help" || args[len(args)-1] == "-h") {
+		return contextualHelp(args[:len(args)-1], invocation.jsonOutput)
+	}
+	wait := len(args) > 2 && args[0] == "device" && (args[1] == "identify" || args[1] == "probe") && args[len(args)-1] == "--wait"
+	if wait {
+		args = args[:len(args)-1]
+	}
+	invocation.args = expandResource(args)
 	switch {
 	case len(invocation.args) == 1 && invocation.args[0] == "--doctor":
 		return doctor(loadSettings(), invocation.jsonOutput)
@@ -41,16 +54,22 @@ func Run(ctx context.Context, arguments []string, buildVersion string) int {
 		return showDevices(invocation.jsonOutput)
 	case len(invocation.args) == 2 && invocation.args[0] == "devices" && invocation.args[1] == "--tree":
 		return showDeviceTree(invocation.jsonOutput)
+	case len(args) > 1 && (args[0] == "device" || args[0] == "config") && args[1] == "get":
+		return getResourceCLI(args, invocation.jsonOutput)
 	case len(invocation.args) >= 1 && invocation.args[0] == "snapshot":
 		return snapshotCLI(invocation.args[1:], invocation.jsonOutput)
 	case len(invocation.args) >= 1 && invocation.args[0] == "manager":
 		return managerCLI(invocation.args[1:], invocation.jsonOutput)
+	case len(args) == 1 && args[0] == "watch":
+		return watchCLI(ctx, invocation.jsonOutput)
 	case len(invocation.args) >= 1 && invocation.args[0] == "events":
-		return eventsCLI(invocation.args[1:], invocation.jsonOutput)
+		return eventsCLI(ctx, invocation.args[1:], invocation.jsonOutput)
+	case len(invocation.args) > 0 && invocation.args[0] == "operation":
+		return operationCLI(ctx, invocation.args[1:], invocation.jsonOutput)
 	case len(invocation.args) >= 1 && invocation.args[0] == "identify":
-		return identifyCLI(invocation.args[1:], invocation.jsonOutput)
+		return identifyCLI(ctx, wait, invocation.args[1:], invocation.jsonOutput)
 	case len(invocation.args) >= 1 && invocation.args[0] == "inputscan":
-		return inputScanCLI(invocation.args[1:], invocation.jsonOutput)
+		return inputScanCLI(ctx, wait, invocation.args[1:], invocation.jsonOutput)
 	case len(invocation.args) >= 1 && invocation.args[0] == "validate":
 		return validateCLI(invocation.args[1:], invocation.jsonOutput)
 	case len(invocation.args) >= 1 && invocation.args[0] == "apply":

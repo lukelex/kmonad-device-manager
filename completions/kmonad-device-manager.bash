@@ -1,30 +1,31 @@
 _kmonad_device_manager() {
-  local current previous
-  current="${COMP_WORDS[COMP_CWORD]}"
-  previous="${COMP_WORDS[COMP_CWORD - 1]}"
-
-  case "$previous" in
-    devices)
-      COMPREPLY=( $(compgen -W '--tree --json' -- "$current") )
-      return
-      ;;
-    --completion)
-      COMPREPLY=( $(compgen -W 'bash zsh fish' -- "$current") )
-      return
-      ;;
+  local words
+  case "${COMP_WORDS[1]}" in
+    --doctor) words="--doctor --help --json" ;;
+    --status) words="--help --json --status" ;;
+    ps) words="--help --json" ;;
+    devices) words="--help --json --tree" ;;
+    manager) words="--help --json get" ;;
+    snapshot) words="--help --json" ;;
+    events) words="--after --cursor --help --json --server subscribe" ;;
+    identify) words="--help --json --timeout cancel start status" ;;
+    inputscan) words="--help --json --timeout cancel get probe status" ;;
+    validate) words="- --help --json file model" ;;
+    apply) words="- --help --id --idempotency-key --json --name --revision" ;;
+    config) words="- --help --idempotency-key --json --name --revision --to adopt create delete diff disable enable export file get history list model read rollback update validate" ;;
+    --completion) words="--completion --help --json bash fish zsh" ;;
+    --version) words="--help --json --version" ;;
+    --help) words="--help --json" ;;
+    help) words="--help --json" ;;
+    doctor) words="--help --json" ;;
+    status) words="--help --json" ;;
+    version) words="--help --json" ;;
+    completion) words="--help --json bash fish zsh" ;;
+    device) words="--help --json --timeout --tree --wait get identify list probe scan" ;;
+    operation) words="--help --json --timeout cancel get list wait" ;;
+    watch) words="--help --json" ;;
+    *) words="--completion --doctor --help --json --status --version -h apply completion config device devices doctor events help identify inputscan manager operation ps snapshot status validate version watch" ;;
   esac
-
-  if [[ "${COMP_WORDS[1]}" == "config" ]]; then
-    COMPREPLY=( $(compgen -W 'list read export create update enable disable delete adopt --idempotency-key' -- "$current") )
-    return
-  fi
-
-  if [[ "${COMP_WORDS[1]}" == "inputscan" ]]; then
-    COMPREPLY=( $(compgen -W 'get probe status cancel' -- "$current") )
-    return
-  fi
-
-  COMPREPLY=( $(compgen -W '--doctor --help -h --completion --version --status --json --idempotency-key ps devices manager snapshot events identify inputscan validate apply config' -- "$current") )
+  COMPREPLY=( $(compgen -W "$words" -- "${COMP_WORDS[COMP_CWORD]}") )
 }
-
-complete -F _kmonad_device_manager kmonad-device-manager
+complete -o default -F _kmonad_device_manager kmonad-device-manager

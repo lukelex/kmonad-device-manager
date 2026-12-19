@@ -58,7 +58,7 @@ func (m *manager) externalConfigurationContent(params configurationContentParams
 		return commandResult{err: &apiError{Code: "not_found", Message: "external configuration does not exist"}}
 	}
 	if entry.ContentRevision != params.ExpectedRevision {
-		return commandResult{err: &apiError{Code: "stale_revision", Message: "external configuration content changed; refresh the inventory"}}
+		return commandResult{err: staleRevision(entry.ID, params.ExpectedRevision, entry.ContentRevision)}
 	}
 	content, err := externalContentReader(entry.Path, m.configurationByteLimit())
 	if err != nil {

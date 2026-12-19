@@ -6,6 +6,36 @@ All notable changes to KMonad Device Manager are documented here.
 
 ### Added
 
+- Published a generated JSON Schema for v1 request, response and event frames and method-specific parameters and results.
+
+- Wait for terminal outcomes with `operation wait` or `--wait` on device identification and probes.
+
+- `watch` emits authoritative snapshots and live events and reconnects after disconnects or replay gaps.
+
+- Resume event streams with a single opaque `--cursor` from a snapshot or event.
+
+- Restore retained managed models through validated `config rollback` and `configuration.rollback`.
+
+- `config history` and `configuration.history` report committed model revisions and health confirmations. History begins with the first update after upgrade.
+
+- `config diff ID MODEL_FILE` compares editable model fields without mutation.
+
+- Retrieve an editable model with `config model ID` or `configuration.model.get`.
+
+- Inspect one device or configuration with `device get` or `config get` and corresponding API methods.
+
+- `operation list`, `operation get` and `operation cancel` manage retained operations across identification and input probes.
+
+- API and CLI JSON failures expose retry guidance and revision conflict details.
+
+- `config` accepts `--revision REVISION` after the ID (after the model file for update).
+
+- Read candidate models and KMonad text from bounded standard input with `-`.
+
+- Resource-first commands include `device list`, `device identify`, `device scan`, `device probe`, `config validate`, `doctor`, `status`, `completion`, and `version`.
+
+- Use `help COMMAND [ACTION]` or append `--help` for contextual text or JSON help.
+
 - Unsigned desktop archives include a native manager and per-user installer.
   A development Homebrew formula builds the macOS command from source.
 
@@ -31,6 +61,12 @@ All notable changes to KMonad Device Manager are documented here.
 
 ### Fixed
 
+- Bound CLI connection and response waits, keeping established event streams open.
+
+- CLI requests and event subscriptions verify the negotiated version and response ID.
+
+- `configuration.set_enabled` rejects missing or null `enabled` instead of disabling the mapping.
+
 - A rejected serial edit no longer blocks another keyboard's crash recovery
   or reconnect. Desktop claim checks respect the configuration count limit.
 - Serial lab builds reject zero vendor or product IDs in external selectors,
@@ -39,6 +75,16 @@ All notable changes to KMonad Device Manager are documented here.
   written. Broker activation requires acknowledgement of the approved launch.
 
 ### Changed
+
+- `apply` shares configuration create and update parsing and output, retaining the original retry method.
+
+- When not using a token, resuming events requires both `--after` and `--server` (API: `after_event_id` and `after_server_id`). Omit both to follow live events.
+
+- `config adopt ID CONTENT_REVISION` and `configuration.adopt` now require the external revision from inventory to prevent adopting unseen edits.
+
+- `validate`, `apply`, and configuration mutations now exit 1 for unsuccessful outcomes while preserving structured results on stdout.
+
+- Text output from config list includes enabled state, desired and active revisions, and the external content revision when available.
 
 - Process isolation failures now use `resource_attach_failed` and
   `resource_cleanup_failed` log events instead of the `cgroup_` equivalents.

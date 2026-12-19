@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"strings"
 	"sync"
 	"time"
 
@@ -62,9 +63,22 @@ type apiRequest struct {
 	IdempotencyKey string          `json:"idempotency_key,omitempty"`
 }
 
+type revisionConflict struct {
+	Expected uint64 `json:"expected_revision"`
+	Current  uint64 `json:"current_revision"`
+}
+
+func staleRevision(id string, expected, current uint64) *apiError {
+	return &apiError{Code: "stale_revision", Message: "configuration changed; refresh the inventory", Resource: &ResourceRef{Kind: ResourceConfiguration, ID: id}, Details: &revisionConflict{expected, current}, Remediation: "Inspect the latest revision before submitting a new request with a fresh key."}
+}
+
 type apiError struct {
-	Code    string `json:"code"`
-	Message string `json:"message"`
+	Retryable   bool              `json:"retryable"`
+	Remediation string            `json:"remediation,omitempty"`
+	Resource    *ResourceRef      `json:"resource,omitempty"`
+	Details     *revisionConflict `json:"details,omitempty"`
+	Code        string            `json:"code"`
+	Message     string            `json:"message"`
 }
 
 type apiResponse struct {
@@ -75,6 +89,7 @@ type apiResponse struct {
 }
 
 type apiResponseWriter struct {
+	serverID   string
 	connection platform.APIConnection
 	mu         sync.Mutex
 }
@@ -191,7 +206,7 @@ func serveAPIClient(serverContext context.Context, connection platform.APIConnec
 	clientContext, cancel := context.WithCancel(serverContext)
 	defer cancel()
 	reader := bufio.NewReaderSize(connection, apiFrameLimit+1)
-	writer := apiResponseWriter{connection: connection}
+	writer := apiResponseWriter{connection: connection, serverID: serverID}
 	helloComplete := false
 	inFlight := make(map[string]struct{})
 	var inFlightMu sync.Mutex
@@ -274,7 +289,7 @@ func serveAPIClient(serverContext context.Context, connection platform.APIConnec
 				_ = writer.result(request.ID, result.result)
 				return
 			}
-			if request.Method == "configuration.apply" || request.Method == "configuration.create" || request.Method == "configuration.update" {
+			if kind := apiMethods[request.Method].mutation; kind == OperationApply || kind == OperationRollback {
 				params, apiErr := parseConfigurationApplyParams(request.Method, request.Params)
 				if apiErr != nil {
 					_ = writer.error(request.ID, *apiErr)
@@ -293,8 +308,8 @@ func serveAPIClient(serverContext context.Context, connection platform.APIConnec
 			}
 			if request.Method == "configuration.adopt" {
 				var params configurationAdoptParams
-				if err := json.Unmarshal(request.Params, &params); err != nil || params.ConfigurationID == "" {
-					_ = writer.error(request.ID, apiError{Code: "invalid_request", Message: "configuration.adopt requires configuration_id"})
+				if err := json.Unmarshal(request.Params, &params); err != nil || params.ConfigurationID == "" || params.ExpectedRevision == 0 {
+					_ = writer.error(request.ID, apiError{Code: "invalid_request", Message: "configuration.adopt requires configuration_id and positive expected_revision"})
 					return
 				}
 				result := runIdempotentMutation(requestContext, owner, request, func(mutationContext context.Context, operationID string) commandResult {
@@ -309,12 +324,12 @@ func serveAPIClient(serverContext context.Context, connection platform.APIConnec
 				return
 			}
 			if request.Method == "events.subscribe" {
-				var params eventsSubscribeParams
-				if err := json.Unmarshal(request.Params, &params); err != nil {
-					_ = writer.error(request.ID, apiError{Code: "invalid_request", Message: "invalid events.subscribe parameters"})
+				params, err := parseEventCursor(request.Params)
+				if err != nil {
+					_ = writer.error(request.ID, apiError{Code: "invalid_request", Message: err.Error()})
 					return
 				}
-				if params.AfterEventID != nil && params.AfterServerID != "" && params.AfterServerID != serverID {
+				if params.AfterEventID != nil && params.AfterServerID != serverID {
 					params.forceResync = true
 				}
 				result := owner.submitCommand(requestContext, func(_ context.Context, m *manager) commandResult {
@@ -335,16 +350,24 @@ func serveAPIClient(serverContext context.Context, connection platform.APIConnec
 				go forwardEventSubscription(clientContext, owner, &writer, subscription)
 				return
 			}
-			if request.Method == "configuration.set_enabled" || request.Method == "configuration.delete" {
+			if apiMethods[request.Method].mutation == OperationLifecycle {
+				var enable configurationSetEnabledParams
+				if request.Method == "configuration.set_enabled" {
+					wire := struct {
+						*configurationSetEnabledParams
+						Enabled *bool `json:"enabled"`
+					}{configurationSetEnabledParams: &enable}
+					if err := json.Unmarshal(request.Params, &wire); err != nil || wire.Enabled == nil {
+						_ = writer.error(request.ID, apiError{Code: "invalid_request", Message: "configuration.set_enabled requires a boolean enabled"})
+						return
+					}
+					enable.Enabled = *wire.Enabled
+				}
 				result := runIdempotentMutation(requestContext, owner, request, func(mutationContext context.Context, operationID string) commandResult {
 					return owner.submitCommand(mutationContext, func(commandContext context.Context, m *manager) commandResult {
 						if request.Method == "configuration.set_enabled" {
-							var params configurationSetEnabledParams
-							if err := json.Unmarshal(request.Params, &params); err != nil {
-								return commandResult{err: &apiError{Code: "invalid_request", Message: "invalid configuration.set_enabled parameters"}}
-							}
-							params.operationID = operationID
-							return m.setManagedConfigurationEnabled(commandContext, params)
+							enable.operationID = operationID
+							return m.setManagedConfigurationEnabled(commandContext, enable)
 						}
 						var params configurationDeleteParams
 						if err := json.Unmarshal(request.Params, &params); err != nil {
@@ -367,6 +390,8 @@ func serveAPIClient(serverContext context.Context, connection platform.APIConnec
 					return commandResult{result: m.managerInfo(), followUp: noFollowUp}
 				case "snapshot.get":
 					return commandResult{result: m.snapshot(), followUp: noFollowUp}
+				case "device.get", "configuration.get", "configuration.model.get", "configuration.history":
+					return m.getResource(request.Method, request.Params)
 				case "device.list":
 					m.refreshDevices()
 					return commandResult{result: deviceListResult{Devices: m.deviceList()}}
@@ -416,10 +441,18 @@ func serveAPIClient(serverContext context.Context, connection platform.APIConnec
 						return commandResult{err: &apiError{Code: "invalid_request", Message: "operation_id is required"}}
 					}
 					return m.cancelProbeOperation(params.OperationID)
-				case "operation.get":
+				case "operation.list":
+					return commandResult{result: map[string][]Operation{"operations": m.operationList()}, followUp: noFollowUp}
+				case "operation.get", "operation.cancel":
 					var params identifyCancelParams
 					if err := json.Unmarshal(request.Params, &params); err != nil || params.OperationID == "" {
 						return commandResult{err: &apiError{Code: "invalid_request", Message: "operation_id is required"}}
+					}
+					if request.Method == "operation.cancel" {
+						if m.operations[params.OperationID].Kind == OperationProbe {
+							return m.cancelProbeOperation(params.OperationID)
+						}
+						return m.cancelIdentificationOperation(params.OperationID)
 					}
 					result := m.identificationOperation(params.OperationID)
 					result.followUp = noFollowUp
@@ -438,11 +471,13 @@ func serveAPIClient(serverContext context.Context, connection platform.APIConnec
 					info.ManagerVersion = managerVersion
 					info.ServerID = serverID
 					info.EventCursor.ServerID = serverID
+					info.EventCursor.Cursor = resumeToken(serverID, info.EventCursor.EventID)
 					result.result = info
 				}
 			case "snapshot.get":
 				if snapshot, ok := result.result.(Snapshot); ok {
 					snapshot.EventCursor.ServerID = serverID
+					snapshot.EventCursor.Cursor = resumeToken(serverID, snapshot.EventCursor.EventID)
 					result.result = snapshot
 				}
 			}
@@ -451,7 +486,43 @@ func serveAPIClient(serverContext context.Context, connection platform.APIConnec
 	}
 }
 
+func parseEventCursor(raw json.RawMessage) (eventsSubscribeParams, error) {
+	// Only omission of both fields means live-only. Explicit null must not
+	// silently turn a replay request into a live subscription.
+	var cursor struct {
+		Token  json.RawMessage `json:"cursor"`
+		Event  json.RawMessage `json:"after_event_id"`
+		Server json.RawMessage `json:"after_server_id"`
+	}
+	var params eventsSubscribeParams
+	if err := json.Unmarshal(raw, &cursor); err != nil {
+		return params, fmt.Errorf("invalid events.subscribe parameters")
+	}
+	if cursor.Token != nil {
+		var token string
+		if cursor.Event != nil || cursor.Server != nil || json.Unmarshal(cursor.Token, &token) != nil {
+			return params, fmt.Errorf("cursor must be supplied alone")
+		}
+		return decodeCursor(token)
+	}
+	if cursor.Event == nil && cursor.Server == nil {
+		return params, nil
+	}
+	if json.Unmarshal(cursor.Event, &params.AfterEventID) != nil || params.AfterEventID == nil ||
+		json.Unmarshal(cursor.Server, &params.AfterServerID) != nil || strings.TrimSpace(params.AfterServerID) == "" {
+		return params, fmt.Errorf("resuming events requires both after_event_id and a non-empty after_server_id")
+	}
+	return params, nil
+}
+
 func parseConfigurationApplyParams(method string, raw json.RawMessage) (configurationApplyParams, *apiError) {
+	if method == "configuration.rollback" {
+		var r rollbackParams
+		if json.Unmarshal(raw, &r) != nil || r.ConfigurationID == "" || r.ExpectedRevision == 0 || r.TargetRevision == 0 {
+			return configurationApplyParams{}, &apiError{Code: "invalid_request", Message: "configuration_id, positive expected_revision and target_revision are required"}
+		}
+		return configurationApplyParams{ConfigurationID: r.ConfigurationID, ExpectedRevision: &r.ExpectedRevision, operationKind: OperationRollback, rollbackTarget: r.TargetRevision}, nil
+	}
 	var params configurationApplyParams
 	if err := json.Unmarshal(raw, &params); err != nil {
 		return configurationApplyParams{}, &apiError{Code: "invalid_request", Message: "invalid " + method + " parameters"}
@@ -553,23 +624,33 @@ func handleSessionHello(request apiRequest, writer *apiResponseWriter, serverID,
 	return &apiError{Code: "unsupported_version", Message: "no supported API version was offered"}
 }
 
-func apiMethodSupport(method string, features platform.Features) (known, shared bool) {
-	switch method {
-	case "validation.preview":
-		return true, features.Validation
-	case "configuration.apply", "configuration.create", "configuration.update", "configuration.set_enabled", "configuration.delete", "configuration.export":
-		return true, features.Rendering
-	case "configuration.adopt":
-		return true, features.Adoption
-	case "device.identify.start", "device.identify.cancel":
-		return true, features.Identification
-	case "device.inputscan.get", "device.inputscan.probe", "device.inputscan.cancel":
-		return true, features.InputScan
-	case "manager.get", "snapshot.get", "device.list", "configuration.list", "configuration.content.get", "events.subscribe", "operation.get":
-		return true, true
-	default:
-		return false, false
+// A non-empty mutation kind requires a durable idempotency key. Feature
+// predicates apply only to shared capture backends.
+type apiMethod struct {
+	available func(platform.Features) bool
+	mutation  OperationKind
+}
+
+var apiMethods = func() map[string]apiMethod {
+	render := func(f platform.Features) bool { return f.Rendering }
+	identify := func(f platform.Features) bool { return f.Identification }
+	scan := func(f platform.Features) bool { return f.InputScan }
+	return map[string]apiMethod{
+		"manager.get": {}, "snapshot.get": {}, "events.subscribe": {}, "operation.get": {}, "operation.list": {}, "operation.cancel": {},
+		"device.get": {}, "configuration.get": {}, "device.list": {}, "configuration.list": {}, "configuration.content.get": {},
+		"configuration.rollback": {render, OperationRollback}, "configuration.history": {available: render}, "configuration.model.get": {available: render}, "configuration.export": {available: render},
+		"configuration.apply": {render, OperationApply}, "configuration.create": {render, OperationApply}, "configuration.update": {render, OperationApply},
+		"configuration.set_enabled": {render, OperationLifecycle}, "configuration.delete": {render, OperationLifecycle},
+		"configuration.adopt":   {func(f platform.Features) bool { return f.Adoption }, OperationAdopt},
+		"validation.preview":    {available: func(f platform.Features) bool { return f.Validation }},
+		"device.identify.start": {available: identify}, "device.identify.cancel": {available: identify},
+		"device.inputscan.get": {available: scan}, "device.inputscan.probe": {available: scan}, "device.inputscan.cancel": {available: scan},
 	}
+}()
+
+func apiMethodSupport(method string, features platform.Features) (known, shared bool) {
+	entry, known := apiMethods[method]
+	return known, known && (entry.available == nil || entry.available(features))
 }
 
 func writeAPIResult(writer *apiResponseWriter, id string, result any) *apiError {
@@ -584,10 +665,20 @@ func (writer *apiResponseWriter) result(id string, result any) error {
 }
 
 func (writer *apiResponseWriter) error(id string, apiErr apiError) error {
+	switch apiErr.Code {
+	case "temporary_unavailable", "resource_exhausted", "deadline_exceeded":
+		apiErr.Retryable = true
+		apiErr.Remediation = "Check manager status before retrying. Reuse the same key for a durable mutation."
+	case "not_found":
+		apiErr.Remediation = "Refresh the inventory and check the resource ID."
+	}
 	return writer.write(apiResponse{Type: "response", ID: id, Error: &apiErr})
 }
 
 func (writer *apiResponseWriter) event(event Event) error {
+	if event.Type != EventManagerResyncRequired {
+		event.Cursor = resumeToken(writer.serverID, event.EventID)
+	}
 	return writer.writeValue(struct {
 		Type string `json:"type"`
 		Event

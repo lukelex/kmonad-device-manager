@@ -13,6 +13,7 @@ type configurationApplyParams struct {
 	Name             string                    `json:"name,omitempty"`
 	Model            ManagedConfigurationModel `json:"model"`
 	ExpectedRevision *uint64                   `json:"expected_revision,omitempty"`
+	rollbackTarget   uint64
 	adoptExternalID  string
 	operationKind    OperationKind
 	operationID      string
@@ -57,7 +58,14 @@ func (m *manager) prepareManagedApply(ctx context.Context, params configurationA
 	} else if params.ExpectedRevision == nil {
 		return commandResult{err: &apiError{Code: "invalid_request", Message: "expected_revision is required when updating a configuration"}}
 	} else if *params.ExpectedRevision != configuration.Revision {
-		return commandResult{err: &apiError{Code: "stale_revision", Message: "managed configuration changed; refresh it before applying"}}
+		return commandResult{err: staleRevision(configuration.ID, *params.ExpectedRevision, configuration.Revision)}
+	}
+	if params.operationKind == OperationRollback {
+		model, failure := m.archivedModel(configuration, params.rollbackTarget)
+		if failure != nil {
+			return commandResult{err: failure}
+		}
+		params.Model = model
 	}
 	if exists {
 		prior := configuration
@@ -213,6 +221,15 @@ func (m *manager) finishManagedApply(ctx context.Context, preparation managedApp
 	}
 	if current = m.checkCandidateInputForClaims(content, allowedClaims...); current.Outcome != ValidationValid {
 		return m.finishApplyValidation(operation, current)
+	}
+	if previous := preparation.previous; previous != nil {
+		current, ok := m.managedConfigs[previous.ID]
+		if !ok || current.Revision != previous.Revision || !m.managedConfigurationIntact(current) {
+			return m.finishApplyValidation(operation, validationBlocked(ReasonConfigurationChanged, "configuration changed during validation", "Refresh the inventory and retry.", nil))
+		}
+		if err := m.archiveModel(current, &preparation.configuration); err != nil {
+			return m.finishApplyValidation(operation, validationBlocked(ReasonDependencyUnavailable, "cannot archive previous model", "Check manager storage.", nil))
+		}
 	}
 	if err := m.storeManagedConfiguration(preparation.configuration, content); err != nil {
 		return m.finishApplyValidation(operation, validationBlocked(ReasonDependencyUnavailable, "cannot persist the managed configuration", "Check manager state-directory access, then retry.", nil))

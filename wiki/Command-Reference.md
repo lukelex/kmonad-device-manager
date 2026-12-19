@@ -16,23 +16,53 @@ it occurs. Errors requested as JSON are objects with `error.code` and
 | Command | Invocation | Purpose |
 |---|---|---|
 | [service](#service) | `kmonad-device-manager [--json]` | Run the foreground manager service. |
-| [doctor](#doctor) | `kmonad-device-manager --doctor [--json]` | Check system readiness and configured keyboards. |
-| [status](#status) | `kmonad-device-manager --status [--json]` | Read the authoritative manager status snapshot. |
-| [ps](#ps) | `kmonad-device-manager ps [--json]` | Use the process-list-style status alias. |
-| [devices](#devices) | `kmonad-device-manager devices [--tree] [--json]` | List keyboards or inspect their USB interface trees. |
-| [manager](#manager) | `kmonad-device-manager manager get [--json]` | Read public manager metadata and capabilities. |
-| [snapshot](#snapshot) | `kmonad-device-manager snapshot [--json]` | Read authoritative public manager state. |
-| [events](#events) | `kmonad-device-manager events subscribe [--after EVENT_ID] [--server SERVER_ID] [--json]` | Stream ordered public manager events. |
-| [identify](#identify) | `kmonad-device-manager identify {start DEVICE_ID [--timeout SECONDS]\|status OPERATION_ID\|cancel OPERATION_ID} [--json]` | Run, inspect, or cancel a keypress identification session. |
-| [inputscan](#inputscan) | `kmonad-device-manager inputscan {get DEVICE_ID\|probe DEVICE_ID TOKEN [--timeout SECONDS]\|status OPERATION_ID\|cancel OPERATION_ID} [--json]` | Scan a device's key capabilities or probe one named key. |
-| [validate](#validate) | `kmonad-device-manager validate {model MODEL_FILE\|file KBD_FILE} [--json]` | Preview one candidate without applying it. |
-| [apply](#apply) | `kmonad-device-manager apply MODEL_FILE [--name NAME] [--id CONFIGURATION_ID --revision REVISION] [--idempotency-key KEY] [--json]` | Transactionally persist and activate one managed configuration. |
-| [config](#config) | `kmonad-device-manager config { list | read EXTERNAL_CONFIGURATION_ID CONTENT_REVISION | export CONFIGURATION_ID manager_rendered_kbd | create MODEL_FILE --name NAME | update CONFIGURATION_ID REVISION MODEL_FILE [--name NAME] | enable CONFIGURATION_ID REVISION | disable CONFIGURATION_ID REVISION | delete CONFIGURATION_ID REVISION | adopt EXTERNAL_CONFIGURATION_ID [--name NAME] } [--idempotency-key KEY] [--json]` | List, read, export, or manage configurations. |
+| [doctor](#doctor) | `kmonad-device-manager --doctor [--json]` | Check whether the system is ready to run configured keyboards. |
+| [status](#status) | `kmonad-device-manager --status [--json]` | Show the authoritative runtime snapshot published by the manager. |
+| [ps](#ps) | `kmonad-device-manager ps [--json]` | Show manager status using a process-list-style alias. |
+| [devices](#devices) | `kmonad-device-manager devices [--tree] [--json]` | List known physical keyboard interfaces. |
+| [manager](#manager) | `kmonad-device-manager manager get [--json]` | Read public manager metadata, limits, and capabilities. |
+| [snapshot](#snapshot) | `kmonad-device-manager snapshot [--json]` | Read one authoritative public manager-state snapshot. |
+| [events](#events) | `kmonad-device-manager events subscribe [--after EVENT_ID --server SERVER_ID] [--json]` | Stream ordered public manager state-transition events. |
+| [identify](#identify) | `kmonad-device-manager identify { start DEVICE_ID [--timeout SECONDS] \| status OPERATION_ID \| cancel OPERATION_ID } [--json]` | Run, inspect, or cancel a keyboard keypress identification session. |
+| [inputscan](#inputscan) | `kmonad-device-manager inputscan { get DEVICE_ID \| probe DEVICE_ID TOKEN [--timeout SECONDS] \| status OPERATION_ID \| cancel OPERATION_ID } [--json]` | Scan a device's key capabilities or probe one named key. |
+| [validate](#validate) | `kmonad-device-manager validate { model MODEL_FILE \| file KBD_FILE } [--json]` | Preview a manager-owned model or KMonad candidate without applying it. |
+| [apply](#apply) | `kmonad-device-manager apply MODEL_FILE [--name NAME] [--id CONFIGURATION_ID --revision REVISION] [--idempotency-key KEY] [--json]` | Transactionally persist and activate a managed configuration model. |
+| [config](#config) | `kmonad-device-manager config { list \| read EXTERNAL_CONFIGURATION_ID CONTENT_REVISION \| export CONFIGURATION_ID manager_rendered_kbd \| create MODEL_FILE --name NAME \| update CONFIGURATION_ID REVISION MODEL_FILE [--name NAME] \| enable CONFIGURATION_ID REVISION \| disable CONFIGURATION_ID REVISION \| delete CONFIGURATION_ID REVISION \| adopt EXTERNAL_CONFIGURATION_ID CONTENT_REVISION [--name NAME] } [--idempotency-key KEY] [--json]` | List or manage configurations while preserving external files as read-only. |
 | [completion](#completion) | `kmonad-device-manager --completion SHELL [--json]` | Print an embedded shell-completion definition. |
-| [version](#version) | `kmonad-device-manager --version [--json]` | Show build version metadata. |
-| [help](#help) | `kmonad-device-manager {-h\|--help} [--json]` | Show the complete in-program command reference. |
+| [version](#version) | `kmonad-device-manager --version [--json]` | Show the installed manager version. |
+| [help](#help) | `kmonad-device-manager {-h\|--help} [--json]` | Show the complete command index and option reference. |
+| [contextual help](#contextual-help) | `kmonad-device-manager help COMMAND [ACTION] [--json]` | Show focused help |
+| [doctor alias](#doctor-alias) | `kmonad-device-manager doctor [--json]` | Check whether the system is ready to run configured keyboards. |
+| [status alias](#status-alias) | `kmonad-device-manager status [--json]` | Show the authoritative runtime snapshot published by the manager. |
+| [version alias](#version-alias) | `kmonad-device-manager version [--json]` | Show the installed manager version. |
+| [completion alias](#completion-alias) | `kmonad-device-manager completion SHELL [--json]` | Print an embedded shell-completion definition. |
+| [device list](#device-list) | `kmonad-device-manager device list [--tree] [--json]` | List known physical keyboard interfaces. |
+| [device identify](#device-identify) | `kmonad-device-manager device identify DEVICE_ID [--timeout SECONDS] [--wait] [--json]` | Run, inspect, or cancel a keyboard keypress identification session. |
+| [device scan](#device-scan) | `kmonad-device-manager device scan DEVICE_ID [--json]` | Scan a device's key capabilities or probe one named key. |
+| [device probe](#device-probe) | `kmonad-device-manager device probe DEVICE_ID TOKEN [--timeout SECONDS] [--wait] [--json]` | Scan a device's key capabilities or probe one named key. |
+| [config validate](#config-validate) | `kmonad-device-manager config validate { model MODEL_FILE \| file KBD_FILE } [--json]` | Preview a manager-owned model or KMonad candidate without applying it. |
+| [config update](#config-update) | `kmonad-device-manager config update CONFIGURATION_ID MODEL_FILE --revision REVISION [--name NAME] [--idempotency-key KEY] [--json]` | Use a named revision for config update |
+| [config enable](#config-enable) | `kmonad-device-manager config enable CONFIGURATION_ID --revision REVISION [--idempotency-key KEY] [--json]` | Use a named revision for config enable |
+| [config disable](#config-disable) | `kmonad-device-manager config disable CONFIGURATION_ID --revision REVISION [--idempotency-key KEY] [--json]` | Use a named revision for config disable |
+| [config delete](#config-delete) | `kmonad-device-manager config delete CONFIGURATION_ID --revision REVISION [--idempotency-key KEY] [--json]` | Use a named revision for config delete |
+| [config read](#config-read) | `kmonad-device-manager config read CONFIGURATION_ID --revision REVISION [--json]` | Use a named revision for config read |
+| [config adopt](#config-adopt) | `kmonad-device-manager config adopt CONFIGURATION_ID --revision REVISION [--name NAME] [--idempotency-key KEY] [--json]` | Use a named revision for config adopt |
+| [events subscribe](#events-subscribe) | `kmonad-device-manager events subscribe --cursor CURSOR [--json]` | Resume after the snapshot or event cursor instead of supplying --after and --server |
+| [config history](#config-history) | `kmonad-device-manager config history CONFIGURATION_ID [--json]` | Inspect the current model and up to 32 previous committed models, newest first |
+| [config rollback](#config-rollback) | `kmonad-device-manager config rollback CONFIGURATION_ID --to TARGET --revision REVISION [--idempotency-key KEY] [--json]` | Restore a prior managed model as a new revision, preserving name and enablement |
+| [operation list](#operation-list) | `kmonad-device-manager operation list [--json]` | List retained operations in update order. |
+| [operation get](#operation-get) | `kmonad-device-manager operation get OPERATION_ID [--json]` | Inspect a retained operation. |
+| [operation cancel](#operation-cancel) | `kmonad-device-manager operation cancel OPERATION_ID [--json]` | Cancel an active identification or input probe |
+| [operation wait](#operation-wait) | `kmonad-device-manager operation wait OPERATION_ID [--timeout SECONDS] [--json]` | Wait for a terminal result without cancelling on timeout |
+| [device get](#device-get) | `kmonad-device-manager device get DEVICE_ID [--json]` | Inspect one keyboard through the running manager. |
+| [config get](#config-get) | `kmonad-device-manager config get CONFIGURATION_ID [--json]` | Inspect one external or managed configuration. |
+| [config model](#config-model) | `kmonad-device-manager config model CONFIGURATION_ID [--json]` | Read the editable managed model |
+| [config diff](#config-diff) | `kmonad-device-manager config diff CONFIGURATION_ID MODEL_FILE [--json]` | Compare the submitted device and behavior with an intact managed model without applying or validating |
+| [watch](#watch) | `kmonad-device-manager watch [--json]` | Follow manager state until interrupted |
 
 ## Global output option
+
+Use - for MODEL_FILE or KBD_FILE to read bounded standard input, e.g. kmonad-device-manager validate model - --json.
 
 | Option | Description |
 |---|---|
@@ -241,10 +271,11 @@ unavailable or rejects the request, and 2 for invalid arguments.
 ## Events
 
 ```text
-kmonad-device-manager events subscribe [--after EVENT_ID] [--server SERVER_ID] [--json]
+kmonad-device-manager events subscribe [--after EVENT_ID --server SERVER_ID] [--json]
 ```
 
-Stream ordered public state-transition events from the running manager. With
+Stream ordered public state-transition events from the running manager.
+Supply both cursor options to resume or omit both for live events only. With
 `--after`, retained events newer than `EVENT_ID` are replayed before live
 events. Pair a resumed cursor with the snapshot `event_cursor.server_id` using
 `--server`; a manager restart, expired/future cursor, or slow client produces
@@ -438,11 +469,10 @@ kmonad-device-manager validate model candidate.json --json
 kmonad-device-manager validate file candidate.kbd
 ```
 
-The command exits 0 after a successful manager API response, including a
-returned `rejected` or `blocked` validation result. It exits 1 when the manager
-is unavailable or rejects the request, and 2 for invalid command arguments.
+Exit 0 on success, 1 on blocked or rejected validation, unsuccessful mutation (including rollback), or runtime error, and 2 on invalid arguments. Completed results remain on stdout.
 
 ## Apply
+Apply is shorthand for config create or config update. Retry with the original command to preserve the idempotency key binding.
 
 ```text
 kmonad-device-manager apply MODEL_FILE [--name NAME] [--id CONFIGURATION_ID --revision REVISION] [--idempotency-key KEY] [--json]
@@ -489,18 +519,17 @@ kmonad-device-manager apply laptop.json --id cfg_0123 --revision 1 --json
 kmonad-device-manager apply laptop.json --name 'Laptop keyboard' --idempotency-key create-laptop-1 --json
 ```
 
-The command exits 0 after a successful manager API response, including a
-terminal failed or rejected operation. It exits 1 when the manager is
-unavailable or rejects the request, and 2 for invalid command arguments.
+Exit 0 on success, 1 on blocked or rejected validation, unsuccessful mutation (including rollback), or runtime error, and 2 on invalid arguments. Completed results remain on stdout.
 
 ## Config
 
 ```text
-kmonad-device-manager config { list | read EXTERNAL_CONFIGURATION_ID CONTENT_REVISION | export CONFIGURATION_ID manager_rendered_kbd | create MODEL_FILE --name NAME | update CONFIGURATION_ID REVISION MODEL_FILE [--name NAME] | enable CONFIGURATION_ID REVISION | disable CONFIGURATION_ID REVISION | delete CONFIGURATION_ID REVISION | adopt EXTERNAL_CONFIGURATION_ID [--name NAME] } [--idempotency-key KEY] [--json]
+kmonad-device-manager config { list | read EXTERNAL_CONFIGURATION_ID CONTENT_REVISION | export CONFIGURATION_ID manager_rendered_kbd | create MODEL_FILE --name NAME | update CONFIGURATION_ID REVISION MODEL_FILE [--name NAME] | enable CONFIGURATION_ID REVISION | disable CONFIGURATION_ID REVISION | delete CONFIGURATION_ID REVISION | adopt EXTERNAL_CONFIGURATION_ID CONTENT_REVISION [--name NAME] } [--idempotency-key KEY] [--json]
 ```
 
 `list` inventories manager-owned and external configurations without exposing
-platform paths. `read` retrieves external UTF-8 source only after matching its
+platform paths. Text output from config list includes enabled state, desired and active revisions, and the external content revision when available.
+`read` retrieves external UTF-8 source only after matching its
 content revision; it does not adopt, import, or grant edit permission. `export`
 returns only the stored manager-rendered managed `.kbd` artifact, bound to this
 manager's keyboard input and output rather than a portable profile. Both
@@ -508,7 +537,7 @@ are same-user API reads; without `--json` they print content to standard output.
 The inventory reports the durable desired revision separately from the
 last health-confirmed active revision, the current runtime/retry state, and the
 most recent retained operation. External `.kbd` files are read-only unless `adopt` can
-losslessly represent one canonical native `defcfg` input and output. Adoption
+losslessly represent one canonical native `defcfg` input and output. Adoption rejects a stale content revision and
 never rewrites the source file, requires unchanged source bytes through managed
 activation, and hands supervision to the new managed configuration only after
 validation and activation confirmation. `create` and `update` use the same transactional validation,
@@ -529,7 +558,7 @@ listed as failed and cannot be silently overwritten.
 | `NAME` | Display name required by `create` and optional for `update`. |
 | `CONFIGURATION_ID` | Opaque ID returned by `create`; required by `update`, `enable`, `disable`, and `delete`. |
 | `EXTERNAL_CONFIGURATION_ID` | Opaque external ID returned by `list`; required by `adopt`. |
-| `CONTENT_REVISION` | Positive, content-derived external revision from `list` required by `read`; not a sequence number. |
+| `CONTENT_REVISION` | Positive, content-derived external revision from `list` required by `read` and `adopt`; not a sequence number. |
 | `manager_rendered_kbd` | Explicit managed export format. Other formats are unsupported. |
 | `REVISION` | Current positive configuration revision required by `update`, `enable`, `disable`, and `delete`. |
 
@@ -547,7 +576,7 @@ listed as failed and cannot be silently overwritten.
 kmonad-device-manager config list --json
 kmonad-device-manager config read cfg_external 12345 --json
 kmonad-device-manager config export cfg_managed manager_rendered_kbd --json
-kmonad-device-manager config adopt cfg_0123 --name 'Imported keyboard' --json
+kmonad-device-manager config adopt cfg_0123 12345 --name 'Imported keyboard' --json
 kmonad-device-manager config create laptop.json --name 'Laptop keyboard' --json
 kmonad-device-manager config create laptop.json --name 'Laptop keyboard' --idempotency-key create-laptop-1 --json
 kmonad-device-manager config update cfg_0123 1 laptop.json --json
@@ -556,10 +585,7 @@ kmonad-device-manager config disable cfg_0123 3 --json
 kmonad-device-manager config delete cfg_0123 4 --json
 ```
 
-The command exits 0 after a successful manager API response, including a
-terminal `rejected`, `failed`, or `rolled_back` operation. It exits 1 when the
-manager is unavailable or rejects the request, and 2 for invalid command
-arguments.
+Exit 0 on success, 1 on blocked or rejected validation, unsuccessful mutation (including rollback), or runtime error, and 2 on invalid arguments. Completed results remain on stdout.
 
 ## Completion
 
@@ -636,6 +662,456 @@ page.
 ```sh
 kmonad-device-manager --help
 kmonad-device-manager --help --json
+```
+
+<!-- Generated commands -->
+## Contextual help
+
+`kmonad-device-manager help COMMAND [ACTION] [--json]`
+
+Show focused help. COMMAND [ACTION] --help is equivalent. Exit 0 on success, 1 on runtime failure, 2 for invalid arguments.
+
+- `COMMAND`: Command or resource name.
+- `ACTION`: Optional action within the resource.
+- `--json`: Emit machine-readable JSON. Service mode emits one JSON object per log line; all one-shot commands emit one JSON document.
+
+Returns the matching command metadata and exit statuses. Errors use a JSON error object on stderr.
+
+```sh
+kmonad-device-manager help config update --json
+```
+
+## Doctor alias
+
+`kmonad-device-manager doctor [--json]`
+
+Check the active backend, KMonad availability, manager settings, Linux input/uinput permissions and groups where applicable, configuration security, configured device availability, KMonad dry-run parsing, and user-service state. Unsupported platform backends produce a platform_unsupported diagnostic that identifies the detected platform and backend. Disconnected configured keyboards are waiting conditions; required setup failures produce a nonzero exit status.
+
+- `--json`: Emit machine-readable JSON. Service mode emits one JSON object per log line; all one-shot commands emit one JSON document.
+
+Returns command, config_dir, healthy, failures, waiting, and checks. Every check is a Diagnostic with stable ID, severity, reason_code, summary, remediation, and an optional affected resource.
+
+```sh
+kmonad-device-manager doctor
+kmonad-device-manager doctor --json
+```
+
+## Status alias
+
+`kmonad-device-manager status [--json]`
+
+Verify that the status file belongs to the currently running manager, then report every known configuration with connection, health, process, retry, and failure details. Exit status 3 means the manager is not running.
+
+- `--json`: Emit machine-readable JSON. Service mode emits one JSON object per log line; all one-shot commands emit one JSON document.
+
+Returns the complete status document, including manager identity, update time, configuration directory, and configuration records. Errors are emitted as JSON error objects on standard error.
+
+```sh
+kmonad-device-manager status
+kmonad-device-manager status --json
+```
+
+## Version alias
+
+`kmonad-device-manager version [--json]`
+
+Print the version injected at build time. Development builds that did not receive a release version report dev.
+
+- `--json`: Emit machine-readable JSON. Service mode emits one JSON object per log line; all one-shot commands emit one JSON document.
+
+Returns program and version fields.
+
+```sh
+kmonad-device-manager version
+kmonad-device-manager version --json
+```
+
+## Completion alias
+
+`kmonad-device-manager completion SHELL [--json]`
+
+Return the completion definition embedded in this exact executable, allowing completions to match the installed version without locating repository files.
+
+- `SHELL`: Required completion target: bash, zsh, or fish.
+- `--json`: Emit machine-readable JSON. Service mode emits one JSON object per log line; all one-shot commands emit one JSON document.
+
+Returns shell and completion fields. The completion field contains the full definition as a JSON string.
+
+```sh
+kmonad-device-manager completion fish --json
+```
+
+## Device list
+
+`kmonad-device-manager device list [--tree] [--json]`
+
+List keyboard interfaces without a running service. Linux includes known disconnected devices. On macOS and Windows, experimental read-only inventory lists present interfaces only. Connected means observable, not individually mappable. IDs may change after reconnect. --tree lists standalone keyboards when USB ancestry is unknown. Device IDs are opaque; platform paths are never displayed. Exit 0 on success, 1 on discovery or output failure, 2 on invalid usage or unsupported platform.
+
+- `--tree`: Show present keyboards grouped by physical USB parent, including USB interfaces with no keyboard input. Inputs without a known USB parent stand alone.
+- `--json`: Emit machine-readable JSON. Service mode emits one JSON object per log line; all one-shot commands emit one JSON document.
+
+Returns a devices array. Each device contains an opaque ID, display name, vendor, product, serial when available, availability, identity stability, configuration claim data, and a stable reason code. With --tree, returns parents with nested interfaces and keyboard IDs. Use the leaf keyboard ID for observation or Linux mapping.
+
+```sh
+kmonad-device-manager device list
+kmonad-device-manager device list --json
+kmonad-device-manager device list --tree --json
+```
+
+## Device identify
+
+`kmonad-device-manager device identify DEVICE_ID [--timeout SECONDS] [--wait] [--json]`
+
+Ask the running manager to wait for a keypress from one connected opaque device ID. Identification pauses the selected per-device mapping or the entire shared mapping, even if it targets another product. It restores the mapping after success, timeout, cancellation, or hotplug. Only one identification session may run at a time.
+
+- `DEVICE_ID`: Opaque ID returned by devices; required by start.
+- `--json`: Emit machine-readable JSON. Service mode emits one JSON object per log line; all one-shot commands emit one JSON document.
+- `--timeout SECONDS`: Start only. Wait from 1 through 30 seconds; the default is 15 seconds.
+- `--wait`: Wait up to 35 seconds for completion; unsuccessful completion exits 1. Put this option last before --json.
+
+Returns an operation object with opaque ID, state, target device resource, timestamps, reason_code, and reason. Errors are JSON objects on standard error.
+
+```sh
+kmonad-device-manager device identify dev_0123 --timeout 10
+kmonad-device-manager device identify dev_0123 --timeout 10 --wait --json
+```
+
+## Device scan
+
+`kmonad-device-manager device scan DEVICE_ID [--json]`
+
+Read the versioned token set a connected keyboard's input node can emit (device.inputscan.get) or probe one named kmonad-v1 token by waiting for its keypress (probe). Scans are facts only: they never infer a layout, product, or geometry and never change a mapping. Scans need a readable HID descriptor on macOS and Windows. A probe pauses the selected per-device mapping or the entire shared mapping, even if it targets another product. It restores the mapping after success, timeout, cancellation, or hotplug. Only one probe session may run at a time.
+
+- `DEVICE_ID`: Opaque ID returned by devices; required by get and probe.
+- `--json`: Emit machine-readable JSON. Service mode emits one JSON object per log line; all one-shot commands emit one JSON document.
+
+get returns an input scan object with opaque device ID, token namespace, sorted key token set, unmapped count, evidence generation, deterministic digest, and observed timestamp. probe, status, and cancel return an operation object like identify. Errors are JSON objects on standard error.
+
+```sh
+kmonad-device-manager device scan dev_0123 --json
+```
+
+## Device probe
+
+`kmonad-device-manager device probe DEVICE_ID TOKEN [--timeout SECONDS] [--wait] [--json]`
+
+Read the versioned token set a connected keyboard's input node can emit (device.inputscan.get) or probe one named kmonad-v1 token by waiting for its keypress (probe). Scans are facts only: they never infer a layout, product, or geometry and never change a mapping. Scans need a readable HID descriptor on macOS and Windows. A probe pauses the selected per-device mapping or the entire shared mapping, even if it targets another product. It restores the mapping after success, timeout, cancellation, or hotplug. Only one probe session may run at a time.
+
+- `DEVICE_ID`: Opaque ID returned by devices; required by get and probe.
+- `TOKEN`: kmonad-v1 token to probe, for example 102nd; required by probe.
+- `--json`: Emit machine-readable JSON. Service mode emits one JSON object per log line; all one-shot commands emit one JSON document.
+- `--timeout SECONDS`: Probe only. Wait from 1 through 30 seconds; the default is 15 seconds.
+- `--wait`: Wait up to 35 seconds for completion; unsuccessful completion exits 1. Put this option last before --json.
+
+get returns an input scan object with opaque device ID, token namespace, sorted key token set, unmapped count, evidence generation, deterministic digest, and observed timestamp. probe, status, and cancel return an operation object like identify. Errors are JSON objects on standard error.
+
+```sh
+kmonad-device-manager device probe dev_0123 102nd --timeout 10
+kmonad-device-manager device probe dev_0123 102nd --timeout 10 --wait --json
+```
+
+## Config validate
+
+`kmonad-device-manager config validate { model MODEL_FILE | file KBD_FILE } [--json]`
+
+Exit 0 on success, 1 on blocked or rejected validation, unsuccessful mutation (including rollback), or runtime error, and 2 on invalid arguments. Completed results remain on stdout. On macOS and Windows, device_id must explicitly select scope:all or (macOS only) scope:product:NAME. Send one candidate to the running manager for bounded, side-effect-free validation. model reads a JSON managed configuration model with device_id and behavior only; file reads KMonad candidate text. The manager resolves the input device and platform-owned output, rejects model behavior that supplies defcfg or device/output forms, validates a private runtime snapshot with KMonad, and never writes the watched configuration directory or changes a running mapping.
+
+- `MODEL_FILE`: Use - for standard input. JSON file containing device_id and behavior; used by model.
+- `KBD_FILE`: Use - for standard input. KMonad candidate text file; used by file.
+- `--json`: Emit machine-readable JSON. Service mode emits one JSON object per log line; all one-shot commands emit one JSON document.
+
+Returns a validation object with outcome, reason_code, reason, and structured diagnostics. Errors are JSON objects on standard error.
+
+```sh
+kmonad-device-manager config validate model candidate.json --json
+kmonad-device-manager config validate file candidate.kbd
+```
+
+## Config update
+
+`kmonad-device-manager config update CONFIGURATION_ID MODEL_FILE --revision REVISION [--name NAME] [--idempotency-key KEY] [--json]`
+
+Use a named revision for config update. The positional revision remains accepted. Stale revisions fail without overwriting changes. Exit 0 on success, 1 on runtime failure, 2 for invalid arguments.
+
+- `CONFIGURATION_ID`: Opaque configuration ID from config list.
+- `MODEL_FILE`: Managed JSON model or - for standard input.
+- `--json`: Emit machine-readable JSON. Service mode emits one JSON object per log line; all one-shot commands emit one JSON document.
+- `--revision REVISION`: Current positive desired revision from config list.
+- `--name NAME`: Optional managed display name.
+- `--idempotency-key KEY`: Stable retry key of 1–128 bytes.
+
+Returns operation including state and configuration_revision. Errors use a JSON error object on stderr.
+
+```sh
+kmonad-device-manager config update cfg_123 model.json --revision 3 --json
+```
+
+## Config enable
+
+`kmonad-device-manager config enable CONFIGURATION_ID --revision REVISION [--idempotency-key KEY] [--json]`
+
+Use a named revision for config enable. The positional revision remains accepted. Stale revisions fail without overwriting changes. Exit 0 on success, 1 on runtime failure, 2 for invalid arguments.
+
+- `CONFIGURATION_ID`: Opaque configuration ID from config list.
+- `--json`: Emit machine-readable JSON. Service mode emits one JSON object per log line; all one-shot commands emit one JSON document.
+- `--revision REVISION`: Current positive desired revision from config list.
+- `--idempotency-key KEY`: Stable retry key of 1–128 bytes.
+
+Returns operation including state and configuration_revision. Errors use a JSON error object on stderr.
+
+```sh
+kmonad-device-manager config enable cfg_123 --revision 3 --json
+```
+
+## Config disable
+
+`kmonad-device-manager config disable CONFIGURATION_ID --revision REVISION [--idempotency-key KEY] [--json]`
+
+Use a named revision for config disable. The positional revision remains accepted. Stale revisions fail without overwriting changes. Exit 0 on success, 1 on runtime failure, 2 for invalid arguments.
+
+- `CONFIGURATION_ID`: Opaque configuration ID from config list.
+- `--json`: Emit machine-readable JSON. Service mode emits one JSON object per log line; all one-shot commands emit one JSON document.
+- `--revision REVISION`: Current positive desired revision from config list.
+- `--idempotency-key KEY`: Stable retry key of 1–128 bytes.
+
+Returns operation including state and configuration_revision. Errors use a JSON error object on stderr.
+
+```sh
+kmonad-device-manager config disable cfg_123 --revision 3 --json
+```
+
+## Config delete
+
+`kmonad-device-manager config delete CONFIGURATION_ID --revision REVISION [--idempotency-key KEY] [--json]`
+
+Use a named revision for config delete. The positional revision remains accepted. Stale revisions fail without overwriting changes. Exit 0 on success, 1 on runtime failure, 2 for invalid arguments.
+
+- `CONFIGURATION_ID`: Opaque configuration ID from config list.
+- `--json`: Emit machine-readable JSON. Service mode emits one JSON object per log line; all one-shot commands emit one JSON document.
+- `--revision REVISION`: Current positive desired revision from config list.
+- `--idempotency-key KEY`: Stable retry key of 1–128 bytes.
+
+Returns operation including state and configuration_revision. Errors use a JSON error object on stderr.
+
+```sh
+kmonad-device-manager config delete cfg_123 --revision 3 --json
+```
+
+## Config read
+
+`kmonad-device-manager config read CONFIGURATION_ID --revision REVISION [--json]`
+
+Use a named revision for config read. The positional revision remains accepted. Stale revisions fail without overwriting changes. Exit 0 on success, 1 on runtime failure, 2 for invalid arguments.
+
+- `CONFIGURATION_ID`: Opaque configuration ID from config list.
+- `--json`: Emit machine-readable JSON. Service mode emits one JSON object per log line; all one-shot commands emit one JSON document.
+- `--revision REVISION`: Positive external content revision from config list.
+
+Returns external content, digest and content_revision. Errors use a JSON error object on stderr.
+
+```sh
+kmonad-device-manager config read cfg_123 --revision 3 --json
+```
+
+## Config adopt
+
+`kmonad-device-manager config adopt CONFIGURATION_ID --revision REVISION [--name NAME] [--idempotency-key KEY] [--json]`
+
+Use a named revision for config adopt. The positional revision remains accepted. Stale revisions fail without overwriting changes. Exit 0 on success, 1 on runtime failure, 2 for invalid arguments.
+
+- `CONFIGURATION_ID`: Opaque configuration ID from config list.
+- `--json`: Emit machine-readable JSON. Service mode emits one JSON object per log line; all one-shot commands emit one JSON document.
+- `--revision REVISION`: Positive external content revision from config list.
+- `--name NAME`: Optional managed display name.
+- `--idempotency-key KEY`: Stable retry key of 1–128 bytes.
+
+Returns operation including state and configuration_revision. Errors use a JSON error object on stderr.
+
+```sh
+kmonad-device-manager config adopt cfg_123 --revision 3 --json
+```
+
+## Events subscribe
+
+`kmonad-device-manager events subscribe --cursor CURSOR [--json]`
+
+Resume after the snapshot or event cursor instead of supplying --after and --server. On manager.resync_required fetch a fresh snapshot. Exit 0 on success, 1 on runtime failure, 2 for invalid arguments.
+
+- `--json`: Emit machine-readable JSON. Service mode emits one JSON object per log line; all one-shot commands emit one JSON document.
+- `--cursor CURSOR`: Opaque snapshot event_cursor.cursor or event cursor; cannot be combined with other cursor options.
+
+Emits one JSON event per line with cursor. Resynchronization exits 0. Errors use a JSON error object on stderr.
+
+```sh
+kmonad-device-manager events subscribe --cursor AQAAAAAAAAAqc3J2XzAxMjM --json
+```
+
+## Config history
+
+`kmonad-device-manager config history CONFIGURATION_ID [--json]`
+
+Inspect the current model and up to 32 previous committed models, newest first. Activated indicates health confirmation. Lifecycle-only changes do not create models. Exit 0 on success, 1 on runtime failure, 2 for invalid arguments.
+
+- `CONFIGURATION_ID`: Managed ID from config list.
+- `--json`: Emit machine-readable JSON. Service mode emits one JSON object per log line; all one-shot commands emit one JSON document.
+
+Returns the current desired revision and revisions with revision, activated and model_digest. Errors use a JSON error object on stderr.
+
+```sh
+kmonad-device-manager config history cfg_123 --json
+```
+
+## Config rollback
+
+`kmonad-device-manager config rollback CONFIGURATION_ID --to TARGET --revision REVISION [--idempotency-key KEY] [--json]`
+
+Restore a prior managed model as a new revision, preserving name and enablement. Revalidate it and confirm activation when enabled. Rejection or automatic rollback exits 1. Exit 0 on success, 1 on runtime failure, 2 for invalid arguments.
+
+- `CONFIGURATION_ID`: Managed ID from config list.
+- `--json`: Emit machine-readable JSON. Service mode emits one JSON object per log line; all one-shot commands emit one JSON document.
+- `--to TARGET`: Positive prior model revision from history.
+- `--revision REVISION`: Current desired revision.
+- `--idempotency-key KEY`: Stable retry key of 1–128 bytes.
+
+Returns operation with state, validation and configuration_revision. Errors use a JSON error object on stderr.
+
+```sh
+kmonad-device-manager config rollback cfg_123 --to 1 --revision 4 --json
+```
+
+## Operation list
+
+`kmonad-device-manager operation list [--json]`
+
+List retained operations in update order. Exit 0 on success, 1 on runtime failure, 2 for invalid arguments.
+
+- `--json`: Emit machine-readable JSON. Service mode emits one JSON object per log line; all one-shot commands emit one JSON document.
+
+Returns operations. Errors use a JSON error object on stderr.
+
+```sh
+kmonad-device-manager operation list --json
+```
+
+## Operation get
+
+`kmonad-device-manager operation get OPERATION_ID [--json]`
+
+Inspect a retained operation. Exit 0 on success, 1 on runtime failure, 2 for invalid arguments.
+
+- `OPERATION_ID`: ID from a start response or operation list.
+- `--json`: Emit machine-readable JSON. Service mode emits one JSON object per log line; all one-shot commands emit one JSON document.
+
+Returns operation with state and reason. Errors use a JSON error object on stderr.
+
+```sh
+kmonad-device-manager operation get op_123 --json
+```
+
+## Operation cancel
+
+`kmonad-device-manager operation cancel OPERATION_ID [--json]`
+
+Cancel an active identification or input probe. Durable mutations cannot be cancelled. Exit 0 on success, 1 on runtime failure, 2 for invalid arguments.
+
+- `OPERATION_ID`: ID of an active observation.
+- `--json`: Emit machine-readable JSON. Service mode emits one JSON object per log line; all one-shot commands emit one JSON document.
+
+Returns the cancelled operation. Errors use a JSON error object on stderr.
+
+```sh
+kmonad-device-manager operation cancel op_123 --json
+```
+
+## Operation wait
+
+`kmonad-device-manager operation wait OPERATION_ID [--timeout SECONDS] [--json]`
+
+Wait for a terminal result without cancelling on timeout. Failed, rejected, cancelled, rolled back or timed out waits exit 1. Exit 0 on success, 1 on runtime failure, 2 for invalid arguments.
+
+- `OPERATION_ID`: Retained operation ID.
+- `--json`: Emit machine-readable JSON. Service mode emits one JSON object per log line; all one-shot commands emit one JSON document.
+- `--timeout SECONDS`: Wait 1–3600 seconds (default 30).
+
+Returns the terminal operation on stdout. Errors use a JSON error object on stderr.
+
+```sh
+kmonad-device-manager operation wait op_123 --timeout 15 --json
+```
+
+## Device get
+
+`kmonad-device-manager device get DEVICE_ID [--json]`
+
+Inspect one keyboard through the running manager. Exit 0 on success, 1 on runtime failure, 2 for invalid arguments.
+
+- `DEVICE_ID`: Opaque ID from device list.
+- `--json`: Emit machine-readable JSON. Service mode emits one JSON object per log line; all one-shot commands emit one JSON document.
+
+Returns device with identity, availability and mappings. Errors use a JSON error object on stderr.
+
+```sh
+kmonad-device-manager device get dev_123 --json
+```
+
+## Config get
+
+`kmonad-device-manager config get CONFIGURATION_ID [--json]`
+
+Inspect one external or managed configuration. Exit 0 on success, 1 on runtime failure, 2 for invalid arguments.
+
+- `CONFIGURATION_ID`: Opaque ID from config list.
+- `--json`: Emit machine-readable JSON. Service mode emits one JSON object per log line; all one-shot commands emit one JSON document.
+
+Returns configuration with runtime and revisions. Errors use a JSON error object on stderr.
+
+```sh
+kmonad-device-manager config get cfg_123 --json
+```
+
+## Config model
+
+`kmonad-device-manager config model CONFIGURATION_ID [--json]`
+
+Read the editable managed model. Without --json the output is directly usable as MODEL_FILE. Exit 0 on success, 1 on runtime failure, 2 for invalid arguments.
+
+- `CONFIGURATION_ID`: Managed ID from config list.
+- `--json`: Emit machine-readable JSON. Service mode emits one JSON object per log line; all one-shot commands emit one JSON document.
+
+Returns configuration_id, revision and model containing device_id and behavior. Errors use a JSON error object on stderr.
+
+```sh
+kmonad-device-manager config model cfg_123 --json
+```
+
+## Config diff
+
+`kmonad-device-manager config diff CONFIGURATION_ID MODEL_FILE [--json]`
+
+Compare the submitted device and behavior with an intact managed model without applying or validating. An empty change list means identical models. Exit 0 on success, 1 on runtime failure, 2 for invalid arguments.
+
+- `CONFIGURATION_ID`: Managed ID from config list.
+- `MODEL_FILE`: JSON model file or - for standard input.
+- `--json`: Emit machine-readable JSON. Service mode emits one JSON object per log line; all one-shot commands emit one JSON document.
+
+Returns revision and changes, each with field, before and after. Errors use a JSON error object on stderr.
+
+```sh
+kmonad-device-manager config diff cfg_123 edited.json --json
+```
+
+## Watch
+
+`kmonad-device-manager watch [--json]`
+
+Follow manager state until interrupted. Start with an authoritative snapshot and replace it after gaps or reconnects. Connection failures retry with bounded backoff. Exit 0 on success, 1 on runtime failure, 2 for invalid arguments.
+
+- `--json`: Emit machine-readable JSON. Service mode emits one JSON object per log line; all one-shot commands emit one JSON document.
+
+JSON Lines: each record contains either snapshot or event. Replace local state on snapshot. Interrupt exits 0. Errors use a JSON error object on stderr.
+
+```sh
+kmonad-device-manager watch --json
 ```
 
 ## Exit statuses

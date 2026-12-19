@@ -1,5 +1,7 @@
 # Manager API v1
 
+The [JSON Schema](https://github.com/lukelex/kmonad-device-manager/blob/main/docs/manager-api-v1.schema.json) describes one JSON Lines frame. For a correlated response, validate its result against `$defs[method + ".result"]`; request parameter definitions use the `.params` suffix. Revision checks, byte limits and backend capabilities are enforced by the manager.
+
 **Status:** The same-user Unix-socket API v1 and the resource methods indexed
 below are implemented on the Linux backend. Capability responses describe
 runtime availability. Experimental macOS (Unix socket) and Windows (local
@@ -236,6 +238,13 @@ initial `state_revision`. Any other first request receives
 | `configuration.set_enabled` | yes | Enable or disable a managed configuration. | `managed_configurations` |
 | `configuration.delete` | yes | Delete a managed configuration and stop it. | `managed_configurations` |
 | `configuration.adopt` | yes | Explicitly adopt a representable external configuration. | `external_configuration_adoption` |
+| `operation.list` | no | Pass `{}` for retained `operations` in update order. | none |
+| `operation.cancel` | no | Pass `operation_id` to cancel an active identify or probe and return `operation`. | none |
+| `device.get` | no | Pass `device_id` to return `device` or `not_found`. | none |
+| `configuration.model.get` | no | Pass managed `configuration_id` for `configuration_id`, `revision` and editable `model`. Changed artifacts return `configuration_changed`. | rendering |
+| `configuration.history` | no | Pass managed `configuration_id` to read desired `revision` and `revisions` (current and up to 32 prior committed models, newest first, with `revision`, `activated` and SHA-256 `model_digest`). | rendering |
+| `configuration.rollback` | yes | Pass managed `configuration_id`, `expected_revision` and prior `target_revision` to revalidate and restore a retained model through transactional apply, returning `operation`. Name and enabled state are preserved. | rendering |
+| `configuration.get` | no | Pass `configuration_id` to return `configuration` or `not_found`. | none |
 | `operation.get` | no | Read a validation, apply, rollback, identify, or probe operation. | none |
 | `events.subscribe` | no | Subscribe to ordered state-transition events. | `event_stream` |
 
@@ -684,10 +693,13 @@ manager_rendered_kbd --json`.
 ### External configuration adoption
 
 `configuration.adopt` accepts an external configuration ID from
-`configuration.list` and an optional managed display name:
+`configuration.list`, its positive `content_revision` as `expected_revision`,
+and an optional managed display name. Missing or zero revisions return
+`invalid_request`. Changed content returns `stale_revision` before validation;
+inspect the new source before retrying with a fresh idempotency key:
 
 ```json
-{"configuration_id":"cfg_01J...","name":"Imported keyboard"}
+{"configuration_id":"cfg_01J...","expected_revision":12345,"name":"Imported keyboard"}
 ```
 
 It accepts only a losslessly representable external source: one `defcfg` whose
@@ -863,7 +875,7 @@ it is serialized as one active session and does not require a revision or
 idempotency key.
 
 `configuration.apply`, `configuration.create`, `configuration.update`,
-`configuration.set_enabled`, `configuration.delete`, and `configuration.adopt`
+`configuration.set_enabled`, `configuration.delete`, `configuration.rollback`, and `configuration.adopt`
 require a non-empty opaque key of at most 128 UTF-8 bytes. The manager hashes
 the key and a canonical JSON representation of the method and complete params;
 JSON object member order is irrelevant. Reuse with different parameters or a
@@ -892,8 +904,12 @@ manager state, devices, configurations, retained operations, diagnostics, and
 health. Snapshot diagnostics are derived by the reconciliation owner from the
 same public device, configuration, and manager-health state; they never require
 a client or an API request to keep supervision running.
-`events.subscribe` accepts optional `after_event_id` and `after_server_id` from
-the latest snapshot cursor:
+`manager.get` and `snapshot.get` include `event_cursor.cursor`. Every resumable event includes `cursor`. Pass this opaque value alone as `{"cursor":"..."}` to `events.subscribe` instead of the two cursor fields. A resync event requires a fresh snapshot.
+
+`events.subscribe` accepts `{}` for live events only. To resume, send both
+`after_event_id` (a non-negative integer) and `after_server_id` (a nonblank
+string) from the same snapshot cursor. Partial or null cursors return
+`invalid_request`. Example:
 
 ```json
 {"after_event_id":42,"after_server_id":"srv_01J..."}
@@ -935,6 +951,8 @@ KMonad output. Prometheus exposes the latest public revision as
 surfaces rather than parse human-readable logs to derive state.
 
 ## Error codes
+
+Errors include `retryable` and may supply `remediation`. A `stale_revision` error identifies the `resource` and reports `details.expected_revision` and `details.current_revision`. Reinspect the content before changing a precondition. Never automatically replay an unkeyed mutation.
 
 | Code | Meaning |
 |---|---|

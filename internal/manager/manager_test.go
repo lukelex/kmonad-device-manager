@@ -1021,7 +1021,7 @@ func TestCLIValidationAndManagedCreateReachTheManagerAPI(t *testing.T) {
 		if code := Run(runContext, []string{"validate", "file", candidate, "--json"}, "test"); code != 0 {
 			t.Errorf("validate CLI returned %d", code)
 		}
-		if code := Run(runContext, []string{"config", "create", model, "--name", "CLI keyboard", "--json"}, "test"); code != 0 {
+		if code := Run(runContext, []string{"config", "create", model, "--name", "CLI keyboard", "--json"}, "test"); code != 1 {
 			t.Errorf("config create CLI returned %d", code)
 		}
 		if code := Run(runContext, []string{"config", "list", "--json"}, "test"); code != 0 {
@@ -1160,6 +1160,25 @@ func TestRemainingCLIManagerCommandsReachTheManagerAPI(t *testing.T) {
 	}); result.err != nil {
 		t.Fatalf("could not seed retained events: %#v", result)
 	}
+	streamCtx, cancelStream := context.WithTimeout(runContext, 3*time.Second)
+	defer cancelStream()
+	observed := false
+	failure := followState(streamCtx, streamConsumer{snapshot: func(s Snapshot) (bool, error) {
+		if s.EventCursor.Cursor == "" {
+			t.Fatal("missing resume token")
+		}
+		owner.submitCommand(streamCtx, func(_ context.Context, m *manager) commandResult {
+			m.publishEvent(EventOperationChanged, ResourceRef{Kind: ResourceOperation, ID: "between"}, ReasonOperationSucceeded, nil)
+			return commandResult{}
+		})
+		return false, nil
+	}, event: func(e Event) (bool, error) {
+		observed = e.Resource.ID == "between" && e.Cursor != ""
+		return observed, nil
+	}})
+	if failure != nil || !observed {
+		t.Fatalf("lost event between snapshot and subscription: %v", failure)
+	}
 	var resync Event
 	if err := json.Unmarshal(runJSON("events", "subscribe", "--after", "0", "--server", "srv_previous"), &resync); err != nil || resync.Type != EventManagerResyncRequired {
 		t.Fatalf("events CLI did not receive a bounded resynchronization event: %#v, %v", resync, err)
@@ -1185,7 +1204,7 @@ func TestRemainingCLIManagerCommandsReachTheManagerAPI(t *testing.T) {
 	var identifiedStatus struct {
 		Operation Operation `json:"operation"`
 	}
-	if err := json.Unmarshal(runJSON("identify", "status", identification.Operation.ID), &identifiedStatus); err != nil || identifiedStatus.Operation.State != OperationWaiting {
+	if err := json.Unmarshal(runJSON("operation", "get", identification.Operation.ID), &identifiedStatus); err != nil || identifiedStatus.Operation.State != OperationWaiting {
 		t.Fatalf("identify status CLI did not read the waiting operation: %#v, %v", identifiedStatus, err)
 	}
 	var cancelled struct {
@@ -1213,7 +1232,7 @@ func TestRemainingCLIManagerCommandsReachTheManagerAPI(t *testing.T) {
 	var probeCancelled struct {
 		Operation Operation `json:"operation"`
 	}
-	if err := json.Unmarshal(runJSON("inputscan", "cancel", probe.Operation.ID), &probeCancelled); err != nil || probeCancelled.Operation.State != OperationCancelled {
+	if err := json.Unmarshal(runJSON("operation", "cancel", probe.Operation.ID), &probeCancelled); err != nil || probeCancelled.Operation.State != OperationCancelled {
 		t.Fatalf("inputscan cancel CLI did not cancel the operation: %#v, %v", probeCancelled, err)
 	}
 	modelOne := filepath.Join(t.TempDir(), "one.json")
@@ -1236,13 +1255,26 @@ func TestRemainingCLIManagerCommandsReachTheManagerAPI(t *testing.T) {
 	if err := json.Unmarshal(runJSON("config", "create", modelOne, "--name", "CLI keyboard", "--idempotency-key", "cli-create-1"), &created); err != nil || created.Operation.State != OperationSucceeded {
 		t.Fatalf("config create CLI did not activate: %#v, %v", created, err)
 	}
+	if !strings.Contains(string(runJSON("config", "get", created.Operation.Resource.ID)), created.Operation.Resource.ID) {
+		t.Fatal("configuration lookup missing ID")
+	}
+	if !strings.Contains(string(runJSON("device", "get", opaqueDeviceID(primary.Identity))), opaqueDeviceID(primary.Identity)) {
+		t.Fatal("device lookup missing ID")
+	}
+	if !strings.Contains(string(runJSON("config", "diff", created.Operation.Resource.ID, modelTwo)), `"field":"behavior"`) {
+		t.Fatal("missing behavior diff")
+	}
+	var editable modelResult
+	if err := json.Unmarshal(runJSON("config", "model", created.Operation.Resource.ID), &editable); err != nil || editable.Model.Behavior != "(defsrc a)" || editable.Revision != created.Operation.ConfigurationRevision {
+		t.Fatalf("editable model: %#v %v", editable, err)
+	}
 	var externalContent configurationContentResult
 	externalBytes, err := os.ReadFile(externalPath)
 	if err != nil {
 		t.Fatal(err)
 	}
 	externalRevision := externalContentRevision(externalBytes)
-	if err := json.Unmarshal(runJSON("config", "read", opaqueExternalConfigurationID(externalPath), strconv.FormatUint(externalRevision, 10)), &externalContent); err != nil || externalContent.Ownership != ConfigurationExternal || externalContent.ContentRevision != externalRevision || externalContent.Content == "" {
+	if err := json.Unmarshal(runJSON("config", "read", opaqueExternalConfigurationID(externalPath), "--revision", strconv.FormatUint(externalRevision, 10)), &externalContent); err != nil || externalContent.Ownership != ConfigurationExternal || externalContent.ContentRevision != externalRevision || externalContent.Content == "" {
 		t.Fatalf("external content CLI result: %#v, %v", externalContent, err)
 	}
 	var exported configurationExportResult
@@ -1263,6 +1295,23 @@ func TestRemainingCLIManagerCommandsReachTheManagerAPI(t *testing.T) {
 	}
 	if err := json.Unmarshal(runJSON("config", "update", created.Operation.Resource.ID, strconv.FormatUint(created.Operation.ConfigurationRevision, 10), modelTwo, "--idempotency-key", "cli-update-1"), &replayed); err != nil || replayed.Operation.ID != updated.Operation.ID {
 		t.Fatalf("config update retry did not replay the original operation: %#v, %v", replayed, err)
+	}
+	if !strings.Contains(string(runJSON("operation", "wait", updated.Operation.ID, "--timeout", "1")), updated.Operation.ID) {
+		t.Fatal("operation wait missed terminal update")
+	}
+	var history revisionHistory
+	if err := json.Unmarshal(runJSON("config", "history", created.Operation.Resource.ID), &history); err != nil || len(history.Revisions) != 2 || history.Revisions[1].Revision != 1 || !history.Revisions[1].Activated {
+		t.Fatalf("history: %+v %v", history, err)
+	}
+	rollbackArgs := []string{"config", "rollback", created.Operation.Resource.ID, "--to", "1", "--revision", strconv.FormatUint(updated.Operation.ConfigurationRevision, 10), "--idempotency-key", "restore-one"}
+	if err := json.Unmarshal(runJSON(rollbackArgs...), &updated); err != nil || updated.Operation.Kind != OperationRollback || updated.Operation.State != OperationSucceeded || updated.Operation.ConfigurationRevision != 3 {
+		t.Fatalf("rollback: %+v %v", updated, err)
+	}
+	if err := json.Unmarshal(runJSON(rollbackArgs...), &replayed); err != nil || replayed.Operation.ID != updated.Operation.ID {
+		t.Fatal("rollback replay failed")
+	}
+	if err := json.Unmarshal(runJSON("config", "model", created.Operation.Resource.ID), &editable); err != nil || editable.Model.Behavior != "(defsrc a)" {
+		t.Fatal("rollback did not restore model")
 	}
 	var disabled struct {
 		Operation Operation `json:"operation"`
@@ -1288,13 +1337,16 @@ func TestRemainingCLIManagerCommandsReachTheManagerAPI(t *testing.T) {
 	if err := json.Unmarshal(runJSON("config", "delete", created.Operation.Resource.ID, strconv.FormatUint(applied.Operation.ConfigurationRevision, 10)), &deleted); err != nil || deleted.Operation.State != OperationSucceeded {
 		t.Fatalf("config delete CLI did not remove the managed configuration: %#v, %v", deleted, err)
 	}
+	if _, apiErr, err := requestManagerAPI("configuration.adopt", map[string]string{"configuration_id": opaqueExternalConfigurationID(externalPath)}); err != nil || apiErr == nil || apiErr.Code != "invalid_request" {
+		t.Fatalf("adoption without a revision: %v %v", apiErr, err)
+	}
 	var adopted struct {
 		Operation Operation `json:"operation"`
 	}
-	if err := json.Unmarshal(runJSON("config", "adopt", opaqueExternalConfigurationID(externalPath), "--name", "Imported keyboard", "--idempotency-key", "cli-adopt-1"), &adopted); err != nil || adopted.Operation.Kind != OperationAdopt || adopted.Operation.State != OperationSucceeded {
+	if err := json.Unmarshal(runJSON("config", "adopt", opaqueExternalConfigurationID(externalPath), strconv.FormatUint(externalRevision, 10), "--name", "Imported keyboard", "--idempotency-key", "cli-adopt-1"), &adopted); err != nil || adopted.Operation.Kind != OperationAdopt || adopted.Operation.State != OperationSucceeded {
 		t.Fatalf("config adopt CLI did not safely hand off the external configuration: %#v, %v", adopted, err)
 	}
-	if err := json.Unmarshal(runJSON("config", "adopt", opaqueExternalConfigurationID(externalPath), "--name", "Imported keyboard", "--idempotency-key", "cli-adopt-1"), &replayed); err != nil || replayed.Operation.ID != adopted.Operation.ID {
+	if err := json.Unmarshal(runJSON("config", "adopt", opaqueExternalConfigurationID(externalPath), strconv.FormatUint(externalRevision, 10), "--name", "Imported keyboard", "--idempotency-key", "cli-adopt-1"), &replayed); err != nil || replayed.Operation.ID != adopted.Operation.ID {
 		t.Fatalf("config adopt retry did not replay the original operation: %#v, %v", replayed, err)
 	}
 }
@@ -1378,7 +1430,17 @@ func TestExternalConfigurationAdoptionPreservesSourceAndHandsOffSupervision(t *t
 	m.refreshDevices()
 	m.refreshExternalConfigurationRegistry()
 	externalID := opaqueExternalConfigurationID(externalPath)
-	prepared := m.prepareExternalAdoption(context.Background(), configurationAdoptParams{ConfigurationID: externalID, Name: "Adopted keyboard"})
+	params := configurationAdoptParams{ConfigurationID: externalID, ExpectedRevision: externalContentRevision(content), Name: "Adopted keyboard"}
+	if err := os.WriteFile(externalPath, append(content, []byte("\n;; edited")...), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if stale := m.prepareExternalAdoption(context.Background(), params); stale.err == nil || stale.err.Code != "stale_revision" {
+		t.Fatalf("adopted intervening edit: %#v", stale)
+	}
+	if err := os.WriteFile(externalPath, content, 0600); err != nil {
+		t.Fatal(err)
+	}
+	prepared := m.prepareExternalAdoption(context.Background(), params)
 	preparation, ok := prepared.result.(managedApplyPreparation)
 	if prepared.err != nil || !ok {
 		t.Fatalf("adoption was not prepared: %#v", prepared)
@@ -1493,6 +1555,17 @@ func TestEnvironmentValue(t *testing.T) {
 	}
 }
 
+func TestEventResumeRequiresBothCursorFields(t *testing.T) {
+	for _, args := range [][]string{{"--after", "0"}, {"--server", "srv_one"}} {
+		if code := eventsCLI(context.Background(), append([]string{"subscribe"}, args...), true); code != 2 {
+			t.Fatalf("partial cursor %v returned %d", args, code)
+		}
+	}
+	if params, err := parseEventCursor(json.RawMessage(`{}`)); err != nil || params.AfterEventID != nil {
+		t.Fatalf("live-only subscription: %#v %v", params, err)
+	}
+}
+
 func TestParseCLIInvocationAcceptsJSONForEveryPosition(t *testing.T) {
 	tests := []struct {
 		arguments []string
@@ -1550,7 +1623,7 @@ func TestPublicCommandDocumentationSurfacesStayIndexed(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, command := range commandHelp {
-		if !bytes.Contains(wiki, []byte(command.Invocation)) {
+		if !bytes.Contains(wiki, []byte(strings.ReplaceAll(command.Invocation, "|", `\|`))) {
 			t.Errorf("GitHub Wiki command index is missing invocation %q", command.Invocation)
 		}
 		manualSection := ".SS " + strings.ToUpper(command.Name)
@@ -1559,6 +1632,12 @@ func TestPublicCommandDocumentationSurfacesStayIndexed(t *testing.T) {
 		}
 	}
 	for name, data := range map[string][]byte{"GitHub Wiki": wiki, "man page": manual} {
+		if !bytes.Contains(data, []byte("events subscribe --after 42 --server srv_0123")) {
+			t.Errorf("%s is missing the complete replay cursor example", name)
+		}
+		if !bytes.Contains(data, []byte("config adopt cfg_0123 12345")) {
+			t.Errorf("%s is missing the revision-bound adoption example", name)
+		}
 		if !bytes.Contains(data, []byte("scope:all")) || !bytes.Contains(data, []byte("scope:product:NAME")) {
 			t.Errorf("%s is missing explicit shared capture targets", name)
 		}

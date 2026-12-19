@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"syscall"
+	"time"
 )
 
 type unixLock struct{ file *os.File }
@@ -69,10 +70,11 @@ func (system defaultSystem) AcquireLock() (Lock, string, error) {
 }
 
 func (defaultSystem) DialAPISocket(path string) (APIConnection, error) {
-	connection, err := net.DialUnix("unix", nil, &net.UnixAddr{Name: path, Net: "unix"})
+	socket, err := net.DialTimeout("unix", path, 3*time.Second)
 	if err != nil {
 		return nil, err
 	}
+	connection := socket.(*net.UnixConn)
 	uid, err := peerUIDFor(connection)
 	if err != nil || uid != os.Geteuid() {
 		_ = connection.Close()

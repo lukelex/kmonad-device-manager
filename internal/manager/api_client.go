@@ -2,13 +2,17 @@ package manager
 
 import (
 	"bufio"
+	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/lukelex/kmonad-device-manager/internal/platform"
 )
 
 func managerCLI(arguments []string, jsonOutput bool) int {
@@ -17,12 +21,7 @@ func managerCLI(arguments []string, jsonOutput bool) int {
 		return 2
 	}
 	data, apiErr, err := requestManagerAPI("manager.get", struct{}{})
-	if err != nil {
-		writeCLIError(os.Stderr, jsonOutput, "manager_unavailable", err.Error())
-		return 1
-	}
-	if apiErr != nil {
-		writeCLIError(os.Stderr, jsonOutput, apiErr.Code, apiErr.Message)
+	if clientFailed(jsonOutput, apiErr, err) {
 		return 1
 	}
 	var info ManagerInfo
@@ -47,12 +46,7 @@ func snapshotCLI(arguments []string, jsonOutput bool) int {
 		return 2
 	}
 	data, apiErr, err := requestManagerAPI("snapshot.get", struct{}{})
-	if err != nil {
-		writeCLIError(os.Stderr, jsonOutput, "manager_unavailable", err.Error())
-		return 1
-	}
-	if apiErr != nil {
-		writeCLIError(os.Stderr, jsonOutput, apiErr.Code, apiErr.Message)
+	if clientFailed(jsonOutput, apiErr, err) {
 		return 1
 	}
 	var snapshot Snapshot
@@ -71,7 +65,7 @@ func snapshotCLI(arguments []string, jsonOutput bool) int {
 	return 0
 }
 
-func eventsCLI(arguments []string, jsonOutput bool) int {
+func eventsCLI(ctx context.Context, arguments []string, jsonOutput bool) int {
 	if len(arguments) == 0 || arguments[0] != "subscribe" || len(arguments)%2 == 0 {
 		writeCLIError(os.Stderr, jsonOutput, "invalid_arguments", "events requires subscribe with optional --after EVENT_ID and --server SERVER_ID")
 		return 2
@@ -79,6 +73,12 @@ func eventsCLI(arguments []string, jsonOutput bool) int {
 	params := eventsSubscribeParams{}
 	for index := 1; index < len(arguments); index += 2 {
 		switch arguments[index] {
+		case "--cursor":
+			decoded, err := decodeCursor(arguments[index+1])
+			if len(arguments) != 3 || err != nil {
+				return usageFailure(jsonOutput, "provide one valid --cursor without --after or --server")
+			}
+			params = decoded
 		case "--after":
 			if params.AfterEventID != nil {
 				writeCLIError(os.Stderr, jsonOutput, "invalid_arguments", "--after may only be specified once")
@@ -91,58 +91,34 @@ func eventsCLI(arguments []string, jsonOutput bool) int {
 			}
 			params.AfterEventID = &after
 		case "--server":
-			if params.AfterServerID != "" || arguments[index+1] == "" {
+			if params.AfterServerID != "" || strings.TrimSpace(arguments[index+1]) == "" {
 				writeCLIError(os.Stderr, jsonOutput, "invalid_arguments", "--server requires one server ID")
 				return 2
 			}
 			params.AfterServerID = arguments[index+1]
 		default:
-			writeCLIError(os.Stderr, jsonOutput, "invalid_arguments", "events accepts only --after EVENT_ID and --server SERVER_ID")
+			writeCLIError(os.Stderr, jsonOutput, "invalid_arguments", "use --cursor CURSOR or --after EVENT_ID with --server SERVER_ID")
 			return 2
 		}
 	}
-	path, err := host.APISocketPath()
-	if err != nil {
-		writeCLIError(os.Stderr, jsonOutput, "manager_unavailable", err.Error())
-		return 1
-	}
-	connection, err := host.DialAPISocket(path)
-	if err != nil {
-		writeCLIError(os.Stderr, jsonOutput, "manager_unavailable", err.Error())
-		return 1
-	}
-	defer connection.Close()
-	reader := bufio.NewReader(connection)
-	if err := writeAPIClientRequest(connection, apiRequest{Type: "request", ID: "hello", Method: "session.hello", Params: json.RawMessage(`{"supported_versions":[1]}`)}); err != nil {
-		writeCLIError(os.Stderr, jsonOutput, "manager_unavailable", err.Error())
-		return 1
-	}
-	if response, err := readAPIClientResponse(reader); err != nil {
-		writeCLIError(os.Stderr, jsonOutput, "manager_unavailable", err.Error())
-		return 1
-	} else if response.Error != nil {
-		writeCLIError(os.Stderr, jsonOutput, response.Error.Code, response.Error.Message)
-		return 1
-	}
-	encoded, err := json.Marshal(params)
-	if err != nil {
-		writeCLIError(os.Stderr, jsonOutput, "invalid_arguments", err.Error())
+	if (params.AfterEventID != nil) != (params.AfterServerID != "") {
+		writeCLIError(os.Stderr, jsonOutput, "invalid_arguments", "--after and --server must be supplied together")
 		return 2
 	}
-	if err := writeAPIClientRequest(connection, apiRequest{Type: "request", ID: "events", Method: "events.subscribe", Params: encoded}); err != nil {
-		writeCLIError(os.Stderr, jsonOutput, "manager_unavailable", err.Error())
+	session, apiErr, err := openManagerSessionContext(ctx)
+	if clientFailed(jsonOutput, apiErr, err) {
 		return 1
 	}
-	if response, err := readAPIClientResponse(reader); err != nil {
-		writeCLIError(os.Stderr, jsonOutput, "manager_unavailable", err.Error())
-		return 1
-	} else if response.Error != nil {
-		writeCLIError(os.Stderr, jsonOutput, response.Error.Code, response.Error.Message)
+	defer session.Close()
+	stop := context.AfterFunc(ctx, func() { session.Close() })
+	defer stop()
+	_, apiErr, err = session.call("events.subscribe", params, "")
+	if clientFailed(jsonOutput, apiErr, err) {
 		return 1
 	}
 	for {
-		event, err := readAPIClientEvent(reader)
-		if err == io.EOF {
+		event, err := readAPIClientEvent(session.reader)
+		if err == io.EOF || ctx.Err() != nil {
 			return 0
 		}
 		if err != nil {
@@ -181,7 +157,7 @@ func readAPIClientEvent(reader *bufio.Reader) (Event, error) {
 	return frame.Event, nil
 }
 
-func identifyCLI(arguments []string, jsonOutput bool) int {
+func identifyCLI(ctx context.Context, wait bool, arguments []string, jsonOutput bool) int {
 	if len(arguments) == 0 {
 		writeCLIError(os.Stderr, jsonOutput, "invalid_arguments", "identify requires start, status, or cancel")
 		return 2
@@ -224,14 +200,12 @@ func identifyCLI(arguments []string, jsonOutput bool) int {
 		writeCLIError(os.Stderr, jsonOutput, "invalid_arguments", "identify requires start, status, or cancel")
 		return 2
 	}
-	operation, apiErr, err := requestIdentificationOperation(method, params)
-	if err != nil {
-		writeCLIError(os.Stderr, jsonOutput, "manager_unavailable", err.Error())
+	operation, apiErr, err := requestOperation(method, params)
+	if clientFailed(jsonOutput, apiErr, err) {
 		return 1
 	}
-	if apiErr != nil {
-		writeCLIError(os.Stderr, jsonOutput, apiErr.Code, apiErr.Message)
-		return 1
+	if wait {
+		return awaitOperation(ctx, operation.ID, 35*time.Second, jsonOutput)
 	}
 	return writeOperationCLI(operation, jsonOutput)
 }
@@ -249,7 +223,7 @@ func writeOperationCLI(operation Operation, jsonOutput bool) int {
 	return 0
 }
 
-func inputScanCLI(arguments []string, jsonOutput bool) int {
+func inputScanCLI(ctx context.Context, wait bool, arguments []string, jsonOutput bool) int {
 	if len(arguments) == 0 {
 		writeCLIError(os.Stderr, jsonOutput, "invalid_arguments", "inputscan requires get, probe, status, or cancel")
 		return 2
@@ -261,12 +235,7 @@ func inputScanCLI(arguments []string, jsonOutput bool) int {
 			return 2
 		}
 		data, apiErr, err := requestManagerAPI("device.inputscan.get", inputScanParams{DeviceID: arguments[1]})
-		if err != nil {
-			writeCLIError(os.Stderr, jsonOutput, "manager_unavailable", err.Error())
-			return 1
-		}
-		if apiErr != nil {
-			writeCLIError(os.Stderr, jsonOutput, apiErr.Code, apiErr.Message)
+		if clientFailed(jsonOutput, apiErr, err) {
 			return 1
 		}
 		var result struct {
@@ -309,14 +278,12 @@ func inputScanCLI(arguments []string, jsonOutput bool) int {
 			writeCLIError(os.Stderr, jsonOutput, "invalid_arguments", "inputscan probe requires DEVICE_ID TOKEN and an optional --timeout SECONDS")
 			return 2
 		}
-		operation, apiErr, err := requestIdentificationOperation("device.inputscan.probe", start)
-		if err != nil {
-			writeCLIError(os.Stderr, jsonOutput, "manager_unavailable", err.Error())
+		operation, apiErr, err := requestOperation("device.inputscan.probe", start)
+		if clientFailed(jsonOutput, apiErr, err) {
 			return 1
 		}
-		if apiErr != nil {
-			writeCLIError(os.Stderr, jsonOutput, apiErr.Code, apiErr.Message)
-			return 1
+		if wait {
+			return awaitOperation(ctx, operation.ID, 35*time.Second, jsonOutput)
 		}
 		return writeOperationCLI(operation, jsonOutput)
 	case "status":
@@ -324,13 +291,8 @@ func inputScanCLI(arguments []string, jsonOutput bool) int {
 			writeCLIError(os.Stderr, jsonOutput, "invalid_arguments", "inputscan status requires OPERATION_ID")
 			return 2
 		}
-		operation, apiErr, err := requestIdentificationOperation("operation.get", identifyCancelParams{OperationID: arguments[1]})
-		if err != nil {
-			writeCLIError(os.Stderr, jsonOutput, "manager_unavailable", err.Error())
-			return 1
-		}
-		if apiErr != nil {
-			writeCLIError(os.Stderr, jsonOutput, apiErr.Code, apiErr.Message)
+		operation, apiErr, err := requestOperation("operation.get", identifyCancelParams{OperationID: arguments[1]})
+		if clientFailed(jsonOutput, apiErr, err) {
 			return 1
 		}
 		return writeOperationCLI(operation, jsonOutput)
@@ -339,13 +301,8 @@ func inputScanCLI(arguments []string, jsonOutput bool) int {
 			writeCLIError(os.Stderr, jsonOutput, "invalid_arguments", "inputscan cancel requires OPERATION_ID")
 			return 2
 		}
-		operation, apiErr, err := requestIdentificationOperation("device.inputscan.cancel", identifyCancelParams{OperationID: arguments[1]})
-		if err != nil {
-			writeCLIError(os.Stderr, jsonOutput, "manager_unavailable", err.Error())
-			return 1
-		}
-		if apiErr != nil {
-			writeCLIError(os.Stderr, jsonOutput, apiErr.Code, apiErr.Message)
+		operation, apiErr, err := requestOperation("device.inputscan.cancel", identifyCancelParams{OperationID: arguments[1]})
+		if clientFailed(jsonOutput, apiErr, err) {
 			return 1
 		}
 		return writeOperationCLI(operation, jsonOutput)
@@ -355,7 +312,7 @@ func inputScanCLI(arguments []string, jsonOutput bool) int {
 	}
 }
 
-func requestIdentificationOperation(method string, params any, key ...string) (Operation, *apiError, error) {
+func requestOperation(method string, params any, key ...string) (Operation, *apiError, error) {
 	selected := ""
 	if len(key) != 0 {
 		selected = key[0]
@@ -381,6 +338,23 @@ func requestManagerAPI(method string, params any) (json.RawMessage, *apiError, e
 }
 
 func requestManagerAPIWithKey(method string, params any, key string) (json.RawMessage, *apiError, error) {
+	session, apiErr, err := openManagerSession()
+	if err != nil || apiErr != nil {
+		return nil, apiErr, err
+	}
+	defer session.Close()
+	return session.call(method, params, key)
+}
+
+type managerSession struct {
+	platform.APIConnection
+	reader *bufio.Reader
+}
+
+func openManagerSession() (*managerSession, *apiError, error) {
+	return openManagerSessionContext(context.Background())
+}
+func openManagerSessionContext(ctx context.Context) (*managerSession, *apiError, error) {
 	path, err := host.APISocketPath()
 	if err != nil {
 		return nil, nil, fmt.Errorf("cannot locate manager API: %w", err)
@@ -389,23 +363,33 @@ func requestManagerAPIWithKey(method string, params any, key string) (json.RawMe
 	if err != nil {
 		return nil, nil, fmt.Errorf("cannot connect to manager API: %w", err)
 	}
-	defer connection.Close()
-	reader := bufio.NewReader(connection)
-	if err := writeAPIClientRequest(connection, apiRequest{
-		Type: "request", ID: "hello", Method: "session.hello", Params: json.RawMessage(`{"supported_versions":[1]}`),
-	}); err != nil {
+	if err := connection.SetDeadline(time.Now().Add(apiDefaultDeadline + time.Second)); err != nil {
+		connection.Close()
 		return nil, nil, err
 	}
-	if response, err := readAPIClientResponse(reader); err != nil {
-		return nil, nil, err
-	} else if response.Error != nil {
-		return nil, response.Error, nil
+	stop := context.AfterFunc(ctx, func() { connection.Close() })
+	defer stop()
+	session := &managerSession{connection, bufio.NewReader(connection)}
+	data, apiErr, err := session.call("session.hello", map[string][]int{"supported_versions": {1}}, "")
+	if err != nil || apiErr != nil {
+		connection.Close()
+		return nil, apiErr, err
 	}
+	var hello struct {
+		Version int `json:"selected_version"`
+	}
+	if json.Unmarshal(data, &hello) != nil || hello.Version != 1 {
+		connection.Close()
+		return nil, nil, fmt.Errorf("invalid manager protocol version")
+	}
+	return session, nil, nil
+}
+func (session *managerSession) call(method string, params any, key string) (json.RawMessage, *apiError, error) {
 	encoded, err := json.Marshal(params)
 	if err != nil {
 		return nil, nil, fmt.Errorf("encode API parameters: %w", err)
 	}
-	request := apiRequest{Type: "request", ID: "operation", Method: method, Params: encoded}
+	request := apiRequest{Type: "request", ID: method, Method: method, Params: encoded}
 	if isIdempotentMutationMethod(method) {
 		request.IdempotencyKey = key
 		if key == "" {
@@ -415,21 +399,22 @@ func requestManagerAPIWithKey(method string, params any, key string) (json.RawMe
 			}
 		}
 	}
-	if err := writeAPIClientRequest(connection, request); err != nil {
+	if err := writeAPIClientRequest(session, request); err != nil {
 		return nil, nil, err
 	}
-	response, err := readAPIClientResponse(reader)
+	response, err := readAPIClientResponse(session.reader, request.ID)
 	if err != nil {
 		return nil, nil, err
 	}
 	if response.Error != nil {
 		return nil, response.Error, nil
 	}
-	data, err := json.Marshal(response.Result)
-	if err != nil {
-		return nil, nil, fmt.Errorf("decode manager API response: %w", err)
+	if method == "events.subscribe" {
+		if err := session.SetDeadline(time.Time{}); err != nil {
+			return nil, nil, err
+		}
 	}
-	return data, nil, nil
+	return response.Result, nil, nil
 }
 
 func validateCLI(arguments []string, jsonOutput bool) int {
@@ -441,7 +426,7 @@ func validateCLI(arguments []string, jsonOutput bool) int {
 	if limit <= 0 {
 		limit = defaultMaxConfigBytes
 	}
-	data, err := readFileLimited(arguments[1], limit)
+	data, err := readCandidate(arguments[1], limit)
 	if err != nil {
 		writeCLIError(os.Stderr, jsonOutput, "candidate_unreadable", err.Error())
 		return 1
@@ -459,12 +444,7 @@ func validateCLI(arguments []string, jsonOutput bool) int {
 		params.Content = &content
 	}
 	data, apiErr, err := requestManagerAPI("validation.preview", params)
-	if err != nil {
-		writeCLIError(os.Stderr, jsonOutput, "manager_unavailable", err.Error())
-		return 1
-	}
-	if apiErr != nil {
-		writeCLIError(os.Stderr, jsonOutput, apiErr.Code, apiErr.Message)
+	if clientFailed(jsonOutput, apiErr, err) {
 		return 1
 	}
 	var result struct {
@@ -479,13 +459,13 @@ func validateCLI(arguments []string, jsonOutput bool) int {
 			writeCLIError(os.Stderr, true, "output_failed", err.Error())
 			return 1
 		}
-		return 0
+		return outcomeExit(result.Validation.Outcome == ValidationValid)
 	}
 	fmt.Printf("OUTCOME: %s\nREASON CODE: %s\nREASON: %s\n", result.Validation.Outcome, result.Validation.ReasonCode, result.Validation.Reason)
 	for _, diagnostic := range result.Validation.Diagnostics {
 		fmt.Printf("%s: %s\n", diagnostic.Severity, diagnostic.Summary)
 	}
-	return 0
+	return outcomeExit(result.Validation.Outcome == ValidationValid)
 }
 
 func applyCLI(arguments []string, jsonOutput bool, key ...string) int {
@@ -493,67 +473,59 @@ func applyCLI(arguments []string, jsonOutput bool, key ...string) int {
 		writeCLIError(os.Stderr, jsonOutput, "invalid_arguments", "apply requires MODEL_FILE and --name NAME for a new configuration")
 		return 2
 	}
-	limit := loadSettings().maxConfigBytes
-	if limit <= 0 {
-		limit = defaultMaxConfigBytes
-	}
-	data, err := readFileLimited(arguments[0], limit)
-	if err != nil {
-		writeCLIError(os.Stderr, jsonOutput, "candidate_unreadable", err.Error())
-		return 1
-	}
-	var model ManagedConfigurationModel
-	if err := json.Unmarshal(data, &model); err != nil {
-		writeCLIError(os.Stderr, jsonOutput, "invalid_arguments", "MODEL_FILE must contain a managed configuration JSON object")
-		return 2
-	}
-	params := configurationApplyParams{Model: model}
+	var name, id, revision string
+	seen := map[string]bool{}
+
 	for index := 1; index < len(arguments); index += 2 {
 		if index+1 >= len(arguments) {
 			writeCLIError(os.Stderr, jsonOutput, "invalid_arguments", "apply options require a value")
 			return 2
 		}
-		switch arguments[index] {
+		option, value := arguments[index], arguments[index+1]
+		if seen[option] || value == "" {
+			return usageFailure(jsonOutput, "apply options require one nonempty value")
+		}
+		seen[option] = true
+		switch option {
 		case "--name":
-			params.Name = arguments[index+1]
+			name = value
 		case "--id":
-			params.ConfigurationID = arguments[index+1]
+			id = value
 		case "--revision":
-			revision, err := strconv.ParseUint(arguments[index+1], 10, 64)
-			if err != nil || revision == 0 {
-				writeCLIError(os.Stderr, jsonOutput, "invalid_arguments", "--revision must be a positive integer")
-				return 2
-			}
-			params.ExpectedRevision = &revision
+			revision = value
 		default:
-			writeCLIError(os.Stderr, jsonOutput, "invalid_arguments", "apply accepts only --name, --id, and --revision")
-			return 2
+			return usageFailure(jsonOutput, "unknown apply option")
 		}
 	}
-	operation, apiErr, err := requestIdentificationOperation("configuration.apply", params, key...)
-	if err != nil {
-		writeCLIError(os.Stderr, jsonOutput, "manager_unavailable", err.Error())
-		return 1
+	if id == "" && revision == "" && name != "" {
+		return runConfig([]string{"create", arguments[0], "--name", name}, jsonOutput, true, key...)
 	}
-	if apiErr != nil {
-		writeCLIError(os.Stderr, jsonOutput, apiErr.Code, apiErr.Message)
-		return 1
+	if id == "" || revision == "" {
+		return usageFailure(jsonOutput, "apply requires --name for create or --id and --revision for update")
 	}
-	if jsonOutput {
-		if err := json.NewEncoder(os.Stdout).Encode(map[string]Operation{"operation": operation}); err != nil {
-			writeCLIError(os.Stderr, true, "output_failed", err.Error())
-			return 1
-		}
-		return 0
+	args := []string{"update", id, revision, arguments[0]}
+	if name != "" {
+		args = append(args, "--name", name)
 	}
-	fmt.Printf("ID: %s\nSTATE: %s\nCONFIGURATION: %s\nREASON CODE: %s\nREASON: %s\n", operation.ID, operation.State, operation.Resource.ID, operation.ReasonCode, operation.Reason)
-	return 0
+	return runConfig(args, jsonOutput, true, key...)
 }
 
 func configCLI(arguments []string, jsonOutput bool, key ...string) int {
+	return runConfig(positionalRevision(arguments), jsonOutput, false, key...)
+}
+func runConfig(arguments []string, jsonOutput, applyAlias bool, key ...string) int {
 	if len(arguments) == 0 {
 		writeCLIError(os.Stderr, jsonOutput, "invalid_arguments", "config requires list, create, update, enable, disable, delete, or adopt")
 		return 2
+	}
+	if arguments[0] == "history" {
+		return historyCLI(arguments, jsonOutput)
+	}
+	if arguments[0] == "diff" {
+		return diffCLI(arguments, jsonOutput)
+	}
+	if arguments[0] == "model" {
+		return modelCLI(arguments, jsonOutput)
 	}
 	if arguments[0] == "list" {
 		if len(arguments) != 1 {
@@ -612,27 +584,41 @@ func configCLI(arguments []string, jsonOutput bool, key ...string) int {
 		} else {
 			method, params = "configuration.set_enabled", configurationSetEnabledParams{ConfigurationID: arguments[1], ExpectedRevision: revision, Enabled: arguments[0] == "enable"}
 		}
+	case "rollback":
+		if len(arguments) != 6 || arguments[2] != "--to" || arguments[4] != "--revision" {
+			return usageFailure(jsonOutput, "config rollback requires CONFIGURATION_ID --to TARGET --revision REVISION")
+		}
+		target, e1 := strconv.ParseUint(arguments[3], 10, 64)
+		expected, e2 := strconv.ParseUint(arguments[5], 10, 64)
+		if e1 != nil || e2 != nil || target == 0 || expected == 0 {
+			return usageFailure(jsonOutput, "rollback revisions must be positive integers")
+		}
+		method, params = "configuration.rollback", rollbackParams{arguments[1], expected, target}
 	case "adopt":
-		if len(arguments) != 2 && (len(arguments) != 4 || arguments[2] != "--name") {
-			writeCLIError(os.Stderr, jsonOutput, "invalid_arguments", "config adopt requires EXTERNAL_CONFIGURATION_ID and an optional --name NAME")
+		if len(arguments) != 3 && (len(arguments) != 5 || arguments[3] != "--name") {
+			writeCLIError(os.Stderr, jsonOutput, "invalid_arguments", "config adopt requires EXTERNAL_CONFIGURATION_ID CONTENT_REVISION and an optional --name NAME")
 			return 2
 		}
-		adopt := configurationAdoptParams{ConfigurationID: arguments[1]}
-		if len(arguments) == 4 {
-			adopt.Name = arguments[3]
+		revision, err := strconv.ParseUint(arguments[2], 10, 64)
+		if err != nil || revision == 0 {
+			writeCLIError(os.Stderr, jsonOutput, "invalid_arguments", "CONTENT_REVISION must be a positive integer")
+			return 2
+		}
+		adopt := configurationAdoptParams{ConfigurationID: arguments[1], ExpectedRevision: revision}
+		if len(arguments) == 5 {
+			adopt.Name = arguments[4]
 		}
 		method, params = "configuration.adopt", adopt
 	default:
 		writeCLIError(os.Stderr, jsonOutput, "invalid_arguments", "config requires list, create, update, enable, disable, delete, or adopt")
 		return 2
 	}
-	operation, apiErr, err := requestIdentificationOperation(method, params, key...)
-	if err != nil {
-		writeCLIError(os.Stderr, jsonOutput, "manager_unavailable", err.Error())
-		return 1
+	// Preserve the method in existing durable retry fingerprints.
+	if applyAlias {
+		method = "configuration.apply"
 	}
-	if apiErr != nil {
-		writeCLIError(os.Stderr, jsonOutput, apiErr.Code, apiErr.Message)
+	operation, apiErr, err := requestOperation(method, params, key...)
+	if clientFailed(jsonOutput, apiErr, err) {
 		return 1
 	}
 	if jsonOutput {
@@ -640,10 +626,10 @@ func configCLI(arguments []string, jsonOutput bool, key ...string) int {
 			writeCLIError(os.Stderr, true, "output_failed", err.Error())
 			return 1
 		}
-		return 0
+		return outcomeExit(operation.State == OperationSucceeded)
 	}
 	fmt.Printf("ID: %s\nSTATE: %s\nCONFIGURATION: %s\nREVISION: %d\nREASON CODE: %s\nREASON: %s\n", operation.ID, operation.State, operation.Resource.ID, operation.ConfigurationRevision, operation.ReasonCode, operation.Reason)
-	return 0
+	return outcomeExit(operation.State == OperationSucceeded)
 }
 
 func configurationContentCLI(arguments []string, jsonOutput bool) int {
@@ -669,12 +655,7 @@ func configurationContentCLI(arguments []string, jsonOutput bool) int {
 		params = configurationExportParams{ConfigurationID: arguments[1], Format: arguments[2]}
 	}
 	data, apiErr, err := requestManagerAPI(method, params)
-	if err != nil {
-		writeCLIError(os.Stderr, jsonOutput, "manager_unavailable", err.Error())
-		return 1
-	}
-	if apiErr != nil {
-		writeCLIError(os.Stderr, jsonOutput, apiErr.Code, apiErr.Message)
+	if clientFailed(jsonOutput, apiErr, err) {
 		return 1
 	}
 	if jsonOutput {
@@ -694,12 +675,7 @@ func configurationContentCLI(arguments []string, jsonOutput bool) int {
 
 func listConfigurationsCLI(jsonOutput bool) int {
 	data, apiErr, err := requestManagerAPI("configuration.list", map[string]any{})
-	if err != nil {
-		writeCLIError(os.Stderr, jsonOutput, "manager_unavailable", err.Error())
-		return 1
-	}
-	if apiErr != nil {
-		writeCLIError(os.Stderr, jsonOutput, apiErr.Code, apiErr.Message)
+	if clientFailed(jsonOutput, apiErr, err) {
 		return 1
 	}
 	var result struct {
@@ -717,7 +693,11 @@ func listConfigurationsCLI(jsonOutput bool) int {
 		return 0
 	}
 	for _, configuration := range result.Configurations {
-		fmt.Printf("%s\t%s\t%s\t%s\t%s\n", configuration.ID, configuration.Ownership, configuration.Runtime.Phase, configuration.Runtime.ReasonCode, configuration.Name)
+		fmt.Printf("%s\t%s\t%s\t%s\tenabled=%t\tdesired_revision=%d\tactive_revision=%d", configuration.ID, configuration.Ownership, configuration.Runtime.Phase, configuration.Runtime.ReasonCode, configuration.Enabled, configuration.DesiredRevision, configuration.ActiveRevision)
+		if configuration.ContentRevision != 0 {
+			fmt.Printf("\tcontent_revision=%d", configuration.ContentRevision)
+		}
+		fmt.Printf("\t%s\n", configuration.Name)
 	}
 	return 0
 }
@@ -727,7 +707,7 @@ func readManagedModelCLI(path string, jsonOutput bool) (ManagedConfigurationMode
 	if limit <= 0 {
 		limit = defaultMaxConfigBytes
 	}
-	data, err := readFileLimited(path, limit)
+	data, err := readCandidate(path, limit)
 	if err != nil {
 		writeCLIError(os.Stderr, jsonOutput, "candidate_unreadable", err.Error())
 		return ManagedConfigurationModel{}, 1
@@ -749,17 +729,64 @@ func writeAPIClientRequest(writer interface{ Write([]byte) (int, error) }, reque
 	return err
 }
 
-func readAPIClientResponse(reader *bufio.Reader) (apiResponse, error) {
+type clientResponse struct {
+	Type   string          `json:"type"`
+	ID     string          `json:"id"`
+	Result json.RawMessage `json:"result"`
+	Error  *apiError       `json:"error"`
+}
+
+func readAPIClientResponse(reader *bufio.Reader, id string) (clientResponse, error) {
 	line, err := reader.ReadBytes('\n')
 	if err != nil {
-		return apiResponse{}, err
+		return clientResponse{}, err
 	}
-	var response apiResponse
+	var response clientResponse
 	if err := json.Unmarshal(line, &response); err != nil {
-		return apiResponse{}, err
+		return clientResponse{}, err
 	}
-	if response.Type != "response" || response.ID == "" {
-		return apiResponse{}, fmt.Errorf("invalid manager API response")
+	if response.Type != "response" || response.ID != id || (response.Error == nil && !isJSONObject(response.Result)) || (response.Error != nil && (len(response.Result) != 0 || response.Error.Code == "")) {
+		return clientResponse{}, fmt.Errorf("invalid manager API response")
 	}
 	return response, nil
+}
+
+func outcomeExit(succeeded bool) int {
+	if succeeded {
+		return 0
+	}
+	return 1
+}
+
+func clientFailed(jsonOutput bool, failure *apiError, err error) bool {
+	if err != nil {
+		code := "manager_unavailable"
+		if errors.Is(err, os.ErrDeadlineExceeded) {
+			code = "deadline_exceeded"
+		}
+		failure = &apiError{Code: code, Message: err.Error()}
+	}
+	if failure == nil {
+		return false
+	}
+	if jsonOutput {
+		_ = json.NewEncoder(os.Stderr).Encode(map[string]*apiError{"error": failure})
+	} else {
+		writeCLIError(os.Stderr, false, failure.Code, failure.Message)
+	}
+	return true
+}
+
+func readCandidate(path string, limit int64) ([]byte, error) {
+	if path != "-" {
+		return readFileLimited(path, limit)
+	}
+	return readCandidateStream(os.Stdin, limit)
+}
+func readCandidateStream(r io.Reader, limit int64) ([]byte, error) {
+	data, err := io.ReadAll(io.LimitReader(r, limit+1))
+	if int64(len(data)) > limit {
+		return nil, fmt.Errorf("configuration exceeds %d-byte limit", limit)
+	}
+	return data, err
 }

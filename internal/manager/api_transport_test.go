@@ -16,6 +16,13 @@ import (
 	"github.com/lukelex/kmonad-device-manager/internal/platform"
 )
 
+func TestClientRejectsUnrelatedResponse(t *testing.T) {
+	reader := bufio.NewReader(strings.NewReader(`{"type":"response","id":"session.hello","result":{}}` + "\n"))
+	if _, err := readAPIClientResponse(reader, "configuration.update"); err == nil {
+		t.Fatal("accepted stale hello as mutation response")
+	}
+}
+
 func TestAPIRejectsOversizedRequestIdentityBeforeDispatch(t *testing.T) {
 	frame := []byte(`{"type":"request","id":"` + strings.Repeat("x", 129) + `","method":"configuration.export","params":{}}`)
 	_, apiErr := parseAPIRequest(frame)
@@ -265,7 +272,13 @@ func TestAPIServerReplaysOrderedEvents(t *testing.T) {
 	if response := readAPIResponse(t, reader); response.Error != nil {
 		t.Fatalf("hello failed: %#v", response)
 	}
-	writeAPIRequest(t, connection, `{"type":"request","id":"events","method":"events.subscribe","params":{"after_event_id":0}}`)
+	for _, params := range []string{`{"after_event_id":0}`, `{"after_server_id":"srv_one"}`, `{"after_server_id":""}`, `{"after_event_id":null,"after_server_id":null}`, `{"after_event_id":0,"after_server_id":" "}`} {
+		writeAPIRequest(t, connection, `{"type":"request","id":"partial","method":"events.subscribe","params":`+params+`}`)
+		if reply := readAPIResponse(t, reader); reply.Error == nil || reply.Error.Code != "invalid_request" {
+			t.Fatalf("accepted partial cursor %s: %#v", params, reply)
+		}
+	}
+	writeAPIRequest(t, connection, `{"type":"request","id":"events","method":"events.subscribe","params":{"after_event_id":0,"after_server_id":"`+server.serverID+`"}}`)
 	if response := readAPIResponse(t, reader); response.ID != "events" || response.Error != nil {
 		t.Fatalf("event subscription failed: %#v", response)
 	}
@@ -544,6 +557,12 @@ func TestAPIConfigurationApplyPersistsAndReportsCompletion(t *testing.T) {
 	writeAPIRequest(t, connection, `{"type":"request","id":"replay-apply","method":"configuration.apply","idempotency_key":"test-apply","params":{"model":{"behavior":"(defsrc a)","device_id":"`+opaqueDeviceID(keyboard.Identity)+`"},"name":"Keyboard"}}`)
 	if replay := operationFromResult(t, readAPIResponse(t, reader)); replay.ID != operation.ID || server.owner.starts.Load() != starts {
 		t.Fatalf("apply retry caused another process transition: %#v", replay)
+	}
+	for _, field := range []string{"", `,"enabled":null`, `,"enabled":"false"`} {
+		writeAPIRequest(t, connection, `{"type":"request","id":"invalid","method":"configuration.set_enabled","idempotency_key":"test-disable","params":{"configuration_id":"`+operation.Resource.ID+`","expected_revision":`+strconv.FormatUint(operation.ConfigurationRevision, 10)+field+`}}`)
+		if reply := readAPIResponse(t, reader); reply.Error == nil || reply.Error.Code != "invalid_request" {
+			t.Fatalf("accepted invalid enabled field %q: %#v", field, reply)
+		}
 	}
 	writeAPIRequest(t, connection, `{"type":"request","id":"disable","method":"configuration.set_enabled","idempotency_key":"test-disable","params":{"configuration_id":"`+operation.Resource.ID+`","expected_revision":`+strconv.FormatUint(operation.ConfigurationRevision, 10)+`,"enabled":false}}`)
 	disabled := operationFromResult(t, readAPIResponse(t, reader))
