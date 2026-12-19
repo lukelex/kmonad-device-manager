@@ -16,7 +16,8 @@ _kmonad_device_manager() {
     --completion) words="--completion --help --json bash fish zsh" ;;
     --version) words="--help --json --version" ;;
     --help) words="--help --json" ;;
-    *) words="--completion --doctor --help --json --status --version -h apply config devices events identify inputscan manager ps snapshot validate" ;;
+    help) words="--help --json" ;;
+    *) words="--completion --doctor --help --json --status --version -h apply config devices events help identify inputscan manager ps snapshot validate" ;;
   esac
   COMPREPLY=( $(compgen -W "$words" -- "${COMP_WORDS[COMP_CWORD]}") )
 }

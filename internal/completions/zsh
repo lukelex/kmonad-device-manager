@@ -16,6 +16,7 @@ case "$words[2]" in
   --completion) candidates=(--completion --help --json bash fish zsh) ;;
   --version) candidates=(--help --json --version) ;;
   --help) candidates=(--help --json) ;;
-  *) candidates=(--completion --doctor --help --json --status --version -h apply config devices events identify inputscan manager ps snapshot validate) ;;
+  help) candidates=(--help --json) ;;
+  *) candidates=(--completion --doctor --help --json --status --version -h apply config devices events help identify inputscan manager ps snapshot validate) ;;
 esac
 compadd -- $candidates || _files

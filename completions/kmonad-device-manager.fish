@@ -66,6 +66,8 @@ complete -c kmonad-device-manager -n '__fish_seen_subcommand_from --version' -l 
 complete -c kmonad-device-manager -n '__fish_seen_subcommand_from --version' -l version
 complete -c kmonad-device-manager -n '__fish_seen_subcommand_from --help' -l help
 complete -c kmonad-device-manager -n '__fish_seen_subcommand_from --help' -l json
+complete -c kmonad-device-manager -n '__fish_seen_subcommand_from help' -l help
+complete -c kmonad-device-manager -n '__fish_seen_subcommand_from help' -l json
 complete -c kmonad-device-manager -n '__fish_use_subcommand' -l completion
 complete -c kmonad-device-manager -n '__fish_use_subcommand' -l doctor
 complete -c kmonad-device-manager -n '__fish_use_subcommand' -l help
@@ -77,6 +79,7 @@ complete -c kmonad-device-manager -n '__fish_use_subcommand' -a apply
 complete -c kmonad-device-manager -n '__fish_use_subcommand' -a config
 complete -c kmonad-device-manager -n '__fish_use_subcommand' -a devices
 complete -c kmonad-device-manager -n '__fish_use_subcommand' -a events
+complete -c kmonad-device-manager -n '__fish_use_subcommand' -a help
 complete -c kmonad-device-manager -n '__fish_use_subcommand' -a identify
 complete -c kmonad-device-manager -n '__fish_use_subcommand' -a inputscan
 complete -c kmonad-device-manager -n '__fish_use_subcommand' -a manager

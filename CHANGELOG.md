@@ -6,6 +6,8 @@ All notable changes to KMonad Device Manager are documented here.
 
 ### Added
 
+- Use `help COMMAND [ACTION]` or append `--help` for contextual text or JSON help.
+
 - Unsigned desktop archives include a native manager and per-user installer.
   A development Homebrew formula builds the macOS command from source.
 

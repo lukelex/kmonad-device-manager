@@ -34,6 +34,8 @@ kmonad-device-manager \- supervise one KMonad process per configured keyboard
 .B kmonad-device-manager --version [--json]
 .PP
 .B kmonad-device-manager {-h|--help} [--json]
+.PP
+.B kmonad-device-manager help COMMAND [ACTION] [--json]
 .SH DESCRIPTION
 .B kmonad-device-manager
 is a per-user service that discovers KMonad configuration files, waits
@@ -107,6 +109,9 @@ Show the installed manager version.
 .TP
 .B help
 Show the complete command index and option reference.
+.TP
+.B contextual help
+Show focused help
 .SH COMMANDS
 .SS SERVICE
 .B kmonad-device-manager
@@ -756,7 +761,24 @@ kmonad-device-manager --help
 kmonad-device-manager --help --json
 .EE
 .\" Generated commands
-
+.SS CONTEXTUAL HELP
+.B kmonad-device-manager help COMMAND [ACTION] [--json]
+.PP
+Show focused help. COMMAND [ACTION] --help is equivalent. Exit 0 on success, 1 on runtime failure, 2 for invalid arguments.
+.TP
+.B COMMAND
+Command or resource name.
+.TP
+.B ACTION
+Optional action within the resource.
+.TP
+.B --json
+Emit machine-readable JSON. Service mode emits one JSON object per log line; all one-shot commands emit one JSON document.
+.PP
+Returns the matching command metadata and exit statuses. Errors use a JSON error object on stderr.
+.EX
+kmonad-device-manager help config update --json
+.EE
 .SH CONFIGURATION
 Put files ending in \fB.kbd\fR in the configured directory. Each file should
 contain an input declaration such as:

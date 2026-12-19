@@ -31,6 +31,7 @@ it occurs. Errors requested as JSON are objects with `error.code` and
 | [completion](#completion) | `kmonad-device-manager --completion SHELL [--json]` | Print an embedded shell-completion definition. |
 | [version](#version) | `kmonad-device-manager --version [--json]` | Show the installed manager version. |
 | [help](#help) | `kmonad-device-manager {-h\|--help} [--json]` | Show the complete command index and option reference. |
+| [contextual help](#contextual-help) | `kmonad-device-manager help COMMAND [ACTION] [--json]` | Show focused help |
 
 ## Global output option
 
@@ -634,6 +635,21 @@ kmonad-device-manager --help --json
 ```
 
 <!-- Generated commands -->
+## Contextual help
+
+`kmonad-device-manager help COMMAND [ACTION] [--json]`
+
+Show focused help. COMMAND [ACTION] --help is equivalent. Exit 0 on success, 1 on runtime failure, 2 for invalid arguments.
+
+- `COMMAND`: Command or resource name.
+- `ACTION`: Optional action within the resource.
+- `--json`: Emit machine-readable JSON. Service mode emits one JSON object per log line; all one-shot commands emit one JSON document.
+
+Returns the matching command metadata and exit statuses. Errors use a JSON error object on stderr.
+
+```sh
+kmonad-device-manager help config update --json
+```
 
 ## Exit statuses
 

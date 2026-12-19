@@ -21,6 +21,13 @@ func Run(ctx context.Context, arguments []string, buildVersion string) int {
 		return 2
 	}
 
+	args := invocation.args
+	if len(args) > 0 && args[0] == "help" {
+		return contextualHelp(args[1:], invocation.jsonOutput)
+	}
+	if len(args) > 1 && (args[len(args)-1] == "--help" || args[len(args)-1] == "-h") {
+		return contextualHelp(args[:len(args)-1], invocation.jsonOutput)
+	}
 	switch {
 	case len(invocation.args) == 1 && invocation.args[0] == "--doctor":
 		return doctor(loadSettings(), invocation.jsonOutput)
