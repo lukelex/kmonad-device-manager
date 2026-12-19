@@ -44,6 +44,7 @@ type Lock interface {
 // APIConnection is an authenticated, same-user local API connection. Platform
 // implementations must reject unauthenticated peers before returning it.
 type APIConnection interface {
+	SetDeadline(time.Time) error
 	io.Reader
 	io.Writer
 	io.Closer

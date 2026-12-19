@@ -3,7 +3,9 @@ package manager
 import (
 	"bufio"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"github.com/lukelex/kmonad-device-manager/internal/platform"
 	"io"
 	"os"
 	"strconv"
@@ -17,12 +19,7 @@ func managerCLI(arguments []string, jsonOutput bool) int {
 		return 2
 	}
 	data, apiErr, err := requestManagerAPI("manager.get", struct{}{})
-	if err != nil {
-		writeCLIError(os.Stderr, jsonOutput, "manager_unavailable", err.Error())
-		return 1
-	}
-	if apiErr != nil {
-		writeCLIError(os.Stderr, jsonOutput, apiErr.Code, apiErr.Message)
+	if clientFailed(jsonOutput, apiErr, err) {
 		return 1
 	}
 	var info ManagerInfo
@@ -47,12 +44,7 @@ func snapshotCLI(arguments []string, jsonOutput bool) int {
 		return 2
 	}
 	data, apiErr, err := requestManagerAPI("snapshot.get", struct{}{})
-	if err != nil {
-		writeCLIError(os.Stderr, jsonOutput, "manager_unavailable", err.Error())
-		return 1
-	}
-	if apiErr != nil {
-		writeCLIError(os.Stderr, jsonOutput, apiErr.Code, apiErr.Message)
+	if clientFailed(jsonOutput, apiErr, err) {
 		return 1
 	}
 	var snapshot Snapshot
@@ -106,22 +98,12 @@ func eventsCLI(arguments []string, jsonOutput bool) int {
 		return 2
 	}
 	session, apiErr, err := openManagerSession()
-	if err != nil {
-		writeCLIError(os.Stderr, jsonOutput, "manager_unavailable", err.Error())
-		return 1
-	}
-	if apiErr != nil {
-		writeCLIError(os.Stderr, jsonOutput, apiErr.Code, apiErr.Message)
+	if clientFailed(jsonOutput, apiErr, err) {
 		return 1
 	}
 	defer session.Close()
 	_, apiErr, err = session.call("events.subscribe", params, "")
-	if err != nil {
-		writeCLIError(os.Stderr, jsonOutput, "manager_unavailable", err.Error())
-		return 1
-	}
-	if apiErr != nil {
-		writeCLIError(os.Stderr, jsonOutput, apiErr.Code, apiErr.Message)
+	if clientFailed(jsonOutput, apiErr, err) {
 		return 1
 	}
 	for {
@@ -209,12 +191,7 @@ func identifyCLI(arguments []string, jsonOutput bool) int {
 		return 2
 	}
 	operation, apiErr, err := requestIdentificationOperation(method, params)
-	if err != nil {
-		writeCLIError(os.Stderr, jsonOutput, "manager_unavailable", err.Error())
-		return 1
-	}
-	if apiErr != nil {
-		writeCLIError(os.Stderr, jsonOutput, apiErr.Code, apiErr.Message)
+	if clientFailed(jsonOutput, apiErr, err) {
 		return 1
 	}
 	return writeOperationCLI(operation, jsonOutput)
@@ -245,12 +222,7 @@ func inputScanCLI(arguments []string, jsonOutput bool) int {
 			return 2
 		}
 		data, apiErr, err := requestManagerAPI("device.inputscan.get", inputScanParams{DeviceID: arguments[1]})
-		if err != nil {
-			writeCLIError(os.Stderr, jsonOutput, "manager_unavailable", err.Error())
-			return 1
-		}
-		if apiErr != nil {
-			writeCLIError(os.Stderr, jsonOutput, apiErr.Code, apiErr.Message)
+		if clientFailed(jsonOutput, apiErr, err) {
 			return 1
 		}
 		var result struct {
@@ -294,12 +266,7 @@ func inputScanCLI(arguments []string, jsonOutput bool) int {
 			return 2
 		}
 		operation, apiErr, err := requestIdentificationOperation("device.inputscan.probe", start)
-		if err != nil {
-			writeCLIError(os.Stderr, jsonOutput, "manager_unavailable", err.Error())
-			return 1
-		}
-		if apiErr != nil {
-			writeCLIError(os.Stderr, jsonOutput, apiErr.Code, apiErr.Message)
+		if clientFailed(jsonOutput, apiErr, err) {
 			return 1
 		}
 		return writeOperationCLI(operation, jsonOutput)
@@ -309,12 +276,7 @@ func inputScanCLI(arguments []string, jsonOutput bool) int {
 			return 2
 		}
 		operation, apiErr, err := requestIdentificationOperation("operation.get", identifyCancelParams{OperationID: arguments[1]})
-		if err != nil {
-			writeCLIError(os.Stderr, jsonOutput, "manager_unavailable", err.Error())
-			return 1
-		}
-		if apiErr != nil {
-			writeCLIError(os.Stderr, jsonOutput, apiErr.Code, apiErr.Message)
+		if clientFailed(jsonOutput, apiErr, err) {
 			return 1
 		}
 		return writeOperationCLI(operation, jsonOutput)
@@ -324,12 +286,7 @@ func inputScanCLI(arguments []string, jsonOutput bool) int {
 			return 2
 		}
 		operation, apiErr, err := requestIdentificationOperation("device.inputscan.cancel", identifyCancelParams{OperationID: arguments[1]})
-		if err != nil {
-			writeCLIError(os.Stderr, jsonOutput, "manager_unavailable", err.Error())
-			return 1
-		}
-		if apiErr != nil {
-			writeCLIError(os.Stderr, jsonOutput, apiErr.Code, apiErr.Message)
+		if clientFailed(jsonOutput, apiErr, err) {
 			return 1
 		}
 		return writeOperationCLI(operation, jsonOutput)
@@ -374,7 +331,7 @@ func requestManagerAPIWithKey(method string, params any, key string) (json.RawMe
 }
 
 type managerSession struct {
-	io.ReadWriteCloser
+	platform.APIConnection
 	reader *bufio.Reader
 }
 
@@ -386,6 +343,10 @@ func openManagerSession() (*managerSession, *apiError, error) {
 	connection, err := host.DialAPISocket(path)
 	if err != nil {
 		return nil, nil, fmt.Errorf("cannot connect to manager API: %w", err)
+	}
+	if err := connection.SetDeadline(time.Now().Add(apiDefaultDeadline + time.Second)); err != nil {
+		connection.Close()
+		return nil, nil, err
 	}
 	session := &managerSession{connection, bufio.NewReader(connection)}
 	data, apiErr, err := session.call("session.hello", map[string][]int{"supported_versions": {1}}, "")
@@ -427,6 +388,11 @@ func (session *managerSession) call(method string, params any, key string) (json
 	if response.Error != nil {
 		return nil, response.Error, nil
 	}
+	if method == "events.subscribe" {
+		if err := session.SetDeadline(time.Time{}); err != nil {
+			return nil, nil, err
+		}
+	}
 	return response.Result, nil, nil
 }
 
@@ -457,12 +423,7 @@ func validateCLI(arguments []string, jsonOutput bool) int {
 		params.Content = &content
 	}
 	data, apiErr, err := requestManagerAPI("validation.preview", params)
-	if err != nil {
-		writeCLIError(os.Stderr, jsonOutput, "manager_unavailable", err.Error())
-		return 1
-	}
-	if apiErr != nil {
-		writeCLIError(os.Stderr, jsonOutput, apiErr.Code, apiErr.Message)
+	if clientFailed(jsonOutput, apiErr, err) {
 		return 1
 	}
 	var result struct {
@@ -529,12 +490,7 @@ func applyCLI(arguments []string, jsonOutput bool, key ...string) int {
 		}
 	}
 	operation, apiErr, err := requestIdentificationOperation("configuration.apply", params, key...)
-	if err != nil {
-		writeCLIError(os.Stderr, jsonOutput, "manager_unavailable", err.Error())
-		return 1
-	}
-	if apiErr != nil {
-		writeCLIError(os.Stderr, jsonOutput, apiErr.Code, apiErr.Message)
+	if clientFailed(jsonOutput, apiErr, err) {
 		return 1
 	}
 	if jsonOutput {
@@ -630,12 +586,7 @@ func configCLI(arguments []string, jsonOutput bool, key ...string) int {
 		return 2
 	}
 	operation, apiErr, err := requestIdentificationOperation(method, params, key...)
-	if err != nil {
-		writeCLIError(os.Stderr, jsonOutput, "manager_unavailable", err.Error())
-		return 1
-	}
-	if apiErr != nil {
-		writeCLIError(os.Stderr, jsonOutput, apiErr.Code, apiErr.Message)
+	if clientFailed(jsonOutput, apiErr, err) {
 		return 1
 	}
 	if jsonOutput {
@@ -672,12 +623,7 @@ func configurationContentCLI(arguments []string, jsonOutput bool) int {
 		params = configurationExportParams{ConfigurationID: arguments[1], Format: arguments[2]}
 	}
 	data, apiErr, err := requestManagerAPI(method, params)
-	if err != nil {
-		writeCLIError(os.Stderr, jsonOutput, "manager_unavailable", err.Error())
-		return 1
-	}
-	if apiErr != nil {
-		writeCLIError(os.Stderr, jsonOutput, apiErr.Code, apiErr.Message)
+	if clientFailed(jsonOutput, apiErr, err) {
 		return 1
 	}
 	if jsonOutput {
@@ -697,12 +643,7 @@ func configurationContentCLI(arguments []string, jsonOutput bool) int {
 
 func listConfigurationsCLI(jsonOutput bool) int {
 	data, apiErr, err := requestManagerAPI("configuration.list", map[string]any{})
-	if err != nil {
-		writeCLIError(os.Stderr, jsonOutput, "manager_unavailable", err.Error())
-		return 1
-	}
-	if apiErr != nil {
-		writeCLIError(os.Stderr, jsonOutput, apiErr.Code, apiErr.Message)
+	if clientFailed(jsonOutput, apiErr, err) {
 		return 1
 	}
 	var result struct {
@@ -783,4 +724,23 @@ func outcomeExit(succeeded bool) int {
 		return 0
 	}
 	return 1
+}
+
+func clientFailed(jsonOutput bool, failure *apiError, err error) bool {
+	if err != nil {
+		code := "manager_unavailable"
+		if errors.Is(err, os.ErrDeadlineExceeded) {
+			code = "deadline_exceeded"
+		}
+		failure = &apiError{Code: code, Message: err.Error()}
+	}
+	if failure == nil {
+		return false
+	}
+	if jsonOutput {
+		_ = json.NewEncoder(os.Stderr).Encode(map[string]*apiError{"error": failure})
+	} else {
+		writeCLIError(os.Stderr, false, failure.Code, failure.Message)
+	}
+	return true
 }

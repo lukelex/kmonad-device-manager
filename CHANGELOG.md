@@ -31,6 +31,8 @@ All notable changes to KMonad Device Manager are documented here.
 
 ### Fixed
 
+- Bound CLI connection and response waits, keeping established event streams open.
+
 - CLI requests and event subscriptions verify the negotiated version and response ID.
 
 - `configuration.set_enabled` rejects missing or null `enabled` instead of disabling the mapping.
