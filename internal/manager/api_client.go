@@ -6,12 +6,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/lukelex/kmonad-device-manager/internal/platform"
 	"io"
 	"os"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/lukelex/kmonad-device-manager/internal/platform"
 )
 
 func managerCLI(arguments []string, jsonOutput bool) int {
@@ -64,7 +65,7 @@ func snapshotCLI(arguments []string, jsonOutput bool) int {
 	return 0
 }
 
-func eventsCLI(arguments []string, jsonOutput bool) int {
+func eventsCLI(ctx context.Context, arguments []string, jsonOutput bool) int {
 	if len(arguments) == 0 || arguments[0] != "subscribe" || len(arguments)%2 == 0 {
 		writeCLIError(os.Stderr, jsonOutput, "invalid_arguments", "events requires subscribe with optional --after EVENT_ID and --server SERVER_ID")
 		return 2
@@ -96,7 +97,7 @@ func eventsCLI(arguments []string, jsonOutput bool) int {
 			}
 			params.AfterServerID = arguments[index+1]
 		default:
-			writeCLIError(os.Stderr, jsonOutput, "invalid_arguments", "events accepts only --after EVENT_ID and --server SERVER_ID")
+			writeCLIError(os.Stderr, jsonOutput, "invalid_arguments", "use --cursor CURSOR or --after EVENT_ID with --server SERVER_ID")
 			return 2
 		}
 	}
@@ -104,18 +105,20 @@ func eventsCLI(arguments []string, jsonOutput bool) int {
 		writeCLIError(os.Stderr, jsonOutput, "invalid_arguments", "--after and --server must be supplied together")
 		return 2
 	}
-	session, apiErr, err := openManagerSession()
+	session, apiErr, err := openManagerSessionContext(ctx)
 	if clientFailed(jsonOutput, apiErr, err) {
 		return 1
 	}
 	defer session.Close()
+	stop := context.AfterFunc(ctx, func() { session.Close() })
+	defer stop()
 	_, apiErr, err = session.call("events.subscribe", params, "")
 	if clientFailed(jsonOutput, apiErr, err) {
 		return 1
 	}
 	for {
 		event, err := readAPIClientEvent(session.reader)
-		if err == io.EOF {
+		if err == io.EOF || ctx.Err() != nil {
 			return 0
 		}
 		if err != nil {
@@ -742,7 +745,7 @@ func readAPIClientResponse(reader *bufio.Reader, id string) (clientResponse, err
 	if err := json.Unmarshal(line, &response); err != nil {
 		return clientResponse{}, err
 	}
-	if response.Type != "response" || response.ID != id || (response.Error == nil) != isJSONObject(response.Result) {
+	if response.Type != "response" || response.ID != id || (response.Error == nil && !isJSONObject(response.Result)) || (response.Error != nil && (len(response.Result) != 0 || response.Error.Code == "")) {
 		return clientResponse{}, fmt.Errorf("invalid manager API response")
 	}
 	return response, nil

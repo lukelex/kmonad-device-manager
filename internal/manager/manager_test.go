@@ -1557,7 +1557,7 @@ func TestEnvironmentValue(t *testing.T) {
 
 func TestEventResumeRequiresBothCursorFields(t *testing.T) {
 	for _, args := range [][]string{{"--after", "0"}, {"--server", "srv_one"}} {
-		if code := eventsCLI(append([]string{"subscribe"}, args...), true); code != 2 {
+		if code := eventsCLI(context.Background(), append([]string{"subscribe"}, args...), true); code != 2 {
 			t.Fatalf("partial cursor %v returned %d", args, code)
 		}
 	}

@@ -51,7 +51,7 @@ func followState(ctx context.Context, consumer streamConsumer) *apiError {
 		if ctx.Err() != nil {
 			return nil
 		}
-		if failure != nil {
+		if failure != nil && !failure.Retryable {
 			return failure
 		}
 		if done {
