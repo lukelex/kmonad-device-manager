@@ -12,7 +12,7 @@ _kmonad_device_manager() {
     inputscan) words="--help --json --timeout cancel get probe status" ;;
     validate) words="- --help --json file model" ;;
     apply) words="- --help --id --idempotency-key --json --name --revision" ;;
-    config) words="- --help --idempotency-key --json --name --revision adopt create delete disable enable export file list model read update validate" ;;
+    config) words="- --help --idempotency-key --json --name --revision adopt create delete disable enable export file get list model read update validate" ;;
     --completion) words="--completion --help --json bash fish zsh" ;;
     --version) words="--help --json --version" ;;
     --help) words="--help --json" ;;
@@ -21,7 +21,7 @@ _kmonad_device_manager() {
     status) words="--help --json" ;;
     version) words="--help --json" ;;
     completion) words="--help --json bash fish zsh" ;;
-    device) words="--help --json --timeout --tree identify list probe scan" ;;
+    device) words="--help --json --timeout --tree get identify list probe scan" ;;
     operation) words="--help --json cancel get list" ;;
     *) words="--completion --doctor --help --json --status --version -h apply completion config device devices doctor events help identify inputscan manager operation ps snapshot status validate version" ;;
   esac

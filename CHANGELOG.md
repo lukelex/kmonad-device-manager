@@ -6,6 +6,8 @@ All notable changes to KMonad Device Manager are documented here.
 
 ### Added
 
+- Inspect one device or configuration with `device get` or `config get` and corresponding API methods.
+
 - `operation list`, `operation get` and `operation cancel` manage retained operations across identification and input probes.
 
 - API and CLI JSON failures expose retry guidance and revision conflict details.

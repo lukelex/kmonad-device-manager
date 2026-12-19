@@ -1236,6 +1236,12 @@ func TestRemainingCLIManagerCommandsReachTheManagerAPI(t *testing.T) {
 	if err := json.Unmarshal(runJSON("config", "create", modelOne, "--name", "CLI keyboard", "--idempotency-key", "cli-create-1"), &created); err != nil || created.Operation.State != OperationSucceeded {
 		t.Fatalf("config create CLI did not activate: %#v, %v", created, err)
 	}
+	if !strings.Contains(string(runJSON("config", "get", created.Operation.Resource.ID)), created.Operation.Resource.ID) {
+		t.Fatal("configuration lookup missing ID")
+	}
+	if !strings.Contains(string(runJSON("device", "get", opaqueDeviceID(primary.Identity))), opaqueDeviceID(primary.Identity)) {
+		t.Fatal("device lookup missing ID")
+	}
 	var externalContent configurationContentResult
 	externalBytes, err := os.ReadFile(externalPath)
 	if err != nil {

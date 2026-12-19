@@ -57,6 +57,7 @@ complete -c kmonad-device-manager -n '__fish_seen_subcommand_from config' -a dis
 complete -c kmonad-device-manager -n '__fish_seen_subcommand_from config' -a enable
 complete -c kmonad-device-manager -n '__fish_seen_subcommand_from config' -a export
 complete -c kmonad-device-manager -n '__fish_seen_subcommand_from config' -a file
+complete -c kmonad-device-manager -n '__fish_seen_subcommand_from config' -a get
 complete -c kmonad-device-manager -n '__fish_seen_subcommand_from config' -a list
 complete -c kmonad-device-manager -n '__fish_seen_subcommand_from config' -a model
 complete -c kmonad-device-manager -n '__fish_seen_subcommand_from config' -a read
@@ -90,6 +91,7 @@ complete -c kmonad-device-manager -n '__fish_seen_subcommand_from device' -l hel
 complete -c kmonad-device-manager -n '__fish_seen_subcommand_from device' -l json
 complete -c kmonad-device-manager -n '__fish_seen_subcommand_from device' -l timeout
 complete -c kmonad-device-manager -n '__fish_seen_subcommand_from device' -l tree
+complete -c kmonad-device-manager -n '__fish_seen_subcommand_from device' -a get
 complete -c kmonad-device-manager -n '__fish_seen_subcommand_from device' -a identify
 complete -c kmonad-device-manager -n '__fish_seen_subcommand_from device' -a list
 complete -c kmonad-device-manager -n '__fish_seen_subcommand_from device' -a probe

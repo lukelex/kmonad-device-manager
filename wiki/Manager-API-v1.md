@@ -238,6 +238,8 @@ initial `state_revision`. Any other first request receives
 | `configuration.adopt` | yes | Explicitly adopt a representable external configuration. | `external_configuration_adoption` |
 | `operation.list` | no | Pass `{}` for retained `operations` in update order. | none |
 | `operation.cancel` | no | Pass `operation_id` to cancel an active identify or probe and return `operation`. | none |
+| `device.get` | no | Pass `device_id` to return `device` or `not_found`. | none |
+| `configuration.get` | no | Pass `configuration_id` to return `configuration` or `not_found`. | none |
 | `operation.get` | no | Read a validation, apply, rollback, identify, or probe operation. | none |
 | `events.subscribe` | no | Subscribe to ordered state-transition events. | `event_stream` |
 

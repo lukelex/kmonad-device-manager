@@ -50,6 +50,8 @@ it occurs. Errors requested as JSON are objects with `error.code` and
 | [operation list](#operation-list) | `kmonad-device-manager operation list [--json]` | List retained operations in update order. |
 | [operation get](#operation-get) | `kmonad-device-manager operation get OPERATION_ID [--json]` | Inspect a retained operation. |
 | [operation cancel](#operation-cancel) | `kmonad-device-manager operation cancel OPERATION_ID [--json]` | Cancel an active identification or input probe |
+| [device get](#device-get) | `kmonad-device-manager device get DEVICE_ID [--json]` | Inspect one keyboard through the running manager. |
+| [config get](#config-get) | `kmonad-device-manager config get CONFIGURATION_ID [--json]` | Inspect one external or managed configuration. |
 
 ## Global output option
 
@@ -965,6 +967,36 @@ Returns the cancelled operation. Errors use a JSON error object on stderr.
 
 ```sh
 kmonad-device-manager operation cancel op_123 --json
+```
+
+## Device get
+
+`kmonad-device-manager device get DEVICE_ID [--json]`
+
+Inspect one keyboard through the running manager. Exit 0 on success, 1 on runtime failure, 2 for invalid arguments.
+
+- `DEVICE_ID`: Opaque ID from device list.
+- `--json`: Emit machine-readable JSON. Service mode emits one JSON object per log line; all one-shot commands emit one JSON document.
+
+Returns device with identity, availability and mappings. Errors use a JSON error object on stderr.
+
+```sh
+kmonad-device-manager device get dev_123 --json
+```
+
+## Config get
+
+`kmonad-device-manager config get CONFIGURATION_ID [--json]`
+
+Inspect one external or managed configuration. Exit 0 on success, 1 on runtime failure, 2 for invalid arguments.
+
+- `CONFIGURATION_ID`: Opaque ID from config list.
+- `--json`: Emit machine-readable JSON. Service mode emits one JSON object per log line; all one-shot commands emit one JSON document.
+
+Returns configuration with runtime and revisions. Errors use a JSON error object on stderr.
+
+```sh
+kmonad-device-manager config get cfg_123 --json
 ```
 
 ## Exit statuses
