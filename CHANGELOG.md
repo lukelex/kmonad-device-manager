@@ -44,6 +44,8 @@ All notable changes to KMonad Device Manager are documented here.
 
 ### Changed
 
+- Text output from config list includes enabled state, desired and active revisions, and the external content revision when available.
+
 - Process isolation failures now use `resource_attach_failed` and
   `resource_cleanup_failed` log events instead of the `cgroup_` equivalents.
 

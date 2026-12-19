@@ -500,7 +500,8 @@ kmonad-device-manager config { list | read EXTERNAL_CONFIGURATION_ID CONTENT_REV
 ```
 
 `list` inventories manager-owned and external configurations without exposing
-platform paths. `read` retrieves external UTF-8 source only after matching its
+platform paths. Text output from config list includes enabled state, desired and active revisions, and the external content revision when available.
+`read` retrieves external UTF-8 source only after matching its
 content revision; it does not adopt, import, or grant edit permission. `export`
 returns only the stored manager-rendered managed `.kbd` artifact, bound to this
 manager's keyboard input and output rather than a portable profile. Both

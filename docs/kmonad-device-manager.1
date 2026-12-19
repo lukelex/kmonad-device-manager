@@ -651,7 +651,8 @@ its content revision matches; it does not adopt or grant edit permission.
 \fBexport\fR returns the stored, manager-rendered KMonad artifact for a managed
  revision, bound to the selected input and output rather than a portable
 profile. Both are same-user API reads; without \fB--json\fR, content is printed
-to standard output. The inventory reports the durable desired revision separately
+to standard output. Text output from config list includes enabled state, desired and active revisions, and the external content revision when available.
+The inventory reports the durable desired revision separately
 from the last health-confirmed active revision, runtime/retry state, and the
 most recent retained operation. External \fB.kbd\fR files are read-only unless
 \fBadopt\fR can losslessly represent one canonical native \fBdefcfg\fR input

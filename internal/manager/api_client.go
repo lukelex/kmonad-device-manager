@@ -711,7 +711,11 @@ func listConfigurationsCLI(jsonOutput bool) int {
 		return 0
 	}
 	for _, configuration := range result.Configurations {
-		fmt.Printf("%s\t%s\t%s\t%s\t%s\n", configuration.ID, configuration.Ownership, configuration.Runtime.Phase, configuration.Runtime.ReasonCode, configuration.Name)
+		fmt.Printf("%s\t%s\t%s\t%s\tenabled=%t\tdesired_revision=%d\tactive_revision=%d", configuration.ID, configuration.Ownership, configuration.Runtime.Phase, configuration.Runtime.ReasonCode, configuration.Enabled, configuration.DesiredRevision, configuration.ActiveRevision)
+		if configuration.ContentRevision != 0 {
+			fmt.Printf("\tcontent_revision=%d", configuration.ContentRevision)
+		}
+		fmt.Printf("\t%s\n", configuration.Name)
 	}
 	return 0
 }
