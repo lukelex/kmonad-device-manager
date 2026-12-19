@@ -115,3 +115,52 @@ func init() {
 		}
 	}
 }
+
+func init() {
+	for _, action := range []string{"update", "enable", "disable", "delete", "read", "adopt"} {
+		syntax := "config " + action + " CONFIGURATION_ID"
+		example := "config " + action + " cfg_123"
+		fields := []string{"CONFIGURATION_ID", "Opaque configuration ID from config list."}
+		rev := "Current positive desired revision from config list."
+		if action == "update" {
+			syntax += " MODEL_FILE"
+			example += " model.json"
+			fields = append(fields, "MODEL_FILE", "Managed JSON model or - for standard input.")
+		}
+		if action == "read" || action == "adopt" {
+			rev = "Positive external content revision from config list."
+		}
+		syntax += " --revision REVISION"
+		example += " --revision 3"
+		fields = append(fields, "--revision REVISION", rev)
+		if action == "update" || action == "adopt" {
+			syntax += " [--name NAME]"
+			fields = append(fields, "--name NAME", "Optional managed display name.")
+		}
+		output := "Returns operation including state and configuration_revision."
+		if action != "read" {
+			syntax += " [--idempotency-key KEY]"
+			fields = append(fields, "--idempotency-key KEY", "Stable retry key of 1–128 bytes.")
+		} else {
+			output = "Returns external content, digest and content_revision."
+		}
+		commandHelp = append(commandHelp, describe("config "+action, syntax, "Use a named revision for config "+action+". The positional revision remains accepted. Stale revisions fail without overwriting changes.", output, example, fields...))
+	}
+}
+
+func positionalRevision(args []string) []string {
+	if len(args) < 4 {
+		return args
+	}
+	switch args[0] {
+	case "update":
+		if len(args) >= 5 && args[3] == "--revision" {
+			return append([]string{args[0], args[1], args[4], args[2]}, args[5:]...)
+		}
+	case "enable", "disable", "delete", "read", "adopt":
+		if args[2] == "--revision" {
+			return append([]string{args[0], args[1], args[3]}, args[4:]...)
+		}
+	}
+	return args
+}

@@ -1242,7 +1242,7 @@ func TestRemainingCLIManagerCommandsReachTheManagerAPI(t *testing.T) {
 		t.Fatal(err)
 	}
 	externalRevision := externalContentRevision(externalBytes)
-	if err := json.Unmarshal(runJSON("config", "read", opaqueExternalConfigurationID(externalPath), strconv.FormatUint(externalRevision, 10)), &externalContent); err != nil || externalContent.Ownership != ConfigurationExternal || externalContent.ContentRevision != externalRevision || externalContent.Content == "" {
+	if err := json.Unmarshal(runJSON("config", "read", opaqueExternalConfigurationID(externalPath), "--revision", strconv.FormatUint(externalRevision, 10)), &externalContent); err != nil || externalContent.Ownership != ConfigurationExternal || externalContent.ContentRevision != externalRevision || externalContent.Content == "" {
 		t.Fatalf("external content CLI result: %#v, %v", externalContent, err)
 	}
 	var exported configurationExportResult

@@ -490,7 +490,7 @@ func applyCLI(arguments []string, jsonOutput bool, key ...string) int {
 }
 
 func configCLI(arguments []string, jsonOutput bool, key ...string) int {
-	return runConfig(arguments, jsonOutput, false, key...)
+	return runConfig(positionalRevision(arguments), jsonOutput, false, key...)
 }
 func runConfig(arguments []string, jsonOutput, applyAlias bool, key ...string) int {
 	if len(arguments) == 0 {

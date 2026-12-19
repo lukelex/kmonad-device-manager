@@ -6,6 +6,8 @@ All notable changes to KMonad Device Manager are documented here.
 
 ### Added
 
+- `config` accepts `--revision REVISION` after the ID (after the model file for update).
+
 - Read candidate models and KMonad text from bounded standard input with `-`.
 
 - Resource-first commands include `device list`, `device identify`, `device scan`, `device probe`, `config validate`, `doctor`, `status`, `completion`, and `version`.

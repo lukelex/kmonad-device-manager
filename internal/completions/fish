@@ -49,6 +49,7 @@ complete -c kmonad-device-manager -n '__fish_seen_subcommand_from config' -l hel
 complete -c kmonad-device-manager -n '__fish_seen_subcommand_from config' -l idempotency-key
 complete -c kmonad-device-manager -n '__fish_seen_subcommand_from config' -l json
 complete -c kmonad-device-manager -n '__fish_seen_subcommand_from config' -l name
+complete -c kmonad-device-manager -n '__fish_seen_subcommand_from config' -l revision
 complete -c kmonad-device-manager -n '__fish_seen_subcommand_from config' -a adopt
 complete -c kmonad-device-manager -n '__fish_seen_subcommand_from config' -a create
 complete -c kmonad-device-manager -n '__fish_seen_subcommand_from config' -a delete

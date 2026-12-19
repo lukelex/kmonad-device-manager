@@ -41,6 +41,12 @@ it occurs. Errors requested as JSON are objects with `error.code` and
 | [device scan](#device-scan) | `kmonad-device-manager device scan DEVICE_ID [--json]` | Scan a device's key capabilities or probe one named key. |
 | [device probe](#device-probe) | `kmonad-device-manager device probe DEVICE_ID TOKEN [--timeout SECONDS] [--json]` | Scan a device's key capabilities or probe one named key. |
 | [config validate](#config-validate) | `kmonad-device-manager config validate { model MODEL_FILE \| file KBD_FILE } [--json]` | Preview a manager-owned model or KMonad candidate without applying it. |
+| [config update](#config-update) | `kmonad-device-manager config update CONFIGURATION_ID MODEL_FILE --revision REVISION [--name NAME] [--idempotency-key KEY] [--json]` | Use a named revision for config update |
+| [config enable](#config-enable) | `kmonad-device-manager config enable CONFIGURATION_ID --revision REVISION [--idempotency-key KEY] [--json]` | Use a named revision for config enable |
+| [config disable](#config-disable) | `kmonad-device-manager config disable CONFIGURATION_ID --revision REVISION [--idempotency-key KEY] [--json]` | Use a named revision for config disable |
+| [config delete](#config-delete) | `kmonad-device-manager config delete CONFIGURATION_ID --revision REVISION [--idempotency-key KEY] [--json]` | Use a named revision for config delete |
+| [config read](#config-read) | `kmonad-device-manager config read CONFIGURATION_ID --revision REVISION [--json]` | Use a named revision for config read |
+| [config adopt](#config-adopt) | `kmonad-device-manager config adopt CONFIGURATION_ID --revision REVISION [--name NAME] [--idempotency-key KEY] [--json]` | Use a named revision for config adopt |
 
 ## Global output option
 
@@ -808,6 +814,110 @@ Returns a validation object with outcome, reason_code, reason, and structured di
 ```sh
 kmonad-device-manager config validate model candidate.json --json
 kmonad-device-manager config validate file candidate.kbd
+```
+
+## Config update
+
+`kmonad-device-manager config update CONFIGURATION_ID MODEL_FILE --revision REVISION [--name NAME] [--idempotency-key KEY] [--json]`
+
+Use a named revision for config update. The positional revision remains accepted. Stale revisions fail without overwriting changes. Exit 0 on success, 1 on runtime failure, 2 for invalid arguments.
+
+- `CONFIGURATION_ID`: Opaque configuration ID from config list.
+- `MODEL_FILE`: Managed JSON model or - for standard input.
+- `--json`: Emit machine-readable JSON. Service mode emits one JSON object per log line; all one-shot commands emit one JSON document.
+- `--revision REVISION`: Current positive desired revision from config list.
+- `--name NAME`: Optional managed display name.
+- `--idempotency-key KEY`: Stable retry key of 1–128 bytes.
+
+Returns operation including state and configuration_revision. Errors use a JSON error object on stderr.
+
+```sh
+kmonad-device-manager config update cfg_123 model.json --revision 3 --json
+```
+
+## Config enable
+
+`kmonad-device-manager config enable CONFIGURATION_ID --revision REVISION [--idempotency-key KEY] [--json]`
+
+Use a named revision for config enable. The positional revision remains accepted. Stale revisions fail without overwriting changes. Exit 0 on success, 1 on runtime failure, 2 for invalid arguments.
+
+- `CONFIGURATION_ID`: Opaque configuration ID from config list.
+- `--json`: Emit machine-readable JSON. Service mode emits one JSON object per log line; all one-shot commands emit one JSON document.
+- `--revision REVISION`: Current positive desired revision from config list.
+- `--idempotency-key KEY`: Stable retry key of 1–128 bytes.
+
+Returns operation including state and configuration_revision. Errors use a JSON error object on stderr.
+
+```sh
+kmonad-device-manager config enable cfg_123 --revision 3 --json
+```
+
+## Config disable
+
+`kmonad-device-manager config disable CONFIGURATION_ID --revision REVISION [--idempotency-key KEY] [--json]`
+
+Use a named revision for config disable. The positional revision remains accepted. Stale revisions fail without overwriting changes. Exit 0 on success, 1 on runtime failure, 2 for invalid arguments.
+
+- `CONFIGURATION_ID`: Opaque configuration ID from config list.
+- `--json`: Emit machine-readable JSON. Service mode emits one JSON object per log line; all one-shot commands emit one JSON document.
+- `--revision REVISION`: Current positive desired revision from config list.
+- `--idempotency-key KEY`: Stable retry key of 1–128 bytes.
+
+Returns operation including state and configuration_revision. Errors use a JSON error object on stderr.
+
+```sh
+kmonad-device-manager config disable cfg_123 --revision 3 --json
+```
+
+## Config delete
+
+`kmonad-device-manager config delete CONFIGURATION_ID --revision REVISION [--idempotency-key KEY] [--json]`
+
+Use a named revision for config delete. The positional revision remains accepted. Stale revisions fail without overwriting changes. Exit 0 on success, 1 on runtime failure, 2 for invalid arguments.
+
+- `CONFIGURATION_ID`: Opaque configuration ID from config list.
+- `--json`: Emit machine-readable JSON. Service mode emits one JSON object per log line; all one-shot commands emit one JSON document.
+- `--revision REVISION`: Current positive desired revision from config list.
+- `--idempotency-key KEY`: Stable retry key of 1–128 bytes.
+
+Returns operation including state and configuration_revision. Errors use a JSON error object on stderr.
+
+```sh
+kmonad-device-manager config delete cfg_123 --revision 3 --json
+```
+
+## Config read
+
+`kmonad-device-manager config read CONFIGURATION_ID --revision REVISION [--json]`
+
+Use a named revision for config read. The positional revision remains accepted. Stale revisions fail without overwriting changes. Exit 0 on success, 1 on runtime failure, 2 for invalid arguments.
+
+- `CONFIGURATION_ID`: Opaque configuration ID from config list.
+- `--json`: Emit machine-readable JSON. Service mode emits one JSON object per log line; all one-shot commands emit one JSON document.
+- `--revision REVISION`: Positive external content revision from config list.
+
+Returns external content, digest and content_revision. Errors use a JSON error object on stderr.
+
+```sh
+kmonad-device-manager config read cfg_123 --revision 3 --json
+```
+
+## Config adopt
+
+`kmonad-device-manager config adopt CONFIGURATION_ID --revision REVISION [--name NAME] [--idempotency-key KEY] [--json]`
+
+Use a named revision for config adopt. The positional revision remains accepted. Stale revisions fail without overwriting changes. Exit 0 on success, 1 on runtime failure, 2 for invalid arguments.
+
+- `CONFIGURATION_ID`: Opaque configuration ID from config list.
+- `--json`: Emit machine-readable JSON. Service mode emits one JSON object per log line; all one-shot commands emit one JSON document.
+- `--revision REVISION`: Positive external content revision from config list.
+- `--name NAME`: Optional managed display name.
+- `--idempotency-key KEY`: Stable retry key of 1–128 bytes.
+
+Returns operation including state and configuration_revision. Errors use a JSON error object on stderr.
+
+```sh
+kmonad-device-manager config adopt cfg_123 --revision 3 --json
 ```
 
 ## Exit statuses
