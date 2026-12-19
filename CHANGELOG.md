@@ -6,6 +6,8 @@ All notable changes to KMonad Device Manager are documented here.
 
 ### Added
 
+- Wait for terminal outcomes with `operation wait` or `--wait` on device identification and probes.
+
 - `watch` emits authoritative snapshots and live events and reconnects after disconnects or replay gaps.
 
 - Resume event streams with a single opaque `--cursor` from a snapshot or event.

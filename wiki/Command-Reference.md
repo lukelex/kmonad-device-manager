@@ -37,9 +37,9 @@ it occurs. Errors requested as JSON are objects with `error.code` and
 | [version](#version) | `kmonad-device-manager version [--json]` | Show the installed manager version. |
 | [completion](#completion) | `kmonad-device-manager completion SHELL [--json]` | Print an embedded shell-completion definition. |
 | [device list](#device-list) | `kmonad-device-manager device list [--tree] [--json]` | List known physical keyboard interfaces. |
-| [device identify](#device-identify) | `kmonad-device-manager device identify DEVICE_ID [--timeout SECONDS] [--json]` | Run, inspect, or cancel a keyboard keypress identification session. |
+| [device identify](#device-identify) | `kmonad-device-manager device identify DEVICE_ID [--timeout SECONDS] [--wait] [--json]` | Run, inspect, or cancel a keyboard keypress identification session. |
 | [device scan](#device-scan) | `kmonad-device-manager device scan DEVICE_ID [--json]` | Scan a device's key capabilities or probe one named key. |
-| [device probe](#device-probe) | `kmonad-device-manager device probe DEVICE_ID TOKEN [--timeout SECONDS] [--json]` | Scan a device's key capabilities or probe one named key. |
+| [device probe](#device-probe) | `kmonad-device-manager device probe DEVICE_ID TOKEN [--timeout SECONDS] [--wait] [--json]` | Scan a device's key capabilities or probe one named key. |
 | [config validate](#config-validate) | `kmonad-device-manager config validate { model MODEL_FILE \| file KBD_FILE } [--json]` | Preview a manager-owned model or KMonad candidate without applying it. |
 | [config update](#config-update) | `kmonad-device-manager config update CONFIGURATION_ID MODEL_FILE --revision REVISION [--name NAME] [--idempotency-key KEY] [--json]` | Use a named revision for config update |
 | [config enable](#config-enable) | `kmonad-device-manager config enable CONFIGURATION_ID --revision REVISION [--idempotency-key KEY] [--json]` | Use a named revision for config enable |
@@ -53,6 +53,7 @@ it occurs. Errors requested as JSON are objects with `error.code` and
 | [operation list](#operation-list) | `kmonad-device-manager operation list [--json]` | List retained operations in update order. |
 | [operation get](#operation-get) | `kmonad-device-manager operation get OPERATION_ID [--json]` | Inspect a retained operation. |
 | [operation cancel](#operation-cancel) | `kmonad-device-manager operation cancel OPERATION_ID [--json]` | Cancel an active identification or input probe |
+| [operation wait](#operation-wait) | `kmonad-device-manager operation wait OPERATION_ID [--timeout SECONDS] [--json]` | Wait for a terminal result without cancelling on timeout |
 | [device get](#device-get) | `kmonad-device-manager device get DEVICE_ID [--json]` | Inspect one keyboard through the running manager. |
 | [config get](#config-get) | `kmonad-device-manager config get CONFIGURATION_ID [--json]` | Inspect one external or managed configuration. |
 | [config model](#config-model) | `kmonad-device-manager config model CONFIGURATION_ID [--json]` | Read the editable managed model |
@@ -759,7 +760,7 @@ kmonad-device-manager device list --tree --json
 
 ## Device identify
 
-`kmonad-device-manager device identify DEVICE_ID [--timeout SECONDS] [--json]`
+`kmonad-device-manager device identify DEVICE_ID [--timeout SECONDS] [--wait] [--json]`
 
 Ask the running manager to wait for a keypress from one connected opaque device ID. Identification pauses the selected per-device mapping or the entire shared mapping, even if it targets another product. It restores the mapping after success, timeout, cancellation, or hotplug. Only one identification session may run at a time.
 
@@ -767,11 +768,13 @@ Ask the running manager to wait for a keypress from one connected opaque device 
 - `OPERATION_ID`: Opaque ID returned by start; required by status and cancel.
 - `--json`: Emit machine-readable JSON. Service mode emits one JSON object per log line; all one-shot commands emit one JSON document.
 - `--timeout SECONDS`: Start only. Wait from 1 through 30 seconds; the default is 15 seconds.
+- `--wait`: Wait up to 35 seconds for completion; unsuccessful completion exits 1. Put this option last before --json.
 
 Returns an operation object with opaque ID, state, target device resource, timestamps, reason_code, and reason. Errors are JSON objects on standard error.
 
 ```sh
 kmonad-device-manager device identify dev_0123 --timeout 10
+kmonad-device-manager device identify dev_0123 --timeout 10 --wait --json
 ```
 
 ## Device scan
@@ -794,7 +797,7 @@ kmonad-device-manager device scan dev_0123 --json
 
 ## Device probe
 
-`kmonad-device-manager device probe DEVICE_ID TOKEN [--timeout SECONDS] [--json]`
+`kmonad-device-manager device probe DEVICE_ID TOKEN [--timeout SECONDS] [--wait] [--json]`
 
 Read the versioned token set a connected keyboard's input node can emit (device.inputscan.get) or probe one named kmonad-v1 token by waiting for its keypress (probe). Scans are facts only: they never infer a layout, product, or geometry and never change a mapping. Scans need a readable HID descriptor on macOS and Windows. A probe pauses the selected per-device mapping or the entire shared mapping, even if it targets another product. It restores the mapping after success, timeout, cancellation, or hotplug. Only one probe session may run at a time.
 
@@ -803,11 +806,13 @@ Read the versioned token set a connected keyboard's input node can emit (device.
 - `OPERATION_ID`: Opaque ID returned by probe; required by status and cancel.
 - `--json`: Emit machine-readable JSON. Service mode emits one JSON object per log line; all one-shot commands emit one JSON document.
 - `--timeout SECONDS`: Probe only. Wait from 1 through 30 seconds; the default is 15 seconds.
+- `--wait`: Wait up to 35 seconds for completion; unsuccessful completion exits 1. Put this option last before --json.
 
 get returns an input scan object with opaque device ID, token namespace, sorted key token set, unmapped count, evidence generation, deterministic digest, and observed timestamp. probe, status, and cancel return an operation object like identify. Errors are JSON objects on standard error.
 
 ```sh
 kmonad-device-manager device probe dev_0123 102nd --timeout 10
+kmonad-device-manager device probe dev_0123 102nd --timeout 10 --wait --json
 ```
 
 ## Config validate
@@ -1021,6 +1026,22 @@ Returns the cancelled operation. Errors use a JSON error object on stderr.
 
 ```sh
 kmonad-device-manager operation cancel op_123 --json
+```
+
+## Operation wait
+
+`kmonad-device-manager operation wait OPERATION_ID [--timeout SECONDS] [--json]`
+
+Wait for a terminal result without cancelling on timeout. Failed, rejected, cancelled, rolled back or timed out waits exit 1. Exit 0 on success, 1 on runtime failure, 2 for invalid arguments.
+
+- `OPERATION_ID`: Retained operation ID.
+- `--json`: Emit machine-readable JSON. Service mode emits one JSON object per log line; all one-shot commands emit one JSON document.
+- `--timeout SECONDS`: Wait 1–3600 seconds (default 30).
+
+Returns the terminal operation on stdout. Errors use a JSON error object on stderr.
+
+```sh
+kmonad-device-manager operation wait op_123 --timeout 15 --json
 ```
 
 ## Device get

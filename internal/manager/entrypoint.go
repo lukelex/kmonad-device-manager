@@ -29,6 +29,10 @@ func Run(ctx context.Context, arguments []string, buildVersion string) int {
 	if len(args) > 1 && (args[len(args)-1] == "--help" || args[len(args)-1] == "-h") {
 		return contextualHelp(args[:len(args)-1], invocation.jsonOutput)
 	}
+	wait := len(args) > 2 && args[0] == "device" && (args[1] == "identify" || args[1] == "probe") && args[len(args)-1] == "--wait"
+	if wait {
+		args = args[:len(args)-1]
+	}
 	invocation.args = expandResource(args)
 	switch {
 	case len(invocation.args) == 1 && invocation.args[0] == "--doctor":
@@ -61,11 +65,11 @@ func Run(ctx context.Context, arguments []string, buildVersion string) int {
 	case len(invocation.args) >= 1 && invocation.args[0] == "events":
 		return eventsCLI(invocation.args[1:], invocation.jsonOutput)
 	case len(invocation.args) > 0 && invocation.args[0] == "operation":
-		return operationCLI(invocation.args[1:], invocation.jsonOutput)
+		return operationCLI(ctx, invocation.args[1:], invocation.jsonOutput)
 	case len(invocation.args) >= 1 && invocation.args[0] == "identify":
-		return identifyCLI(invocation.args[1:], invocation.jsonOutput)
+		return identifyCLI(ctx, wait, invocation.args[1:], invocation.jsonOutput)
 	case len(invocation.args) >= 1 && invocation.args[0] == "inputscan":
-		return inputScanCLI(invocation.args[1:], invocation.jsonOutput)
+		return inputScanCLI(ctx, wait, invocation.args[1:], invocation.jsonOutput)
 	case len(invocation.args) >= 1 && invocation.args[0] == "validate":
 		return validateCLI(invocation.args[1:], invocation.jsonOutput)
 	case len(invocation.args) >= 1 && invocation.args[0] == "apply":

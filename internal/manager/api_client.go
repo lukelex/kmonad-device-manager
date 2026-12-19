@@ -154,7 +154,7 @@ func readAPIClientEvent(reader *bufio.Reader) (Event, error) {
 	return frame.Event, nil
 }
 
-func identifyCLI(arguments []string, jsonOutput bool) int {
+func identifyCLI(ctx context.Context, wait bool, arguments []string, jsonOutput bool) int {
 	if len(arguments) == 0 {
 		writeCLIError(os.Stderr, jsonOutput, "invalid_arguments", "identify requires start, status, or cancel")
 		return 2
@@ -201,6 +201,9 @@ func identifyCLI(arguments []string, jsonOutput bool) int {
 	if clientFailed(jsonOutput, apiErr, err) {
 		return 1
 	}
+	if wait {
+		return awaitOperation(ctx, operation.ID, 35*time.Second, jsonOutput)
+	}
 	return writeOperationCLI(operation, jsonOutput)
 }
 
@@ -217,7 +220,7 @@ func writeOperationCLI(operation Operation, jsonOutput bool) int {
 	return 0
 }
 
-func inputScanCLI(arguments []string, jsonOutput bool) int {
+func inputScanCLI(ctx context.Context, wait bool, arguments []string, jsonOutput bool) int {
 	if len(arguments) == 0 {
 		writeCLIError(os.Stderr, jsonOutput, "invalid_arguments", "inputscan requires get, probe, status, or cancel")
 		return 2
@@ -275,6 +278,9 @@ func inputScanCLI(arguments []string, jsonOutput bool) int {
 		operation, apiErr, err := requestOperation("device.inputscan.probe", start)
 		if clientFailed(jsonOutput, apiErr, err) {
 			return 1
+		}
+		if wait {
+			return awaitOperation(ctx, operation.ID, 35*time.Second, jsonOutput)
 		}
 		return writeOperationCLI(operation, jsonOutput)
 	case "status":

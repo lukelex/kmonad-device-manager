@@ -21,8 +21,8 @@ _kmonad_device_manager() {
     status) words="--help --json" ;;
     version) words="--help --json" ;;
     completion) words="--help --json bash fish zsh" ;;
-    device) words="--help --json --timeout --tree get identify list probe scan" ;;
-    operation) words="--help --json cancel get list" ;;
+    device) words="--help --json --timeout --tree --wait get identify list probe scan" ;;
+    operation) words="--help --json --timeout cancel get list wait" ;;
     watch) words="--help --json" ;;
     *) words="--completion --doctor --help --json --status --version -h apply completion config device devices doctor events help identify inputscan manager operation ps snapshot status validate version watch" ;;
   esac

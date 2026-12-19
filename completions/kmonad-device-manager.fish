@@ -96,6 +96,7 @@ complete -c kmonad-device-manager -n '__fish_seen_subcommand_from device' -l hel
 complete -c kmonad-device-manager -n '__fish_seen_subcommand_from device' -l json
 complete -c kmonad-device-manager -n '__fish_seen_subcommand_from device' -l timeout
 complete -c kmonad-device-manager -n '__fish_seen_subcommand_from device' -l tree
+complete -c kmonad-device-manager -n '__fish_seen_subcommand_from device' -l wait
 complete -c kmonad-device-manager -n '__fish_seen_subcommand_from device' -a get
 complete -c kmonad-device-manager -n '__fish_seen_subcommand_from device' -a identify
 complete -c kmonad-device-manager -n '__fish_seen_subcommand_from device' -a list
@@ -103,9 +104,11 @@ complete -c kmonad-device-manager -n '__fish_seen_subcommand_from device' -a pro
 complete -c kmonad-device-manager -n '__fish_seen_subcommand_from device' -a scan
 complete -c kmonad-device-manager -n '__fish_seen_subcommand_from operation' -l help
 complete -c kmonad-device-manager -n '__fish_seen_subcommand_from operation' -l json
+complete -c kmonad-device-manager -n '__fish_seen_subcommand_from operation' -l timeout
 complete -c kmonad-device-manager -n '__fish_seen_subcommand_from operation' -a cancel
 complete -c kmonad-device-manager -n '__fish_seen_subcommand_from operation' -a get
 complete -c kmonad-device-manager -n '__fish_seen_subcommand_from operation' -a list
+complete -c kmonad-device-manager -n '__fish_seen_subcommand_from operation' -a wait
 complete -c kmonad-device-manager -n '__fish_seen_subcommand_from watch' -l help
 complete -c kmonad-device-manager -n '__fish_seen_subcommand_from watch' -l json
 complete -c kmonad-device-manager -n '__fish_use_subcommand' -l completion
