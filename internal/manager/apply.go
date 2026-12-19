@@ -13,6 +13,7 @@ type configurationApplyParams struct {
 	Name             string                    `json:"name,omitempty"`
 	Model            ManagedConfigurationModel `json:"model"`
 	ExpectedRevision *uint64                   `json:"expected_revision,omitempty"`
+	rollbackTarget   uint64
 	adoptExternalID  string
 	operationKind    OperationKind
 	operationID      string
@@ -58,6 +59,13 @@ func (m *manager) prepareManagedApply(ctx context.Context, params configurationA
 		return commandResult{err: &apiError{Code: "invalid_request", Message: "expected_revision is required when updating a configuration"}}
 	} else if *params.ExpectedRevision != configuration.Revision {
 		return commandResult{err: staleRevision(configuration.ID, *params.ExpectedRevision, configuration.Revision)}
+	}
+	if params.operationKind == OperationRollback {
+		model, failure := m.archivedModel(configuration, params.rollbackTarget)
+		if failure != nil {
+			return commandResult{err: failure}
+		}
+		params.Model = model
 	}
 	if exists {
 		prior := configuration

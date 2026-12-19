@@ -1281,6 +1281,16 @@ func TestRemainingCLIManagerCommandsReachTheManagerAPI(t *testing.T) {
 	if err := json.Unmarshal(runJSON("config", "history", created.Operation.Resource.ID), &history); err != nil || len(history.Revisions) != 2 || history.Revisions[1].Revision != 1 || !history.Revisions[1].Activated {
 		t.Fatalf("history: %+v %v", history, err)
 	}
+	rollbackArgs := []string{"config", "rollback", created.Operation.Resource.ID, "--to", "1", "--revision", strconv.FormatUint(updated.Operation.ConfigurationRevision, 10), "--idempotency-key", "restore-one"}
+	if err := json.Unmarshal(runJSON(rollbackArgs...), &updated); err != nil || updated.Operation.Kind != OperationRollback || updated.Operation.State != OperationSucceeded || updated.Operation.ConfigurationRevision != 3 {
+		t.Fatalf("rollback: %+v %v", updated, err)
+	}
+	if err := json.Unmarshal(runJSON(rollbackArgs...), &replayed); err != nil || replayed.Operation.ID != updated.Operation.ID {
+		t.Fatal("rollback replay failed")
+	}
+	if err := json.Unmarshal(runJSON("config", "model", created.Operation.Resource.ID), &editable); err != nil || editable.Model.Behavior != "(defsrc a)" {
+		t.Fatal("rollback did not restore model")
+	}
 	var disabled struct {
 		Operation Operation `json:"operation"`
 	}

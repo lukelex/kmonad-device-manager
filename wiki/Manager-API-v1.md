@@ -241,6 +241,7 @@ initial `state_revision`. Any other first request receives
 | `device.get` | no | Pass `device_id` to return `device` or `not_found`. | none |
 | `configuration.model.get` | no | Pass managed `configuration_id` for `configuration_id`, `revision` and editable `model`. Changed artifacts return `configuration_changed`. | rendering |
 | `configuration.history` | no | Pass managed `configuration_id` to read desired `revision` and `revisions` (current and up to 32 prior committed models, newest first, with `revision`, `activated` and SHA-256 `model_digest`). | rendering |
+| `configuration.rollback` | yes | Pass managed `configuration_id`, `expected_revision` and prior `target_revision` to revalidate and restore a retained model through transactional apply, returning `operation`. Name and enabled state are preserved. | rendering |
 | `configuration.get` | no | Pass `configuration_id` to return `configuration` or `not_found`. | none |
 | `operation.get` | no | Read a validation, apply, rollback, identify, or probe operation. | none |
 | `events.subscribe` | no | Subscribe to ordered state-transition events. | `event_stream` |
@@ -872,7 +873,7 @@ it is serialized as one active session and does not require a revision or
 idempotency key.
 
 `configuration.apply`, `configuration.create`, `configuration.update`,
-`configuration.set_enabled`, `configuration.delete`, and `configuration.adopt`
+`configuration.set_enabled`, `configuration.delete`, `configuration.rollback`, and `configuration.adopt`
 require a non-empty opaque key of at most 128 UTF-8 bytes. The manager hashes
 the key and a canonical JSON representation of the method and complete params;
 JSON object member order is irrelevant. Reuse with different parameters or a

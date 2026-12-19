@@ -50,6 +50,7 @@ complete -c kmonad-device-manager -n '__fish_seen_subcommand_from config' -l ide
 complete -c kmonad-device-manager -n '__fish_seen_subcommand_from config' -l json
 complete -c kmonad-device-manager -n '__fish_seen_subcommand_from config' -l name
 complete -c kmonad-device-manager -n '__fish_seen_subcommand_from config' -l revision
+complete -c kmonad-device-manager -n '__fish_seen_subcommand_from config' -l to
 complete -c kmonad-device-manager -n '__fish_seen_subcommand_from config' -a adopt
 complete -c kmonad-device-manager -n '__fish_seen_subcommand_from config' -a create
 complete -c kmonad-device-manager -n '__fish_seen_subcommand_from config' -a delete
@@ -63,6 +64,7 @@ complete -c kmonad-device-manager -n '__fish_seen_subcommand_from config' -a his
 complete -c kmonad-device-manager -n '__fish_seen_subcommand_from config' -a list
 complete -c kmonad-device-manager -n '__fish_seen_subcommand_from config' -a model
 complete -c kmonad-device-manager -n '__fish_seen_subcommand_from config' -a read
+complete -c kmonad-device-manager -n '__fish_seen_subcommand_from config' -a rollback
 complete -c kmonad-device-manager -n '__fish_seen_subcommand_from config' -a update
 complete -c kmonad-device-manager -n '__fish_seen_subcommand_from config' -a validate
 complete -c kmonad-device-manager -n '__fish_seen_subcommand_from --completion' -l completion

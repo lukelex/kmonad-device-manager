@@ -563,6 +563,16 @@ func runConfig(arguments []string, jsonOutput, applyAlias bool, key ...string) i
 		} else {
 			method, params = "configuration.set_enabled", configurationSetEnabledParams{ConfigurationID: arguments[1], ExpectedRevision: revision, Enabled: arguments[0] == "enable"}
 		}
+	case "rollback":
+		if len(arguments) != 6 || arguments[2] != "--to" || arguments[4] != "--revision" {
+			return usageFailure(jsonOutput, "config rollback requires CONFIGURATION_ID --to TARGET --revision REVISION")
+		}
+		target, e1 := strconv.ParseUint(arguments[3], 10, 64)
+		expected, e2 := strconv.ParseUint(arguments[5], 10, 64)
+		if e1 != nil || e2 != nil || target == 0 || expected == 0 {
+			return usageFailure(jsonOutput, "rollback revisions must be positive integers")
+		}
+		method, params = "configuration.rollback", rollbackParams{arguments[1], expected, target}
 	case "adopt":
 		if len(arguments) != 3 && (len(arguments) != 5 || arguments[3] != "--name") {
 			writeCLIError(os.Stderr, jsonOutput, "invalid_arguments", "config adopt requires EXTERNAL_CONFIGURATION_ID CONTENT_REVISION and an optional --name NAME")

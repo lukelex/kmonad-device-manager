@@ -288,7 +288,7 @@ func serveAPIClient(serverContext context.Context, connection platform.APIConnec
 				_ = writer.result(request.ID, result.result)
 				return
 			}
-			if apiMethods[request.Method].mutation == OperationApply {
+			if kind := apiMethods[request.Method].mutation; kind == OperationApply || kind == OperationRollback {
 				params, apiErr := parseConfigurationApplyParams(request.Method, request.Params)
 				if apiErr != nil {
 					_ = writer.error(request.ID, *apiErr)
@@ -505,6 +505,13 @@ func parseEventCursor(raw json.RawMessage) (eventsSubscribeParams, error) {
 }
 
 func parseConfigurationApplyParams(method string, raw json.RawMessage) (configurationApplyParams, *apiError) {
+	if method == "configuration.rollback" {
+		var r rollbackParams
+		if json.Unmarshal(raw, &r) != nil || r.ConfigurationID == "" || r.ExpectedRevision == 0 || r.TargetRevision == 0 {
+			return configurationApplyParams{}, &apiError{Code: "invalid_request", Message: "configuration_id, positive expected_revision and target_revision are required"}
+		}
+		return configurationApplyParams{ConfigurationID: r.ConfigurationID, ExpectedRevision: &r.ExpectedRevision, operationKind: OperationRollback, rollbackTarget: r.TargetRevision}, nil
+	}
 	var params configurationApplyParams
 	if err := json.Unmarshal(raw, &params); err != nil {
 		return configurationApplyParams{}, &apiError{Code: "invalid_request", Message: "invalid " + method + " parameters"}
@@ -620,7 +627,7 @@ var apiMethods = func() map[string]apiMethod {
 	return map[string]apiMethod{
 		"manager.get": {}, "snapshot.get": {}, "events.subscribe": {}, "operation.get": {}, "operation.list": {}, "operation.cancel": {},
 		"device.get": {}, "configuration.get": {}, "device.list": {}, "configuration.list": {}, "configuration.content.get": {},
-		"configuration.history": {available: render}, "configuration.model.get": {available: render}, "configuration.export": {available: render},
+		"configuration.rollback": {render, OperationRollback}, "configuration.history": {available: render}, "configuration.model.get": {available: render}, "configuration.export": {available: render},
 		"configuration.apply": {render, OperationApply}, "configuration.create": {render, OperationApply}, "configuration.update": {render, OperationApply},
 		"configuration.set_enabled": {render, OperationLifecycle}, "configuration.delete": {render, OperationLifecycle},
 		"configuration.adopt":   {func(f platform.Features) bool { return f.Adoption }, OperationAdopt},

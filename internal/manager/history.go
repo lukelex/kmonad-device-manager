@@ -55,3 +55,28 @@ func historyCLI(args []string, jsonOutput bool) int {
 	}
 	return 0
 }
+
+type rollbackParams struct {
+	ConfigurationID  string `json:"configuration_id"`
+	ExpectedRevision uint64 `json:"expected_revision"`
+	TargetRevision   uint64 `json:"target_revision"`
+}
+
+func (m *manager) archivedModel(c managedConfiguration, target uint64) (ManagedConfigurationModel, *apiError) {
+	var model ManagedConfigurationModel
+	for _, r := range c.History {
+		if r.Revision != target {
+			continue
+		}
+		c.ContentRevision = target
+		data, err := readFileLimited(m.managedConfigurationPath(c)+".model", 2*defaultMaxConfigBytes)
+		if err != nil || !matchesDigest(data, r.Digest) || json.Unmarshal(data, &model) != nil {
+			return ManagedConfigurationModel{}, &apiError{Code: "configuration_changed", Message: "archived model missing or changed"}
+		}
+		return model, nil
+	}
+	return model, &apiError{Code: "not_found", Message: "target is not a retained prior revision"}
+}
+func init() {
+	commandHelp = append(commandHelp, describe("config rollback", "config rollback CONFIGURATION_ID --to TARGET --revision REVISION [--idempotency-key KEY]", "Restore a prior managed model as a new revision, preserving name and enablement. Revalidate it and confirm activation when enabled. Rejection or automatic rollback exits 1.", "Returns operation with state, validation and configuration_revision.", "config rollback cfg_123 --to 1 --revision 4", "CONFIGURATION_ID", "Managed ID from config list.", "--to TARGET", "Positive prior model revision from history.", "--revision REVISION", "Current desired revision.", "--idempotency-key KEY", "Stable retry key of 1–128 bytes."))
+}

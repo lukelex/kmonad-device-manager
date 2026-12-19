@@ -69,6 +69,8 @@ kmonad-device-manager \- supervise one KMonad process per configured keyboard
 .PP
 .B kmonad-device-manager config history CONFIGURATION_ID [--json]
 .PP
+.B kmonad-device-manager config rollback CONFIGURATION_ID --to TARGET --revision REVISION [--idempotency-key KEY] [--json]
+.PP
 .B kmonad-device-manager operation list [--json]
 .PP
 .B kmonad-device-manager operation get OPERATION_ID [--json]
@@ -208,6 +210,9 @@ Use a named revision for config adopt
 .TP
 .B config history
 Inspect the current model and up to 32 previous committed models, newest first
+.TP
+.B config rollback
+Restore a prior managed model as a new revision, preserving name and enablement
 .TP
 .B operation list
 List retained operations in update order.
@@ -1202,6 +1207,30 @@ Emit machine-readable JSON. Service mode emits one JSON object per log line; all
 Returns the current desired revision and revisions with revision, activated and model_digest. Errors use a JSON error object on stderr.
 .EX
 kmonad-device-manager config history cfg_123 --json
+.EE
+.SS CONFIG ROLLBACK
+.B kmonad-device-manager config rollback CONFIGURATION_ID --to TARGET --revision REVISION [--idempotency-key KEY] [--json]
+.PP
+Restore a prior managed model as a new revision, preserving name and enablement. Revalidate it and confirm activation when enabled. Rejection or automatic rollback exits 1. Exit 0 on success, 1 on runtime failure, 2 for invalid arguments.
+.TP
+.B CONFIGURATION_ID
+Managed ID from config list.
+.TP
+.B --json
+Emit machine-readable JSON. Service mode emits one JSON object per log line; all one-shot commands emit one JSON document.
+.TP
+.B --to TARGET
+Positive prior model revision from history.
+.TP
+.B --revision REVISION
+Current desired revision.
+.TP
+.B --idempotency-key KEY
+Stable retry key of 1–128 bytes.
+.PP
+Returns operation with state, validation and configuration_revision. Errors use a JSON error object on stderr.
+.EX
+kmonad-device-manager config rollback cfg_123 --to 1 --revision 4 --json
 .EE
 .SS OPERATION LIST
 .B kmonad-device-manager operation list [--json]

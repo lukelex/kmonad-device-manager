@@ -48,6 +48,7 @@ it occurs. Errors requested as JSON are objects with `error.code` and
 | [config read](#config-read) | `kmonad-device-manager config read CONFIGURATION_ID --revision REVISION [--json]` | Use a named revision for config read |
 | [config adopt](#config-adopt) | `kmonad-device-manager config adopt CONFIGURATION_ID --revision REVISION [--name NAME] [--idempotency-key KEY] [--json]` | Use a named revision for config adopt |
 | [config history](#config-history) | `kmonad-device-manager config history CONFIGURATION_ID [--json]` | Inspect the current model and up to 32 previous committed models, newest first |
+| [config rollback](#config-rollback) | `kmonad-device-manager config rollback CONFIGURATION_ID --to TARGET --revision REVISION [--idempotency-key KEY] [--json]` | Restore a prior managed model as a new revision, preserving name and enablement |
 | [operation list](#operation-list) | `kmonad-device-manager operation list [--json]` | List retained operations in update order. |
 | [operation get](#operation-get) | `kmonad-device-manager operation get OPERATION_ID [--json]` | Inspect a retained operation. |
 | [operation cancel](#operation-cancel) | `kmonad-device-manager operation cancel OPERATION_ID [--json]` | Cancel an active identification or input probe |
@@ -941,6 +942,24 @@ Returns the current desired revision and revisions with revision, activated and 
 
 ```sh
 kmonad-device-manager config history cfg_123 --json
+```
+
+## Config rollback
+
+`kmonad-device-manager config rollback CONFIGURATION_ID --to TARGET --revision REVISION [--idempotency-key KEY] [--json]`
+
+Restore a prior managed model as a new revision, preserving name and enablement. Revalidate it and confirm activation when enabled. Rejection or automatic rollback exits 1. Exit 0 on success, 1 on runtime failure, 2 for invalid arguments.
+
+- `CONFIGURATION_ID`: Managed ID from config list.
+- `--json`: Emit machine-readable JSON. Service mode emits one JSON object per log line; all one-shot commands emit one JSON document.
+- `--to TARGET`: Positive prior model revision from history.
+- `--revision REVISION`: Current desired revision.
+- `--idempotency-key KEY`: Stable retry key of 1–128 bytes.
+
+Returns operation with state, validation and configuration_revision. Errors use a JSON error object on stderr.
+
+```sh
+kmonad-device-manager config rollback cfg_123 --to 1 --revision 4 --json
 ```
 
 ## Operation list

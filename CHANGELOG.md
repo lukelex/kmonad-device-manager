@@ -6,6 +6,8 @@ All notable changes to KMonad Device Manager are documented here.
 
 ### Added
 
+- Restore retained managed models through validated `config rollback` and `configuration.rollback`.
+
 - `config history` and `configuration.history` report committed model revisions and health confirmations. History begins with the first update after upgrade.
 
 - `config diff ID MODEL_FILE` compares editable model fields without mutation.
