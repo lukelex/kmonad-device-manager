@@ -44,6 +44,8 @@ All notable changes to KMonad Device Manager are documented here.
 
 ### Changed
 
+- `validate`, `apply`, and configuration mutations now exit 1 for unsuccessful outcomes while preserving structured results on stdout.
+
 - Text output from config list includes enabled state, desired and active revisions, and the external content revision when available.
 
 - Process isolation failures now use `resource_attach_failed` and

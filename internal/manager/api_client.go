@@ -473,13 +473,13 @@ func validateCLI(arguments []string, jsonOutput bool) int {
 			writeCLIError(os.Stderr, true, "output_failed", err.Error())
 			return 1
 		}
-		return 0
+		return outcomeExit(result.Validation.Outcome == ValidationValid)
 	}
 	fmt.Printf("OUTCOME: %s\nREASON CODE: %s\nREASON: %s\n", result.Validation.Outcome, result.Validation.ReasonCode, result.Validation.Reason)
 	for _, diagnostic := range result.Validation.Diagnostics {
 		fmt.Printf("%s: %s\n", diagnostic.Severity, diagnostic.Summary)
 	}
-	return 0
+	return outcomeExit(result.Validation.Outcome == ValidationValid)
 }
 
 func applyCLI(arguments []string, jsonOutput bool, key ...string) int {
@@ -538,10 +538,10 @@ func applyCLI(arguments []string, jsonOutput bool, key ...string) int {
 			writeCLIError(os.Stderr, true, "output_failed", err.Error())
 			return 1
 		}
-		return 0
+		return outcomeExit(operation.State == OperationSucceeded)
 	}
 	fmt.Printf("ID: %s\nSTATE: %s\nCONFIGURATION: %s\nREASON CODE: %s\nREASON: %s\n", operation.ID, operation.State, operation.Resource.ID, operation.ReasonCode, operation.Reason)
-	return 0
+	return outcomeExit(operation.State == OperationSucceeded)
 }
 
 func configCLI(arguments []string, jsonOutput bool, key ...string) int {
@@ -634,10 +634,10 @@ func configCLI(arguments []string, jsonOutput bool, key ...string) int {
 			writeCLIError(os.Stderr, true, "output_failed", err.Error())
 			return 1
 		}
-		return 0
+		return outcomeExit(operation.State == OperationSucceeded)
 	}
 	fmt.Printf("ID: %s\nSTATE: %s\nCONFIGURATION: %s\nREVISION: %d\nREASON CODE: %s\nREASON: %s\n", operation.ID, operation.State, operation.Resource.ID, operation.ConfigurationRevision, operation.ReasonCode, operation.Reason)
-	return 0
+	return outcomeExit(operation.State == OperationSucceeded)
 }
 
 func configurationContentCLI(arguments []string, jsonOutput bool) int {
@@ -767,4 +767,11 @@ func readAPIClientResponse(reader *bufio.Reader, id string) (clientResponse, err
 		return clientResponse{}, fmt.Errorf("invalid manager API response")
 	}
 	return response, nil
+}
+
+func outcomeExit(succeeded bool) int {
+	if succeeded {
+		return 0
+	}
+	return 1
 }

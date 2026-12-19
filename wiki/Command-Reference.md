@@ -438,9 +438,7 @@ kmonad-device-manager validate model candidate.json --json
 kmonad-device-manager validate file candidate.kbd
 ```
 
-The command exits 0 after a successful manager API response, including a
-returned `rejected` or `blocked` validation result. It exits 1 when the manager
-is unavailable or rejects the request, and 2 for invalid command arguments.
+Exit 0 on success, 1 on blocked or rejected validation, unsuccessful mutation (including rollback), or runtime error, and 2 on invalid arguments. Completed results remain on stdout.
 
 ## Apply
 
@@ -489,9 +487,7 @@ kmonad-device-manager apply laptop.json --id cfg_0123 --revision 1 --json
 kmonad-device-manager apply laptop.json --name 'Laptop keyboard' --idempotency-key create-laptop-1 --json
 ```
 
-The command exits 0 after a successful manager API response, including a
-terminal failed or rejected operation. It exits 1 when the manager is
-unavailable or rejects the request, and 2 for invalid command arguments.
+Exit 0 on success, 1 on blocked or rejected validation, unsuccessful mutation (including rollback), or runtime error, and 2 on invalid arguments. Completed results remain on stdout.
 
 ## Config
 
@@ -557,10 +553,7 @@ kmonad-device-manager config disable cfg_0123 3 --json
 kmonad-device-manager config delete cfg_0123 4 --json
 ```
 
-The command exits 0 after a successful manager API response, including a
-terminal `rejected`, `failed`, or `rolled_back` operation. It exits 1 when the
-manager is unavailable or rejects the request, and 2 for invalid command
-arguments.
+Exit 0 on success, 1 on blocked or rejected validation, unsuccessful mutation (including rollback), or runtime error, and 2 on invalid arguments. Completed results remain on stdout.
 
 ## Completion
 

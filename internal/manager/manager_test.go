@@ -1021,7 +1021,7 @@ func TestCLIValidationAndManagedCreateReachTheManagerAPI(t *testing.T) {
 		if code := Run(runContext, []string{"validate", "file", candidate, "--json"}, "test"); code != 0 {
 			t.Errorf("validate CLI returned %d", code)
 		}
-		if code := Run(runContext, []string{"config", "create", model, "--name", "CLI keyboard", "--json"}, "test"); code != 0 {
+		if code := Run(runContext, []string{"config", "create", model, "--name", "CLI keyboard", "--json"}, "test"); code != 1 {
 			t.Errorf("config create CLI returned %d", code)
 		}
 		if code := Run(runContext, []string{"config", "list", "--json"}, "test"); code != 0 {
