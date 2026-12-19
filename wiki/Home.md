@@ -9,6 +9,7 @@ independently.
 ## Documentation
 
 - [Installation](Installation)
+- [Upgrading from v1 to v2](Upgrading-to-v2)
 - [Keyboard configuration](Keyboard-Configuration)
 - [Command reference](Command-Reference)
 - [Troubleshooting](Troubleshooting)

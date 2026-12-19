@@ -4,6 +4,18 @@ All notable changes to KMonad Device Manager are documented here.
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-19
+
+### Breaking changes
+
+See the [v1 to v2 migration guide](https://github.com/lukelex/kmonad-device-manager/wiki/Upgrading-to-v2). The local protocol remains API v1.
+
+- `config adopt ID CONTENT_REVISION` and `configuration.adopt` now require the external revision from inventory to prevent adopting unseen edits.
+- When not using a token, resuming events requires both `--after` and `--server` (API: `after_event_id` and `after_server_id`). Omit both to follow live events.
+- `validate`, `apply`, and configuration mutations now exit 1 for unsuccessful outcomes while preserving structured results on stdout.
+- `configuration.set_enabled` rejects missing or null `enabled` instead of disabling the mapping.
+- Process isolation failures now use `resource_attach_failed` and `resource_cleanup_failed` log events instead of the `cgroup_` equivalents.
+
 ### Added
 
 - Published a generated JSON Schema for v1 request, response and event frames and method-specific parameters and results.
@@ -67,8 +79,6 @@ All notable changes to KMonad Device Manager are documented here.
 
 - CLI requests and event subscriptions verify the negotiated version and response ID.
 
-- `configuration.set_enabled` rejects missing or null `enabled` instead of disabling the mapping.
-
 - A rejected serial edit no longer blocks another keyboard's crash recovery
   or reconnect. Desktop claim checks respect the configuration count limit.
 - Serial lab builds reject zero vendor or product IDs in external selectors,
@@ -80,16 +90,7 @@ All notable changes to KMonad Device Manager are documented here.
 
 - `apply` shares configuration create and update parsing and output, retaining the original retry method.
 
-- When not using a token, resuming events requires both `--after` and `--server` (API: `after_event_id` and `after_server_id`). Omit both to follow live events.
-
-- `config adopt ID CONTENT_REVISION` and `configuration.adopt` now require the external revision from inventory to prevent adopting unseen edits.
-
-- `validate`, `apply`, and configuration mutations now exit 1 for unsuccessful outcomes while preserving structured results on stdout.
-
 - Text output from config list includes enabled state, desired and active revisions, and the external content revision when available.
-
-- Process isolation failures now use `resource_attach_failed` and
-  `resource_cleanup_failed` log events instead of the `cgroup_` equivalents.
 
 ### Security
 
