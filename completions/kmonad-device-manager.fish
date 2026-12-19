@@ -15,6 +15,7 @@ complete -c kmonad-device-manager -n '__fish_seen_subcommand_from manager' -a ge
 complete -c kmonad-device-manager -n '__fish_seen_subcommand_from snapshot' -l help
 complete -c kmonad-device-manager -n '__fish_seen_subcommand_from snapshot' -l json
 complete -c kmonad-device-manager -n '__fish_seen_subcommand_from events' -l after
+complete -c kmonad-device-manager -n '__fish_seen_subcommand_from events' -l cursor
 complete -c kmonad-device-manager -n '__fish_seen_subcommand_from events' -l help
 complete -c kmonad-device-manager -n '__fish_seen_subcommand_from events' -l json
 complete -c kmonad-device-manager -n '__fish_seen_subcommand_from events' -l server

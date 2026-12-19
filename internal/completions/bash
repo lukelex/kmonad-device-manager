@@ -7,7 +7,7 @@ _kmonad_device_manager() {
     devices) words="--help --json --tree" ;;
     manager) words="--help --json get" ;;
     snapshot) words="--help --json" ;;
-    events) words="--after --help --json --server subscribe" ;;
+    events) words="--after --cursor --help --json --server subscribe" ;;
     identify) words="--help --json --timeout cancel start status" ;;
     inputscan) words="--help --json --timeout cancel get probe status" ;;
     validate) words="- --help --json file model" ;;

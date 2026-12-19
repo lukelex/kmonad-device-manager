@@ -154,6 +154,7 @@ type Snapshot struct {
 // EventCursor is the resumable point emitted by a snapshot. ServerID changes
 // when the manager restarts; EventID is meaningful only for that server.
 type EventCursor struct {
+	Cursor        string `json:"cursor,omitempty"`
 	ServerID      string `json:"server_id"`
 	EventID       uint64 `json:"event_id"`
 	StateRevision uint64 `json:"state_revision"`
@@ -353,6 +354,7 @@ const (
 )
 
 type Event struct {
+	Cursor        string         `json:"cursor,omitempty"`
 	EventID       uint64         `json:"event_id"`
 	StateRevision uint64         `json:"state_revision"`
 	Time          time.Time      `json:"time"`

@@ -71,6 +71,12 @@ func eventsCLI(arguments []string, jsonOutput bool) int {
 	params := eventsSubscribeParams{}
 	for index := 1; index < len(arguments); index += 2 {
 		switch arguments[index] {
+		case "--cursor":
+			decoded, err := decodeCursor(arguments[index+1])
+			if len(arguments) != 3 || err != nil {
+				return usageFailure(jsonOutput, "provide one valid --cursor without --after or --server")
+			}
+			params = decoded
 		case "--after":
 			if params.AfterEventID != nil {
 				writeCLIError(os.Stderr, jsonOutput, "invalid_arguments", "--after may only be specified once")

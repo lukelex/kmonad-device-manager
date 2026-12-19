@@ -36,3 +36,15 @@ func TestCatalogInputLimit(t *testing.T) {
 		}
 	}
 }
+func TestOpaqueCursor(t *testing.T) {
+	token := resumeToken("srv_one", 42)
+	cursor, err := parseEventCursor([]byte(`{"cursor":"` + token + `"}`))
+	if err != nil || cursor.AfterServerID != "srv_one" || *cursor.AfterEventID != 42 {
+		t.Fatal(cursor, err)
+	}
+	for _, s := range []string{`{"cursor":"bad"}`, `{"cursor":null}`, `{"cursor":"` + token + `","after_event_id":2}`} {
+		if _, err := parseEventCursor([]byte(s)); err == nil {
+			t.Fatal(s)
+		}
+	}
+}

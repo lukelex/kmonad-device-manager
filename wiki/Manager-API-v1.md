@@ -902,6 +902,8 @@ manager state, devices, configurations, retained operations, diagnostics, and
 health. Snapshot diagnostics are derived by the reconciliation owner from the
 same public device, configuration, and manager-health state; they never require
 a client or an API request to keep supervision running.
+`manager.get` and `snapshot.get` include `event_cursor.cursor`. Every resumable event includes `cursor`. Pass this opaque value alone as `{"cursor":"..."}` to `events.subscribe` instead of the two cursor fields. A resync event requires a fresh snapshot.
+
 `events.subscribe` accepts `{}` for live events only. To resume, send both
 `after_event_id` (a non-negative integer) and `after_server_id` (a nonblank
 string) from the same snapshot cursor. Partial or null cursors return

@@ -67,6 +67,8 @@ kmonad-device-manager \- supervise one KMonad process per configured keyboard
 .PP
 .B kmonad-device-manager config adopt CONFIGURATION_ID --revision REVISION [--name NAME] [--idempotency-key KEY] [--json]
 .PP
+.B kmonad-device-manager events subscribe --cursor CURSOR [--json]
+.PP
 .B kmonad-device-manager config history CONFIGURATION_ID [--json]
 .PP
 .B kmonad-device-manager config rollback CONFIGURATION_ID --to TARGET --revision REVISION [--idempotency-key KEY] [--json]
@@ -207,6 +209,9 @@ Use a named revision for config read
 .TP
 .B config adopt
 Use a named revision for config adopt
+.TP
+.B events subscribe
+Resume after the snapshot or event cursor instead of supplying --after and --server
 .TP
 .B config history
 Inspect the current model and up to 32 previous committed models, newest first
@@ -1192,6 +1197,21 @@ Stable retry key of 1–128 bytes.
 Returns operation including state and configuration_revision. Errors use a JSON error object on stderr.
 .EX
 kmonad-device-manager config adopt cfg_123 --revision 3 --json
+.EE
+.SS EVENTS SUBSCRIBE
+.B kmonad-device-manager events subscribe --cursor CURSOR [--json]
+.PP
+Resume after the snapshot or event cursor instead of supplying --after and --server. On manager.resync_required fetch a fresh snapshot. Exit 0 on success, 1 on runtime failure, 2 for invalid arguments.
+.TP
+.B --json
+Emit machine-readable JSON. Service mode emits one JSON object per log line; all one-shot commands emit one JSON document.
+.TP
+.B --cursor CURSOR
+Opaque snapshot event_cursor.cursor or event cursor; cannot be combined with other cursor options.
+.PP
+Emits one JSON event per line with cursor. Resynchronization exits 0. Errors use a JSON error object on stderr.
+.EX
+kmonad-device-manager events subscribe --cursor AQAAAAAAAAAqc3J2XzAxMjM --json
 .EE
 .SS CONFIG HISTORY
 .B kmonad-device-manager config history CONFIGURATION_ID [--json]

@@ -89,6 +89,7 @@ type apiResponse struct {
 }
 
 type apiResponseWriter struct {
+	serverID   string
 	connection platform.APIConnection
 	mu         sync.Mutex
 }
@@ -205,7 +206,7 @@ func serveAPIClient(serverContext context.Context, connection platform.APIConnec
 	clientContext, cancel := context.WithCancel(serverContext)
 	defer cancel()
 	reader := bufio.NewReaderSize(connection, apiFrameLimit+1)
-	writer := apiResponseWriter{connection: connection}
+	writer := apiResponseWriter{connection: connection, serverID: serverID}
 	helloComplete := false
 	inFlight := make(map[string]struct{})
 	var inFlightMu sync.Mutex
@@ -470,11 +471,13 @@ func serveAPIClient(serverContext context.Context, connection platform.APIConnec
 					info.ManagerVersion = managerVersion
 					info.ServerID = serverID
 					info.EventCursor.ServerID = serverID
+					info.EventCursor.Cursor = resumeToken(serverID, info.EventCursor.EventID)
 					result.result = info
 				}
 			case "snapshot.get":
 				if snapshot, ok := result.result.(Snapshot); ok {
 					snapshot.EventCursor.ServerID = serverID
+					snapshot.EventCursor.Cursor = resumeToken(serverID, snapshot.EventCursor.EventID)
 					result.result = snapshot
 				}
 			}
@@ -487,12 +490,20 @@ func parseEventCursor(raw json.RawMessage) (eventsSubscribeParams, error) {
 	// Only omission of both fields means live-only. Explicit null must not
 	// silently turn a replay request into a live subscription.
 	var cursor struct {
+		Token  json.RawMessage `json:"cursor"`
 		Event  json.RawMessage `json:"after_event_id"`
 		Server json.RawMessage `json:"after_server_id"`
 	}
 	var params eventsSubscribeParams
 	if err := json.Unmarshal(raw, &cursor); err != nil {
 		return params, fmt.Errorf("invalid events.subscribe parameters")
+	}
+	if cursor.Token != nil {
+		var token string
+		if cursor.Event != nil || cursor.Server != nil || json.Unmarshal(cursor.Token, &token) != nil {
+			return params, fmt.Errorf("cursor must be supplied alone")
+		}
+		return decodeCursor(token)
 	}
 	if cursor.Event == nil && cursor.Server == nil {
 		return params, nil
@@ -665,6 +676,9 @@ func (writer *apiResponseWriter) error(id string, apiErr apiError) error {
 }
 
 func (writer *apiResponseWriter) event(event Event) error {
+	if event.Type != EventManagerResyncRequired {
+		event.Cursor = resumeToken(writer.serverID, event.EventID)
+	}
 	return writer.writeValue(struct {
 		Type string `json:"type"`
 		Event

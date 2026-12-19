@@ -6,6 +6,8 @@ All notable changes to KMonad Device Manager are documented here.
 
 ### Added
 
+- Resume event streams with a single opaque `--cursor` from a snapshot or event.
+
 - Restore retained managed models through validated `config rollback` and `configuration.rollback`.
 
 - `config history` and `configuration.history` report committed model revisions and health confirmations. History begins with the first update after upgrade.
@@ -70,7 +72,7 @@ All notable changes to KMonad Device Manager are documented here.
 
 - `apply` shares configuration create and update parsing and output, retaining the original retry method.
 
-- Resuming events requires both `--after` and `--server` (API: `after_event_id` and `after_server_id`). Omit both to follow live events.
+- When not using a token, resuming events requires both `--after` and `--server` (API: `after_event_id` and `after_server_id`). Omit both to follow live events.
 
 - `config adopt ID CONTENT_REVISION` and `configuration.adopt` now require the external revision from inventory to prevent adopting unseen edits.
 
