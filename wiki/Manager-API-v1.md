@@ -1,5 +1,7 @@
 # Manager API v1
 
+The [JSON Schema](https://github.com/lukelex/kmonad-device-manager/blob/main/docs/manager-api-v1.schema.json) describes one JSON Lines frame. For a correlated response, validate its result against `$defs[method + ".result"]`; request parameter definitions use the `.params` suffix. Revision checks, byte limits and backend capabilities are enforced by the manager.
+
 **Status:** The same-user Unix-socket API v1 and the resource methods indexed
 below are implemented on the Linux backend. Capability responses describe
 runtime availability. Experimental macOS (Unix socket) and Windows (local

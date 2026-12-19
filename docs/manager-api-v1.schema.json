@@ -1,0 +1,2743 @@
+{
+  "$defs": {
+    "Capability": {
+      "properties": {
+        "available": {
+          "type": "boolean"
+        },
+        "name": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "reason_code": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "available",
+        "reason_code",
+        "reason"
+      ],
+      "type": "object"
+    },
+    "Configuration": {
+      "properties": {
+        "active_revision": {
+          "type": "integer"
+        },
+        "content_revision": {
+          "type": "integer"
+        },
+        "desired_revision": {
+          "type": "integer"
+        },
+        "device_id": {
+          "type": "string"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "id": {
+          "type": "string"
+        },
+        "last_operation": {
+          "$ref": "#/$defs/Operation"
+        },
+        "name": {
+          "type": "string"
+        },
+        "ownership": {
+          "type": "string"
+        },
+        "runtime": {
+          "$ref": "#/$defs/RuntimeState"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "ownership",
+        "enabled",
+        "device_id",
+        "desired_revision",
+        "active_revision",
+        "runtime"
+      ],
+      "type": "object"
+    },
+    "Device": {
+      "properties": {
+        "availability": {
+          "type": "string"
+        },
+        "configured_by": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "display_name": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "identity_stability": {
+          "type": "string"
+        },
+        "product": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "reason_code": {
+          "type": "string"
+        },
+        "role": {
+          "type": "string"
+        },
+        "runtime_conflict": {
+          "type": "boolean"
+        },
+        "serial": {
+          "type": "string"
+        },
+        "vendor": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "display_name",
+        "role",
+        "availability",
+        "identity_stability",
+        "configured_by",
+        "runtime_conflict",
+        "reason_code",
+        "reason"
+      ],
+      "type": "object"
+    },
+    "Diagnostic": {
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "location": {
+          "$ref": "#/$defs/DiagnosticLocation"
+        },
+        "reason_code": {
+          "type": "string"
+        },
+        "remediation": {
+          "type": "string"
+        },
+        "resource": {
+          "$ref": "#/$defs/ResourceRef"
+        },
+        "severity": {
+          "type": "string"
+        },
+        "summary": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "severity",
+        "reason_code",
+        "summary",
+        "remediation"
+      ],
+      "type": "object"
+    },
+    "DiagnosticLocation": {
+      "properties": {
+        "end_column": {
+          "type": "integer"
+        },
+        "end_line": {
+          "type": "integer"
+        },
+        "scope": {
+          "type": "string"
+        },
+        "start_column": {
+          "type": "integer"
+        },
+        "start_line": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "scope",
+        "start_line",
+        "start_column",
+        "end_line",
+        "end_column"
+      ],
+      "type": "object"
+    },
+    "Event": {
+      "properties": {
+        "cursor": {
+          "type": "string"
+        },
+        "data": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "event_id": {
+          "type": "integer"
+        },
+        "event_type": {
+          "type": "string"
+        },
+        "reason_code": {
+          "type": "string"
+        },
+        "resource": {
+          "$ref": "#/$defs/ResourceRef"
+        },
+        "state_revision": {
+          "type": "integer"
+        },
+        "time": {
+          "format": "date-time",
+          "type": "string"
+        }
+      },
+      "required": [
+        "event_id",
+        "state_revision",
+        "time",
+        "event_type",
+        "resource",
+        "reason_code",
+        "data"
+      ],
+      "type": "object"
+    },
+    "EventCursor": {
+      "properties": {
+        "cursor": {
+          "type": "string"
+        },
+        "event_id": {
+          "type": "integer"
+        },
+        "server_id": {
+          "type": "string"
+        },
+        "state_revision": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "server_id",
+        "event_id",
+        "state_revision"
+      ],
+      "type": "object"
+    },
+    "FeatureLimitation": {
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "reason_code": {
+          "type": "string"
+        },
+        "remediation": {
+          "type": "string"
+        },
+        "summary": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "reason_code",
+        "summary",
+        "remediation"
+      ],
+      "type": "object"
+    },
+    "InputScan": {
+      "properties": {
+        "device_id": {
+          "type": "string"
+        },
+        "digest": {
+          "type": "string"
+        },
+        "generation": {
+          "type": "integer"
+        },
+        "keys": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "observed_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "token_namespace": {
+          "type": "string"
+        },
+        "unmapped_count": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "device_id",
+        "token_namespace",
+        "keys",
+        "unmapped_count",
+        "generation",
+        "digest",
+        "observed_at"
+      ],
+      "type": "object"
+    },
+    "KMonadInfo": {
+      "properties": {
+        "available": {
+          "type": "boolean"
+        },
+        "compatibility": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "reason_code": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "available",
+        "compatibility",
+        "reason_code",
+        "reason"
+      ],
+      "type": "object"
+    },
+    "ManagedConfigurationModel": {
+      "properties": {
+        "behavior": {
+          "type": "string"
+        },
+        "device_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "device_id",
+        "behavior"
+      ],
+      "type": "object"
+    },
+    "ManagerHealth": {
+      "properties": {
+        "failure_count": {
+          "type": "integer"
+        },
+        "healthy": {
+          "type": "boolean"
+        },
+        "last_progress_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "metrics_available": {
+          "type": "boolean"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "reason_code": {
+          "type": "string"
+        },
+        "reconcile_count": {
+          "type": "integer"
+        },
+        "status_write_failures": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "healthy",
+        "reason_code",
+        "reason",
+        "reconcile_count",
+        "failure_count",
+        "metrics_available",
+        "status_write_failures"
+      ],
+      "type": "object"
+    },
+    "ManagerInfo": {
+      "properties": {
+        "api_versions": {
+          "items": {
+            "type": "integer"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "backend": {
+          "type": "string"
+        },
+        "backend_version": {
+          "type": "string"
+        },
+        "capabilities": {
+          "items": {
+            "$ref": "#/$defs/Capability"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "event_cursor": {
+          "$ref": "#/$defs/EventCursor"
+        },
+        "health": {
+          "$ref": "#/$defs/ManagerHealth"
+        },
+        "kmonad": {
+          "$ref": "#/$defs/KMonadInfo"
+        },
+        "limitations": {
+          "items": {
+            "$ref": "#/$defs/FeatureLimitation"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "limits": {
+          "$ref": "#/$defs/ManagerLimits"
+        },
+        "manager_version": {
+          "type": "string"
+        },
+        "platform": {
+          "type": "string"
+        },
+        "platform_version": {
+          "type": "string"
+        },
+        "server_id": {
+          "type": "string"
+        },
+        "state_revision": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "api_versions",
+        "manager_version",
+        "server_id",
+        "platform",
+        "backend",
+        "kmonad",
+        "state_revision",
+        "event_cursor",
+        "limits",
+        "capabilities",
+        "limitations",
+        "health"
+      ],
+      "type": "object"
+    },
+    "ManagerLimits": {
+      "properties": {
+        "api_frame_bytes": {
+          "type": "integer"
+        },
+        "api_in_flight_requests": {
+          "type": "integer"
+        },
+        "api_max_clients": {
+          "type": "integer"
+        },
+        "command_queue": {
+          "type": "integer"
+        },
+        "default_deadline_ms": {
+          "type": "integer"
+        },
+        "event_history": {
+          "type": "integer"
+        },
+        "event_subscriber_queue": {
+          "type": "integer"
+        },
+        "max_configuration_bytes": {
+          "type": "integer"
+        },
+        "max_configurations": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "max_configurations",
+        "max_configuration_bytes",
+        "command_queue",
+        "event_history",
+        "event_subscriber_queue",
+        "api_max_clients",
+        "api_in_flight_requests",
+        "api_frame_bytes",
+        "default_deadline_ms"
+      ],
+      "type": "object"
+    },
+    "Operation": {
+      "properties": {
+        "configuration_revision": {
+          "type": "integer"
+        },
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "reason_code": {
+          "type": "string"
+        },
+        "resource": {
+          "$ref": "#/$defs/ResourceRef"
+        },
+        "started_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "state": {
+          "type": "string"
+        },
+        "updated_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "validation": {
+          "$ref": "#/$defs/ValidationResult"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "state",
+        "resource",
+        "started_at",
+        "updated_at",
+        "reason_code",
+        "reason"
+      ],
+      "type": "object"
+    },
+    "ResourceRef": {
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "id"
+      ],
+      "type": "object"
+    },
+    "RuntimeState": {
+      "properties": {
+        "connected": {
+          "type": "boolean"
+        },
+        "failure_count": {
+          "type": "integer"
+        },
+        "healthy": {
+          "type": "boolean"
+        },
+        "phase": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "reason_code": {
+          "type": "string"
+        },
+        "retry_at": {
+          "format": "date-time",
+          "type": "string"
+        }
+      },
+      "required": [
+        "phase",
+        "reason_code",
+        "reason",
+        "connected",
+        "healthy",
+        "failure_count"
+      ],
+      "type": "object"
+    },
+    "Snapshot": {
+      "properties": {
+        "configurations": {
+          "items": {
+            "$ref": "#/$defs/Configuration"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "devices": {
+          "items": {
+            "$ref": "#/$defs/Device"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "diagnostics": {
+          "items": {
+            "$ref": "#/$defs/Diagnostic"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "event_cursor": {
+          "$ref": "#/$defs/EventCursor"
+        },
+        "health": {
+          "$ref": "#/$defs/ManagerHealth"
+        },
+        "operations": {
+          "items": {
+            "$ref": "#/$defs/Operation"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "state_revision": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "state_revision",
+        "event_cursor",
+        "devices",
+        "configurations",
+        "operations",
+        "diagnostics",
+        "health"
+      ],
+      "type": "object"
+    },
+    "ValidationResult": {
+      "properties": {
+        "candidate_digest": {
+          "type": "string"
+        },
+        "diagnostics": {
+          "items": {
+            "$ref": "#/$defs/Diagnostic"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "outcome": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "reason_code": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "outcome",
+        "reason_code",
+        "reason",
+        "diagnostics"
+      ],
+      "type": "object"
+    },
+    "apiError": {
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "details": {
+          "$ref": "#/$defs/revisionConflict"
+        },
+        "message": {
+          "type": "string"
+        },
+        "remediation": {
+          "type": "string"
+        },
+        "resource": {
+          "$ref": "#/$defs/ResourceRef"
+        },
+        "retryable": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "retryable",
+        "code",
+        "message"
+      ],
+      "type": "object"
+    },
+    "configuration.adopt.params": {
+      "$ref": "#/$defs/configurationAdoptParams"
+    },
+    "configuration.adopt.result": {
+      "properties": {
+        "operation": {
+          "$ref": "#/$defs/Operation"
+        }
+      },
+      "required": [
+        "operation"
+      ],
+      "type": "object"
+    },
+    "configuration.apply.params": {
+      "oneOf": [
+        {
+          "not": {
+            "anyOf": [
+              {
+                "required": [
+                  "configuration_id"
+                ]
+              },
+              {
+                "required": [
+                  "expected_revision"
+                ]
+              }
+            ]
+          },
+          "properties": {
+            "model": {
+              "$ref": "#/$defs/ManagedConfigurationModel"
+            },
+            "name": {
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          "required": [
+            "model",
+            "name"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "configuration_id": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "expected_revision": {
+              "minimum": 1,
+              "type": "integer"
+            },
+            "model": {
+              "$ref": "#/$defs/ManagedConfigurationModel"
+            },
+            "name": {
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          "required": [
+            "model",
+            "configuration_id",
+            "expected_revision"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "configuration.apply.result": {
+      "properties": {
+        "operation": {
+          "$ref": "#/$defs/Operation"
+        }
+      },
+      "required": [
+        "operation"
+      ],
+      "type": "object"
+    },
+    "configuration.content.get.params": {
+      "$ref": "#/$defs/configurationContentParams"
+    },
+    "configuration.content.get.result": {
+      "$ref": "#/$defs/configurationContentResult"
+    },
+    "configuration.create.params": {
+      "not": {
+        "anyOf": [
+          {
+            "required": [
+              "configuration_id"
+            ]
+          },
+          {
+            "required": [
+              "expected_revision"
+            ]
+          }
+        ]
+      },
+      "properties": {
+        "model": {
+          "$ref": "#/$defs/ManagedConfigurationModel"
+        },
+        "name": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "model",
+        "name"
+      ],
+      "type": "object"
+    },
+    "configuration.create.result": {
+      "properties": {
+        "operation": {
+          "$ref": "#/$defs/Operation"
+        }
+      },
+      "required": [
+        "operation"
+      ],
+      "type": "object"
+    },
+    "configuration.delete.params": {
+      "$ref": "#/$defs/configurationDeleteParams"
+    },
+    "configuration.delete.result": {
+      "properties": {
+        "operation": {
+          "$ref": "#/$defs/Operation"
+        }
+      },
+      "required": [
+        "operation"
+      ],
+      "type": "object"
+    },
+    "configuration.export.params": {
+      "$ref": "#/$defs/configurationExportParams"
+    },
+    "configuration.export.result": {
+      "$ref": "#/$defs/configurationExportResult"
+    },
+    "configuration.get.params": {
+      "properties": {
+        "configuration_id": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "configuration_id"
+      ],
+      "type": "object"
+    },
+    "configuration.get.result": {
+      "properties": {
+        "configuration": {
+          "$ref": "#/$defs/Configuration"
+        }
+      },
+      "required": [
+        "configuration"
+      ],
+      "type": "object"
+    },
+    "configuration.history.params": {
+      "properties": {
+        "configuration_id": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "configuration_id"
+      ],
+      "type": "object"
+    },
+    "configuration.history.result": {
+      "$ref": "#/$defs/revisionHistory"
+    },
+    "configuration.list.params": {
+      "properties": {},
+      "type": "object"
+    },
+    "configuration.list.result": {
+      "$ref": "#/$defs/configurationListResult"
+    },
+    "configuration.model.get.params": {
+      "properties": {
+        "configuration_id": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "configuration_id"
+      ],
+      "type": "object"
+    },
+    "configuration.model.get.result": {
+      "$ref": "#/$defs/modelResult"
+    },
+    "configuration.rollback.params": {
+      "$ref": "#/$defs/rollbackParams"
+    },
+    "configuration.rollback.result": {
+      "properties": {
+        "operation": {
+          "$ref": "#/$defs/Operation"
+        }
+      },
+      "required": [
+        "operation"
+      ],
+      "type": "object"
+    },
+    "configuration.set_enabled.params": {
+      "$ref": "#/$defs/configurationSetEnabledParams"
+    },
+    "configuration.set_enabled.result": {
+      "properties": {
+        "operation": {
+          "$ref": "#/$defs/Operation"
+        }
+      },
+      "required": [
+        "operation"
+      ],
+      "type": "object"
+    },
+    "configuration.update.params": {
+      "properties": {
+        "configuration_id": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "expected_revision": {
+          "minimum": 1,
+          "type": "integer"
+        },
+        "model": {
+          "$ref": "#/$defs/ManagedConfigurationModel"
+        },
+        "name": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "model",
+        "configuration_id",
+        "expected_revision"
+      ],
+      "type": "object"
+    },
+    "configuration.update.result": {
+      "properties": {
+        "operation": {
+          "$ref": "#/$defs/Operation"
+        }
+      },
+      "required": [
+        "operation"
+      ],
+      "type": "object"
+    },
+    "configurationAdoptParams": {
+      "properties": {
+        "configuration_id": {
+          "type": "string"
+        },
+        "expected_revision": {
+          "type": "integer"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "configuration_id",
+        "expected_revision"
+      ],
+      "type": "object"
+    },
+    "configurationContentParams": {
+      "properties": {
+        "configuration_id": {
+          "type": "string"
+        },
+        "expected_revision": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "configuration_id",
+        "expected_revision"
+      ],
+      "type": "object"
+    },
+    "configurationContentResult": {
+      "properties": {
+        "configuration_id": {
+          "type": "string"
+        },
+        "content": {
+          "type": "string"
+        },
+        "content_revision": {
+          "type": "integer"
+        },
+        "digest": {
+          "type": "string"
+        },
+        "ownership": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "configuration_id",
+        "ownership",
+        "content_revision",
+        "digest",
+        "content"
+      ],
+      "type": "object"
+    },
+    "configurationDeleteParams": {
+      "properties": {
+        "configuration_id": {
+          "type": "string"
+        },
+        "expected_revision": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "configuration_id",
+        "expected_revision"
+      ],
+      "type": "object"
+    },
+    "configurationExportParams": {
+      "properties": {
+        "configuration_id": {
+          "type": "string"
+        },
+        "format": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "configuration_id",
+        "format"
+      ],
+      "type": "object"
+    },
+    "configurationExportResult": {
+      "properties": {
+        "configuration_id": {
+          "type": "string"
+        },
+        "content": {
+          "type": "string"
+        },
+        "digest": {
+          "type": "string"
+        },
+        "format": {
+          "type": "string"
+        },
+        "revision": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "configuration_id",
+        "revision",
+        "format",
+        "digest",
+        "content"
+      ],
+      "type": "object"
+    },
+    "configurationListResult": {
+      "properties": {
+        "configurations": {
+          "items": {
+            "$ref": "#/$defs/Configuration"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "configurations"
+      ],
+      "type": "object"
+    },
+    "configurationSetEnabledParams": {
+      "properties": {
+        "configuration_id": {
+          "type": "string"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "expected_revision": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "configuration_id",
+        "expected_revision",
+        "enabled"
+      ],
+      "type": "object"
+    },
+    "device.get.params": {
+      "properties": {
+        "device_id": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "device_id"
+      ],
+      "type": "object"
+    },
+    "device.get.result": {
+      "properties": {
+        "device": {
+          "$ref": "#/$defs/Device"
+        }
+      },
+      "required": [
+        "device"
+      ],
+      "type": "object"
+    },
+    "device.identify.cancel.params": {
+      "$ref": "#/$defs/identifyCancelParams"
+    },
+    "device.identify.cancel.result": {
+      "properties": {
+        "operation": {
+          "$ref": "#/$defs/Operation"
+        }
+      },
+      "required": [
+        "operation"
+      ],
+      "type": "object"
+    },
+    "device.identify.start.params": {
+      "$ref": "#/$defs/identifyStartParams"
+    },
+    "device.identify.start.result": {
+      "properties": {
+        "operation": {
+          "$ref": "#/$defs/Operation"
+        }
+      },
+      "required": [
+        "operation"
+      ],
+      "type": "object"
+    },
+    "device.inputscan.cancel.params": {
+      "$ref": "#/$defs/identifyCancelParams"
+    },
+    "device.inputscan.cancel.result": {
+      "properties": {
+        "operation": {
+          "$ref": "#/$defs/Operation"
+        }
+      },
+      "required": [
+        "operation"
+      ],
+      "type": "object"
+    },
+    "device.inputscan.get.params": {
+      "$ref": "#/$defs/inputScanParams"
+    },
+    "device.inputscan.get.result": {
+      "properties": {
+        "inputscan": {
+          "$ref": "#/$defs/InputScan"
+        }
+      },
+      "required": [
+        "inputscan"
+      ],
+      "type": "object"
+    },
+    "device.inputscan.probe.params": {
+      "$ref": "#/$defs/probeStartParams"
+    },
+    "device.inputscan.probe.result": {
+      "properties": {
+        "operation": {
+          "$ref": "#/$defs/Operation"
+        }
+      },
+      "required": [
+        "operation"
+      ],
+      "type": "object"
+    },
+    "device.list.params": {
+      "properties": {},
+      "type": "object"
+    },
+    "device.list.result": {
+      "$ref": "#/$defs/deviceListResult"
+    },
+    "deviceListResult": {
+      "properties": {
+        "devices": {
+          "items": {
+            "$ref": "#/$defs/Device"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "devices"
+      ],
+      "type": "object"
+    },
+    "event": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/Event"
+        },
+        {
+          "properties": {
+            "type": {
+              "const": "event"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "eventSubscriptionResult": {
+      "properties": {
+        "latest_event_id": {
+          "type": "integer"
+        },
+        "server_id": {
+          "type": "string"
+        },
+        "state_revision": {
+          "type": "integer"
+        },
+        "subscription_id": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "subscription_id",
+        "server_id",
+        "state_revision",
+        "latest_event_id"
+      ],
+      "type": "object"
+    },
+    "events.subscribe.params": {
+      "oneOf": [
+        {
+          "maxProperties": 0
+        },
+        {
+          "maxProperties": 1,
+          "required": [
+            "cursor"
+          ]
+        },
+        {
+          "maxProperties": 2,
+          "required": [
+            "after_event_id",
+            "after_server_id"
+          ]
+        }
+      ],
+      "properties": {
+        "after_event_id": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "after_server_id": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "cursor": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "events.subscribe.result": {
+      "$ref": "#/$defs/eventSubscriptionResult"
+    },
+    "identifyCancelParams": {
+      "properties": {
+        "operation_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "operation_id"
+      ],
+      "type": "object"
+    },
+    "identifyStartParams": {
+      "properties": {
+        "device_id": {
+          "type": "string"
+        },
+        "timeout_ms": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "device_id"
+      ],
+      "type": "object"
+    },
+    "inputScanParams": {
+      "properties": {
+        "device_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "device_id"
+      ],
+      "type": "object"
+    },
+    "manager.get.params": {
+      "properties": {},
+      "type": "object"
+    },
+    "manager.get.result": {
+      "$ref": "#/$defs/ManagerInfo"
+    },
+    "modelResult": {
+      "properties": {
+        "configuration_id": {
+          "type": "string"
+        },
+        "model": {
+          "$ref": "#/$defs/ManagedConfigurationModel"
+        },
+        "revision": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "configuration_id",
+        "revision",
+        "model"
+      ],
+      "type": "object"
+    },
+    "operation.cancel.params": {
+      "$ref": "#/$defs/identifyCancelParams"
+    },
+    "operation.cancel.result": {
+      "properties": {
+        "operation": {
+          "$ref": "#/$defs/Operation"
+        }
+      },
+      "required": [
+        "operation"
+      ],
+      "type": "object"
+    },
+    "operation.get.params": {
+      "$ref": "#/$defs/identifyCancelParams"
+    },
+    "operation.get.result": {
+      "properties": {
+        "operation": {
+          "$ref": "#/$defs/Operation"
+        }
+      },
+      "required": [
+        "operation"
+      ],
+      "type": "object"
+    },
+    "operation.list.params": {
+      "properties": {},
+      "type": "object"
+    },
+    "operation.list.result": {
+      "properties": {
+        "operations": {
+          "items": {
+            "$ref": "#/$defs/Operation"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "operations"
+      ],
+      "type": "object"
+    },
+    "probeStartParams": {
+      "properties": {
+        "device_id": {
+          "type": "string"
+        },
+        "timeout_ms": {
+          "type": "integer"
+        },
+        "token": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "device_id",
+        "token"
+      ],
+      "type": "object"
+    },
+    "request": {
+      "oneOf": [
+        {
+          "properties": {
+            "deadline_ms": {
+              "maximum": 30000,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "id": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "idempotency_key": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            },
+            "method": {
+              "const": "configuration.adopt"
+            },
+            "params": {
+              "$ref": "#/$defs/configuration.adopt.params"
+            },
+            "type": {
+              "const": "request"
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "method",
+            "params",
+            "idempotency_key"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "deadline_ms": {
+              "maximum": 30000,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "id": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "idempotency_key": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            },
+            "method": {
+              "const": "configuration.apply"
+            },
+            "params": {
+              "$ref": "#/$defs/configuration.apply.params"
+            },
+            "type": {
+              "const": "request"
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "method",
+            "params",
+            "idempotency_key"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "deadline_ms": {
+              "maximum": 30000,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "id": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "idempotency_key": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            },
+            "method": {
+              "const": "configuration.content.get"
+            },
+            "params": {
+              "$ref": "#/$defs/configuration.content.get.params"
+            },
+            "type": {
+              "const": "request"
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "method",
+            "params"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "deadline_ms": {
+              "maximum": 30000,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "id": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "idempotency_key": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            },
+            "method": {
+              "const": "configuration.create"
+            },
+            "params": {
+              "$ref": "#/$defs/configuration.create.params"
+            },
+            "type": {
+              "const": "request"
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "method",
+            "params",
+            "idempotency_key"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "deadline_ms": {
+              "maximum": 30000,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "id": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "idempotency_key": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            },
+            "method": {
+              "const": "configuration.delete"
+            },
+            "params": {
+              "$ref": "#/$defs/configuration.delete.params"
+            },
+            "type": {
+              "const": "request"
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "method",
+            "params",
+            "idempotency_key"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "deadline_ms": {
+              "maximum": 30000,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "id": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "idempotency_key": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            },
+            "method": {
+              "const": "configuration.export"
+            },
+            "params": {
+              "$ref": "#/$defs/configuration.export.params"
+            },
+            "type": {
+              "const": "request"
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "method",
+            "params"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "deadline_ms": {
+              "maximum": 30000,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "id": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "idempotency_key": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            },
+            "method": {
+              "const": "configuration.get"
+            },
+            "params": {
+              "$ref": "#/$defs/configuration.get.params"
+            },
+            "type": {
+              "const": "request"
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "method",
+            "params"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "deadline_ms": {
+              "maximum": 30000,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "id": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "idempotency_key": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            },
+            "method": {
+              "const": "configuration.history"
+            },
+            "params": {
+              "$ref": "#/$defs/configuration.history.params"
+            },
+            "type": {
+              "const": "request"
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "method",
+            "params"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "deadline_ms": {
+              "maximum": 30000,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "id": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "idempotency_key": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            },
+            "method": {
+              "const": "configuration.list"
+            },
+            "params": {
+              "$ref": "#/$defs/configuration.list.params"
+            },
+            "type": {
+              "const": "request"
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "method",
+            "params"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "deadline_ms": {
+              "maximum": 30000,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "id": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "idempotency_key": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            },
+            "method": {
+              "const": "configuration.model.get"
+            },
+            "params": {
+              "$ref": "#/$defs/configuration.model.get.params"
+            },
+            "type": {
+              "const": "request"
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "method",
+            "params"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "deadline_ms": {
+              "maximum": 30000,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "id": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "idempotency_key": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            },
+            "method": {
+              "const": "configuration.rollback"
+            },
+            "params": {
+              "$ref": "#/$defs/configuration.rollback.params"
+            },
+            "type": {
+              "const": "request"
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "method",
+            "params",
+            "idempotency_key"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "deadline_ms": {
+              "maximum": 30000,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "id": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "idempotency_key": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            },
+            "method": {
+              "const": "configuration.set_enabled"
+            },
+            "params": {
+              "$ref": "#/$defs/configuration.set_enabled.params"
+            },
+            "type": {
+              "const": "request"
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "method",
+            "params",
+            "idempotency_key"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "deadline_ms": {
+              "maximum": 30000,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "id": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "idempotency_key": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            },
+            "method": {
+              "const": "configuration.update"
+            },
+            "params": {
+              "$ref": "#/$defs/configuration.update.params"
+            },
+            "type": {
+              "const": "request"
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "method",
+            "params",
+            "idempotency_key"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "deadline_ms": {
+              "maximum": 30000,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "id": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "idempotency_key": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            },
+            "method": {
+              "const": "device.get"
+            },
+            "params": {
+              "$ref": "#/$defs/device.get.params"
+            },
+            "type": {
+              "const": "request"
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "method",
+            "params"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "deadline_ms": {
+              "maximum": 30000,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "id": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "idempotency_key": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            },
+            "method": {
+              "const": "device.identify.cancel"
+            },
+            "params": {
+              "$ref": "#/$defs/device.identify.cancel.params"
+            },
+            "type": {
+              "const": "request"
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "method",
+            "params"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "deadline_ms": {
+              "maximum": 30000,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "id": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "idempotency_key": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            },
+            "method": {
+              "const": "device.identify.start"
+            },
+            "params": {
+              "$ref": "#/$defs/device.identify.start.params"
+            },
+            "type": {
+              "const": "request"
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "method",
+            "params"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "deadline_ms": {
+              "maximum": 30000,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "id": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "idempotency_key": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            },
+            "method": {
+              "const": "device.inputscan.cancel"
+            },
+            "params": {
+              "$ref": "#/$defs/device.inputscan.cancel.params"
+            },
+            "type": {
+              "const": "request"
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "method",
+            "params"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "deadline_ms": {
+              "maximum": 30000,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "id": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "idempotency_key": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            },
+            "method": {
+              "const": "device.inputscan.get"
+            },
+            "params": {
+              "$ref": "#/$defs/device.inputscan.get.params"
+            },
+            "type": {
+              "const": "request"
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "method",
+            "params"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "deadline_ms": {
+              "maximum": 30000,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "id": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "idempotency_key": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            },
+            "method": {
+              "const": "device.inputscan.probe"
+            },
+            "params": {
+              "$ref": "#/$defs/device.inputscan.probe.params"
+            },
+            "type": {
+              "const": "request"
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "method",
+            "params"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "deadline_ms": {
+              "maximum": 30000,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "id": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "idempotency_key": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            },
+            "method": {
+              "const": "device.list"
+            },
+            "params": {
+              "$ref": "#/$defs/device.list.params"
+            },
+            "type": {
+              "const": "request"
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "method",
+            "params"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "deadline_ms": {
+              "maximum": 30000,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "id": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "idempotency_key": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            },
+            "method": {
+              "const": "events.subscribe"
+            },
+            "params": {
+              "$ref": "#/$defs/events.subscribe.params"
+            },
+            "type": {
+              "const": "request"
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "method",
+            "params"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "deadline_ms": {
+              "maximum": 30000,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "id": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "idempotency_key": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            },
+            "method": {
+              "const": "manager.get"
+            },
+            "params": {
+              "$ref": "#/$defs/manager.get.params"
+            },
+            "type": {
+              "const": "request"
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "method",
+            "params"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "deadline_ms": {
+              "maximum": 30000,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "id": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "idempotency_key": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            },
+            "method": {
+              "const": "operation.cancel"
+            },
+            "params": {
+              "$ref": "#/$defs/operation.cancel.params"
+            },
+            "type": {
+              "const": "request"
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "method",
+            "params"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "deadline_ms": {
+              "maximum": 30000,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "id": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "idempotency_key": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            },
+            "method": {
+              "const": "operation.get"
+            },
+            "params": {
+              "$ref": "#/$defs/operation.get.params"
+            },
+            "type": {
+              "const": "request"
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "method",
+            "params"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "deadline_ms": {
+              "maximum": 30000,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "id": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "idempotency_key": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            },
+            "method": {
+              "const": "operation.list"
+            },
+            "params": {
+              "$ref": "#/$defs/operation.list.params"
+            },
+            "type": {
+              "const": "request"
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "method",
+            "params"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "deadline_ms": {
+              "maximum": 30000,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "id": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "idempotency_key": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            },
+            "method": {
+              "const": "session.hello"
+            },
+            "params": {
+              "$ref": "#/$defs/session.hello.params"
+            },
+            "type": {
+              "const": "request"
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "method",
+            "params"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "deadline_ms": {
+              "maximum": 30000,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "id": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "idempotency_key": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            },
+            "method": {
+              "const": "snapshot.get"
+            },
+            "params": {
+              "$ref": "#/$defs/snapshot.get.params"
+            },
+            "type": {
+              "const": "request"
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "method",
+            "params"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "deadline_ms": {
+              "maximum": 30000,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "id": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "idempotency_key": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            },
+            "method": {
+              "const": "validation.preview"
+            },
+            "params": {
+              "$ref": "#/$defs/validation.preview.params"
+            },
+            "type": {
+              "const": "request"
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "method",
+            "params"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "response": {
+      "oneOf": [
+        {
+          "required": [
+            "result"
+          ]
+        },
+        {
+          "required": [
+            "error"
+          ]
+        }
+      ],
+      "properties": {
+        "error": {
+          "$ref": "#/$defs/apiError"
+        },
+        "id": {
+          "type": "string"
+        },
+        "result": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/configuration.adopt.result"
+            },
+            {
+              "$ref": "#/$defs/configuration.apply.result"
+            },
+            {
+              "$ref": "#/$defs/configuration.content.get.result"
+            },
+            {
+              "$ref": "#/$defs/configuration.create.result"
+            },
+            {
+              "$ref": "#/$defs/configuration.delete.result"
+            },
+            {
+              "$ref": "#/$defs/configuration.export.result"
+            },
+            {
+              "$ref": "#/$defs/configuration.get.result"
+            },
+            {
+              "$ref": "#/$defs/configuration.history.result"
+            },
+            {
+              "$ref": "#/$defs/configuration.list.result"
+            },
+            {
+              "$ref": "#/$defs/configuration.model.get.result"
+            },
+            {
+              "$ref": "#/$defs/configuration.rollback.result"
+            },
+            {
+              "$ref": "#/$defs/configuration.set_enabled.result"
+            },
+            {
+              "$ref": "#/$defs/configuration.update.result"
+            },
+            {
+              "$ref": "#/$defs/device.get.result"
+            },
+            {
+              "$ref": "#/$defs/device.identify.cancel.result"
+            },
+            {
+              "$ref": "#/$defs/device.identify.start.result"
+            },
+            {
+              "$ref": "#/$defs/device.inputscan.cancel.result"
+            },
+            {
+              "$ref": "#/$defs/device.inputscan.get.result"
+            },
+            {
+              "$ref": "#/$defs/device.inputscan.probe.result"
+            },
+            {
+              "$ref": "#/$defs/device.list.result"
+            },
+            {
+              "$ref": "#/$defs/events.subscribe.result"
+            },
+            {
+              "$ref": "#/$defs/manager.get.result"
+            },
+            {
+              "$ref": "#/$defs/operation.cancel.result"
+            },
+            {
+              "$ref": "#/$defs/operation.get.result"
+            },
+            {
+              "$ref": "#/$defs/operation.list.result"
+            },
+            {
+              "$ref": "#/$defs/session.hello.result"
+            },
+            {
+              "$ref": "#/$defs/snapshot.get.result"
+            },
+            {
+              "$ref": "#/$defs/validation.preview.result"
+            }
+          ]
+        },
+        "type": {
+          "const": "response"
+        }
+      },
+      "required": [
+        "type",
+        "id"
+      ],
+      "type": "object"
+    },
+    "revisionConflict": {
+      "properties": {
+        "current_revision": {
+          "type": "integer"
+        },
+        "expected_revision": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "expected_revision",
+        "current_revision"
+      ],
+      "type": "object"
+    },
+    "revisionHistory": {
+      "properties": {
+        "revision": {
+          "type": "integer"
+        },
+        "revisions": {
+          "items": {
+            "$ref": "#/$defs/revisionRecord"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "revision",
+        "revisions"
+      ],
+      "type": "object"
+    },
+    "revisionRecord": {
+      "properties": {
+        "activated": {
+          "type": "boolean"
+        },
+        "model_digest": {
+          "type": "string"
+        },
+        "revision": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "revision",
+        "activated",
+        "model_digest"
+      ],
+      "type": "object"
+    },
+    "rollbackParams": {
+      "properties": {
+        "configuration_id": {
+          "type": "string"
+        },
+        "expected_revision": {
+          "type": "integer"
+        },
+        "target_revision": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "configuration_id",
+        "expected_revision",
+        "target_revision"
+      ],
+      "type": "object"
+    },
+    "session.hello.params": {
+      "properties": {
+        "supported_versions": {
+          "contains": {
+            "const": 1
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "supported_versions"
+      ],
+      "type": "object"
+    },
+    "session.hello.result": {
+      "properties": {
+        "manager_version": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "selected_version": {
+          "const": 1
+        },
+        "server_id": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "state_revision": {
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "selected_version",
+        "server_id",
+        "manager_version",
+        "state_revision"
+      ],
+      "type": "object"
+    },
+    "snapshot.get.params": {
+      "properties": {},
+      "type": "object"
+    },
+    "snapshot.get.result": {
+      "$ref": "#/$defs/Snapshot"
+    },
+    "validation.preview.params": {
+      "oneOf": [
+        {
+          "properties": {
+            "model": {
+              "$ref": "#/$defs/ManagedConfigurationModel"
+            }
+          },
+          "required": [
+            "model"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "content": {
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          "required": [
+            "content"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "validation.preview.result": {
+      "properties": {
+        "validation": {
+          "$ref": "#/$defs/ValidationResult"
+        }
+      },
+      "required": [
+        "validation"
+      ],
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/request"
+    },
+    {
+      "$ref": "#/$defs/response"
+    },
+    {
+      "$ref": "#/$defs/event"
+    }
+  ],
+  "title": "KMonad Device Manager v1 frame"
+}

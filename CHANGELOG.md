@@ -6,6 +6,8 @@ All notable changes to KMonad Device Manager are documented here.
 
 ### Added
 
+- Published a generated JSON Schema for v1 request, response and event frames and method-specific parameters and results.
+
 - Wait for terminal outcomes with `operation wait` or `--wait` on device identification and probes.
 
 - `watch` emits authoritative snapshots and live events and reconnects after disconnects or replay gaps.
