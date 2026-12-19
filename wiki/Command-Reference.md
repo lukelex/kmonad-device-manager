@@ -16,21 +16,21 @@ it occurs. Errors requested as JSON are objects with `error.code` and
 | Command | Invocation | Purpose |
 |---|---|---|
 | [service](#service) | `kmonad-device-manager [--json]` | Run the foreground manager service. |
-| [doctor](#doctor) | `kmonad-device-manager --doctor [--json]` | Check system readiness and configured keyboards. |
-| [status](#status) | `kmonad-device-manager --status [--json]` | Read the authoritative manager status snapshot. |
-| [ps](#ps) | `kmonad-device-manager ps [--json]` | Use the process-list-style status alias. |
-| [devices](#devices) | `kmonad-device-manager devices [--tree] [--json]` | List keyboards or inspect their USB interface trees. |
-| [manager](#manager) | `kmonad-device-manager manager get [--json]` | Read public manager metadata and capabilities. |
-| [snapshot](#snapshot) | `kmonad-device-manager snapshot [--json]` | Read authoritative public manager state. |
-| [events](#events) | `kmonad-device-manager events subscribe [--after EVENT_ID --server SERVER_ID] [--json]` | Stream ordered public manager events. |
-| [identify](#identify) | `kmonad-device-manager identify {start DEVICE_ID [--timeout SECONDS]\|status OPERATION_ID\|cancel OPERATION_ID} [--json]` | Run, inspect, or cancel a keypress identification session. |
-| [inputscan](#inputscan) | `kmonad-device-manager inputscan {get DEVICE_ID\|probe DEVICE_ID TOKEN [--timeout SECONDS]\|status OPERATION_ID\|cancel OPERATION_ID} [--json]` | Scan a device's key capabilities or probe one named key. |
-| [validate](#validate) | `kmonad-device-manager validate {model MODEL_FILE\|file KBD_FILE} [--json]` | Preview one candidate without applying it. |
-| [apply](#apply) | `kmonad-device-manager apply MODEL_FILE [--name NAME] [--id CONFIGURATION_ID --revision REVISION] [--idempotency-key KEY] [--json]` | Transactionally persist and activate one managed configuration. |
-| [config](#config) | `kmonad-device-manager config { list | read EXTERNAL_CONFIGURATION_ID CONTENT_REVISION | export CONFIGURATION_ID manager_rendered_kbd | create MODEL_FILE --name NAME | update CONFIGURATION_ID REVISION MODEL_FILE [--name NAME] | enable CONFIGURATION_ID REVISION | disable CONFIGURATION_ID REVISION | delete CONFIGURATION_ID REVISION | adopt EXTERNAL_CONFIGURATION_ID CONTENT_REVISION [--name NAME] } [--idempotency-key KEY] [--json]` | List, read, export, or manage configurations. |
+| [doctor](#doctor) | `kmonad-device-manager --doctor [--json]` | Check whether the system is ready to run configured keyboards. |
+| [status](#status) | `kmonad-device-manager --status [--json]` | Show the authoritative runtime snapshot published by the manager. |
+| [ps](#ps) | `kmonad-device-manager ps [--json]` | Show manager status using a process-list-style alias. |
+| [devices](#devices) | `kmonad-device-manager devices [--tree] [--json]` | List known physical keyboard interfaces. |
+| [manager](#manager) | `kmonad-device-manager manager get [--json]` | Read public manager metadata, limits, and capabilities. |
+| [snapshot](#snapshot) | `kmonad-device-manager snapshot [--json]` | Read one authoritative public manager-state snapshot. |
+| [events](#events) | `kmonad-device-manager events subscribe [--after EVENT_ID --server SERVER_ID] [--json]` | Stream ordered public manager state-transition events. |
+| [identify](#identify) | `kmonad-device-manager identify { start DEVICE_ID [--timeout SECONDS] \| status OPERATION_ID \| cancel OPERATION_ID } [--json]` | Run, inspect, or cancel a keyboard keypress identification session. |
+| [inputscan](#inputscan) | `kmonad-device-manager inputscan { get DEVICE_ID \| probe DEVICE_ID TOKEN [--timeout SECONDS] \| status OPERATION_ID \| cancel OPERATION_ID } [--json]` | Scan a device's key capabilities or probe one named key. |
+| [validate](#validate) | `kmonad-device-manager validate { model MODEL_FILE \| file KBD_FILE } [--json]` | Preview a manager-owned model or KMonad candidate without applying it. |
+| [apply](#apply) | `kmonad-device-manager apply MODEL_FILE [--name NAME] [--id CONFIGURATION_ID --revision REVISION] [--idempotency-key KEY] [--json]` | Transactionally persist and activate a managed configuration model. |
+| [config](#config) | `kmonad-device-manager config { list \| read EXTERNAL_CONFIGURATION_ID CONTENT_REVISION \| export CONFIGURATION_ID manager_rendered_kbd \| create MODEL_FILE --name NAME \| update CONFIGURATION_ID REVISION MODEL_FILE [--name NAME] \| enable CONFIGURATION_ID REVISION \| disable CONFIGURATION_ID REVISION \| delete CONFIGURATION_ID REVISION \| adopt EXTERNAL_CONFIGURATION_ID CONTENT_REVISION [--name NAME] } [--idempotency-key KEY] [--json]` | List or manage configurations while preserving external files as read-only. |
 | [completion](#completion) | `kmonad-device-manager --completion SHELL [--json]` | Print an embedded shell-completion definition. |
-| [version](#version) | `kmonad-device-manager --version [--json]` | Show build version metadata. |
-| [help](#help) | `kmonad-device-manager {-h\|--help} [--json]` | Show the complete in-program command reference. |
+| [version](#version) | `kmonad-device-manager --version [--json]` | Show the installed manager version. |
+| [help](#help) | `kmonad-device-manager {-h\|--help} [--json]` | Show the complete command index and option reference. |
 
 ## Global output option
 
@@ -632,6 +632,8 @@ page.
 kmonad-device-manager --help
 kmonad-device-manager --help --json
 ```
+
+<!-- Generated commands -->
 
 ## Exit statuses
 

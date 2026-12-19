@@ -1,23 +1,85 @@
-complete -c kmonad-device-manager -s h -l help -d 'Show usage'
-complete -c kmonad-device-manager -l json -d 'Emit machine-readable JSON'
-complete -c kmonad-device-manager -l idempotency-key -r -d 'Reuse a durable mutation key'
-complete -c kmonad-device-manager -l doctor -d 'Show a dependency status report'
-complete -c kmonad-device-manager -l version -d 'Show version'
-complete -c kmonad-device-manager -l status -d 'Show manager status'
-complete -c kmonad-device-manager -l completion -r -a 'bash zsh fish' -d 'Print completion for a shell'
-complete -c kmonad-device-manager -f -a ps -d 'Show manager status'
-complete -c kmonad-device-manager -f -a devices -d 'List known keyboard devices'
-complete -c kmonad-device-manager -f -a snapshot -d 'Read authoritative manager state'
-complete -c kmonad-device-manager -f -a manager -d 'Read public manager metadata'
-complete -c kmonad-device-manager -f -a events -d 'Stream manager state events'
-complete -c kmonad-device-manager -f -a identify -d 'Run or inspect keyboard identification'
-complete -c kmonad-device-manager -f -a inputscan -d 'Scan key capabilities or probe a named key'
-complete -c kmonad-device-manager -f -a validate -d 'Preview a candidate without applying it'
-complete -c kmonad-device-manager -f -a apply -d 'Transactionally persist and activate a managed configuration'
-complete -c kmonad-device-manager -f -a config -d 'List or manage configurations'
-complete -c kmonad-device-manager -n '__fish_seen_subcommand_from config' -f -a 'list read export create update enable disable delete adopt' -d 'Configuration action'
-complete -c kmonad-device-manager -n '__fish_seen_subcommand_from devices' -l tree -d 'Show keyboard interface tree'
-complete -c kmonad-device-manager -n '__fish_seen_subcommand_from adopt; and test (count (commandline -opc)) -ge 5' -l name -x -d 'Display name for the inspected revision'
-complete -c kmonad-device-manager -n '__fish_seen_subcommand_from events' -f -a subscribe -d 'Stream manager events'
-complete -c kmonad-device-manager -n '__fish_seen_subcommand_from subscribe' -l after -x -d 'Event ID paired with --server'
-complete -c kmonad-device-manager -n '__fish_seen_subcommand_from subscribe' -l server -x -d 'Server ID paired with --after'
+complete -c kmonad-device-manager -n '__fish_seen_subcommand_from --doctor' -l doctor
+complete -c kmonad-device-manager -n '__fish_seen_subcommand_from --doctor' -l help
+complete -c kmonad-device-manager -n '__fish_seen_subcommand_from --doctor' -l json
+complete -c kmonad-device-manager -n '__fish_seen_subcommand_from --status' -l help
+complete -c kmonad-device-manager -n '__fish_seen_subcommand_from --status' -l json
+complete -c kmonad-device-manager -n '__fish_seen_subcommand_from --status' -l status
+complete -c kmonad-device-manager -n '__fish_seen_subcommand_from ps' -l help
+complete -c kmonad-device-manager -n '__fish_seen_subcommand_from ps' -l json
+complete -c kmonad-device-manager -n '__fish_seen_subcommand_from devices' -l help
+complete -c kmonad-device-manager -n '__fish_seen_subcommand_from devices' -l json
+complete -c kmonad-device-manager -n '__fish_seen_subcommand_from devices' -l tree
+complete -c kmonad-device-manager -n '__fish_seen_subcommand_from manager' -l help
+complete -c kmonad-device-manager -n '__fish_seen_subcommand_from manager' -l json
+complete -c kmonad-device-manager -n '__fish_seen_subcommand_from manager' -a get
+complete -c kmonad-device-manager -n '__fish_seen_subcommand_from snapshot' -l help
+complete -c kmonad-device-manager -n '__fish_seen_subcommand_from snapshot' -l json
+complete -c kmonad-device-manager -n '__fish_seen_subcommand_from events' -l after
+complete -c kmonad-device-manager -n '__fish_seen_subcommand_from events' -l help
+complete -c kmonad-device-manager -n '__fish_seen_subcommand_from events' -l json
+complete -c kmonad-device-manager -n '__fish_seen_subcommand_from events' -l server
+complete -c kmonad-device-manager -n '__fish_seen_subcommand_from events' -a subscribe
+complete -c kmonad-device-manager -n '__fish_seen_subcommand_from identify' -l help
+complete -c kmonad-device-manager -n '__fish_seen_subcommand_from identify' -l json
+complete -c kmonad-device-manager -n '__fish_seen_subcommand_from identify' -l timeout
+complete -c kmonad-device-manager -n '__fish_seen_subcommand_from identify' -a cancel
+complete -c kmonad-device-manager -n '__fish_seen_subcommand_from identify' -a start
+complete -c kmonad-device-manager -n '__fish_seen_subcommand_from identify' -a status
+complete -c kmonad-device-manager -n '__fish_seen_subcommand_from inputscan' -l help
+complete -c kmonad-device-manager -n '__fish_seen_subcommand_from inputscan' -l json
+complete -c kmonad-device-manager -n '__fish_seen_subcommand_from inputscan' -l timeout
+complete -c kmonad-device-manager -n '__fish_seen_subcommand_from inputscan' -a cancel
+complete -c kmonad-device-manager -n '__fish_seen_subcommand_from inputscan' -a get
+complete -c kmonad-device-manager -n '__fish_seen_subcommand_from inputscan' -a probe
+complete -c kmonad-device-manager -n '__fish_seen_subcommand_from inputscan' -a status
+complete -c kmonad-device-manager -n '__fish_seen_subcommand_from validate' -l help
+complete -c kmonad-device-manager -n '__fish_seen_subcommand_from validate' -l json
+complete -c kmonad-device-manager -n '__fish_seen_subcommand_from validate' -a file
+complete -c kmonad-device-manager -n '__fish_seen_subcommand_from validate' -a model
+complete -c kmonad-device-manager -n '__fish_seen_subcommand_from apply' -l help
+complete -c kmonad-device-manager -n '__fish_seen_subcommand_from apply' -l id
+complete -c kmonad-device-manager -n '__fish_seen_subcommand_from apply' -l idempotency-key
+complete -c kmonad-device-manager -n '__fish_seen_subcommand_from apply' -l json
+complete -c kmonad-device-manager -n '__fish_seen_subcommand_from apply' -l name
+complete -c kmonad-device-manager -n '__fish_seen_subcommand_from apply' -l revision
+complete -c kmonad-device-manager -n '__fish_seen_subcommand_from config' -l help
+complete -c kmonad-device-manager -n '__fish_seen_subcommand_from config' -l idempotency-key
+complete -c kmonad-device-manager -n '__fish_seen_subcommand_from config' -l json
+complete -c kmonad-device-manager -n '__fish_seen_subcommand_from config' -l name
+complete -c kmonad-device-manager -n '__fish_seen_subcommand_from config' -a adopt
+complete -c kmonad-device-manager -n '__fish_seen_subcommand_from config' -a create
+complete -c kmonad-device-manager -n '__fish_seen_subcommand_from config' -a delete
+complete -c kmonad-device-manager -n '__fish_seen_subcommand_from config' -a disable
+complete -c kmonad-device-manager -n '__fish_seen_subcommand_from config' -a enable
+complete -c kmonad-device-manager -n '__fish_seen_subcommand_from config' -a export
+complete -c kmonad-device-manager -n '__fish_seen_subcommand_from config' -a list
+complete -c kmonad-device-manager -n '__fish_seen_subcommand_from config' -a read
+complete -c kmonad-device-manager -n '__fish_seen_subcommand_from config' -a update
+complete -c kmonad-device-manager -n '__fish_seen_subcommand_from --completion' -l completion
+complete -c kmonad-device-manager -n '__fish_seen_subcommand_from --completion' -l help
+complete -c kmonad-device-manager -n '__fish_seen_subcommand_from --completion' -l json
+complete -c kmonad-device-manager -n '__fish_seen_subcommand_from --completion' -a bash
+complete -c kmonad-device-manager -n '__fish_seen_subcommand_from --completion' -a fish
+complete -c kmonad-device-manager -n '__fish_seen_subcommand_from --completion' -a zsh
+complete -c kmonad-device-manager -n '__fish_seen_subcommand_from --version' -l help
+complete -c kmonad-device-manager -n '__fish_seen_subcommand_from --version' -l json
+complete -c kmonad-device-manager -n '__fish_seen_subcommand_from --version' -l version
+complete -c kmonad-device-manager -n '__fish_seen_subcommand_from --help' -l help
+complete -c kmonad-device-manager -n '__fish_seen_subcommand_from --help' -l json
+complete -c kmonad-device-manager -n '__fish_use_subcommand' -l completion
+complete -c kmonad-device-manager -n '__fish_use_subcommand' -l doctor
+complete -c kmonad-device-manager -n '__fish_use_subcommand' -l help
+complete -c kmonad-device-manager -n '__fish_use_subcommand' -l json
+complete -c kmonad-device-manager -n '__fish_use_subcommand' -l status
+complete -c kmonad-device-manager -n '__fish_use_subcommand' -l version
+complete -c kmonad-device-manager -n '__fish_use_subcommand' -s h
+complete -c kmonad-device-manager -n '__fish_use_subcommand' -a apply
+complete -c kmonad-device-manager -n '__fish_use_subcommand' -a config
+complete -c kmonad-device-manager -n '__fish_use_subcommand' -a devices
+complete -c kmonad-device-manager -n '__fish_use_subcommand' -a events
+complete -c kmonad-device-manager -n '__fish_use_subcommand' -a identify
+complete -c kmonad-device-manager -n '__fish_use_subcommand' -a inputscan
+complete -c kmonad-device-manager -n '__fish_use_subcommand' -a manager
+complete -c kmonad-device-manager -n '__fish_use_subcommand' -a ps
+complete -c kmonad-device-manager -n '__fish_use_subcommand' -a snapshot
+complete -c kmonad-device-manager -n '__fish_use_subcommand' -a validate

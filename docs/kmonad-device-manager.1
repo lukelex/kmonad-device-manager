@@ -2,85 +2,38 @@
 .SH NAME
 kmonad-device-manager \- supervise one KMonad process per configured keyboard
 .SH SYNOPSIS
-.B kmonad-device-manager
-.RI [ --json ]
-.br
-.B kmonad-device-manager --doctor
-.RI [ --json ]
-.br
-.B kmonad-device-manager --status
-.RI [ --json ]
-.br
-.B kmonad-device-manager ps
-.RI [ --json ]
-.br
-.B kmonad-device-manager devices
-.RI [ --tree ] " [" --json ]
-.br
-.B kmonad-device-manager manager get
-.RI [ --json ]
-.br
-.B kmonad-device-manager snapshot
-.RI [ --json ]
-.br
-.B kmonad-device-manager events subscribe
-.RI [ --after " EVENT_ID --server " SERVER_ID ] [ --json ]
-.br
-.B kmonad-device-manager identify start
-.I DEVICE_ID
-.RI [ --timeout " SECONDS ] [ --json ]
-.br
-.B kmonad-device-manager identify status
-.I OPERATION_ID
-.RI [ --json ]
-.br
-.B kmonad-device-manager identify cancel
-.I OPERATION_ID
-.RI [ --json ]
-.br
-.B kmonad-device-manager inputscan get
-.I DEVICE_ID
-.RI [ --json ]
-.br
-.B kmonad-device-manager inputscan probe
-.I DEVICE_ID
-.I TOKEN
-.RI [ --timeout " SECONDS ] [ --json ]
-.br
-.B kmonad-device-manager inputscan status
-.I OPERATION_ID
-.RI [ --json ]
-.br
-.B kmonad-device-manager inputscan cancel
-.I OPERATION_ID
-.RI [ --json ]
-.br
-.B kmonad-device-manager validate model
-.I MODEL_FILE
-.RI [ --json ]
-.br
-.B kmonad-device-manager validate file
-.I KBD_FILE
-.RI [ --json ]
-.br
-.B kmonad-device-manager apply
-.I MODEL_FILE
-.RI [ --name " NAME ] [ --id " CONFIGURATION_ID " --revision " REVISION ] [ --idempotency-key " KEY ] [ --json ]
-.br
-.B kmonad-device-manager config
-.RI { list " | read " EXTERNAL_CONFIGURATION_ID " CONTENT_REVISION " | export " CONFIGURATION_ID " manager_rendered_kbd " | create " MODEL_FILE --name " NAME " | update " CONFIGURATION_ID " REVISION " MODEL_FILE " [ --name " NAME ] " | enable " CONFIGURATION_ID " REVISION " | disable " CONFIGURATION_ID " REVISION " | delete " CONFIGURATION_ID " REVISION " | adopt " EXTERNAL_CONFIGURATION_ID " CONTENT_REVISION " [ --name " NAME ] }
-.RI [ --json ]
-.br
-.B kmonad-device-manager --completion
-.I SHELL
-.RI [ --json ]
-.br
-.B kmonad-device-manager --version
-.RI [ --json ]
-.br
-.B kmonad-device-manager
-.RI { -h | --help }
-.RI [ --json ]
+.PP
+.B kmonad-device-manager [--json]
+.PP
+.B kmonad-device-manager --doctor [--json]
+.PP
+.B kmonad-device-manager --status [--json]
+.PP
+.B kmonad-device-manager ps [--json]
+.PP
+.B kmonad-device-manager devices [--tree] [--json]
+.PP
+.B kmonad-device-manager manager get [--json]
+.PP
+.B kmonad-device-manager snapshot [--json]
+.PP
+.B kmonad-device-manager events subscribe [--after EVENT_ID --server SERVER_ID] [--json]
+.PP
+.B kmonad-device-manager identify { start DEVICE_ID [--timeout SECONDS] | status OPERATION_ID | cancel OPERATION_ID } [--json]
+.PP
+.B kmonad-device-manager inputscan { get DEVICE_ID | probe DEVICE_ID TOKEN [--timeout SECONDS] | status OPERATION_ID | cancel OPERATION_ID } [--json]
+.PP
+.B kmonad-device-manager validate { model MODEL_FILE | file KBD_FILE } [--json]
+.PP
+.B kmonad-device-manager apply MODEL_FILE [--name NAME] [--id CONFIGURATION_ID --revision REVISION] [--idempotency-key KEY] [--json]
+.PP
+.B kmonad-device-manager config { list | read EXTERNAL_CONFIGURATION_ID CONTENT_REVISION | export CONFIGURATION_ID manager_rendered_kbd | create MODEL_FILE --name NAME | update CONFIGURATION_ID REVISION MODEL_FILE [--name NAME] | enable CONFIGURATION_ID REVISION | disable CONFIGURATION_ID REVISION | delete CONFIGURATION_ID REVISION | adopt EXTERNAL_CONFIGURATION_ID CONTENT_REVISION [--name NAME] } [--idempotency-key KEY] [--json]
+.PP
+.B kmonad-device-manager --completion SHELL [--json]
+.PP
+.B kmonad-device-manager --version [--json]
+.PP
+.B kmonad-device-manager {-h|--help} [--json]
 .SH DESCRIPTION
 .B kmonad-device-manager
 is a per-user service that discovers KMonad configuration files, waits
@@ -108,28 +61,28 @@ object with \fBcode\fR and \fBmessage\fR fields.
 .SH COMMAND INDEX
 .TP
 .B service
-Run the foreground manager when no one-shot command is supplied.
+Run the foreground manager service.
 .TP
-.B --doctor
-Check system readiness and configured keyboards.
+.B doctor
+Check whether the system is ready to run configured keyboards.
 .TP
-.B --status
-Read the authoritative manager status snapshot.
+.B status
+Show the authoritative runtime snapshot published by the manager.
 .TP
 .B ps
-Use the process-list-style status alias.
+Show manager status using a process-list-style alias.
 .TP
 .B devices
-List known keyboard-capable input interfaces.
+List known physical keyboard interfaces.
 .TP
 .B manager
-Read public manager metadata and capabilities.
+Read public manager metadata, limits, and capabilities.
 .TP
 .B snapshot
-Read authoritative public manager state.
+Read one authoritative public manager-state snapshot.
 .TP
 .B events
-Stream ordered public manager events.
+Stream ordered public manager state-transition events.
 .TP
 .B identify
 Run, inspect, or cancel a keyboard keypress identification session.
@@ -138,16 +91,22 @@ Run, inspect, or cancel a keyboard keypress identification session.
 Scan a device's key capabilities or probe one named key.
 .TP
 .B validate
-Preview a candidate without applying it.
+Preview a manager-owned model or KMonad candidate without applying it.
 .TP
-.B --completion SHELL
-Print an embedded completion definition for a supported shell.
+.B apply
+Transactionally persist and activate a managed configuration model.
 .TP
-.B --version
-Show build version metadata.
+.B config
+List or manage configurations while preserving external files as read-only.
 .TP
-.B -h, --help
-Show the complete command and option reference.
+.B completion
+Print an embedded shell-completion definition.
+.TP
+.B version
+Show the installed manager version.
+.TP
+.B help
+Show the complete command index and option reference.
 .SH COMMANDS
 .SS SERVICE
 .B kmonad-device-manager
@@ -796,6 +755,8 @@ Examples:
 kmonad-device-manager --help
 kmonad-device-manager --help --json
 .EE
+.\" Generated commands
+
 .SH CONFIGURATION
 Put files ending in \fB.kbd\fR in the configured directory. Each file should
 contain an input declaration such as:

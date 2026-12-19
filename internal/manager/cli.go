@@ -1,3 +1,4 @@
+//go:generate python3 ../../tests/generate-cli.py
 package manager
 
 import (
@@ -24,6 +25,7 @@ type cliArgumentHelp struct {
 }
 
 type cliCommandHelp struct {
+	Generated   bool              `json:"generated,omitempty"`
 	Name        string            `json:"name"`
 	Invocation  string            `json:"invocation"`
 	Summary     string            `json:"summary"`

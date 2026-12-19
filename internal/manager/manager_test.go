@@ -1574,7 +1574,7 @@ func TestPublicCommandDocumentationSurfacesStayIndexed(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, command := range commandHelp {
-		if !bytes.Contains(wiki, []byte(command.Invocation)) {
+		if !bytes.Contains(wiki, []byte(strings.ReplaceAll(command.Invocation, "|", `\|`))) {
 			t.Errorf("GitHub Wiki command index is missing invocation %q", command.Invocation)
 		}
 		manualSection := ".SS " + strings.ToUpper(command.Name)
