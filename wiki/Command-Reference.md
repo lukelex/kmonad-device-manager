@@ -27,7 +27,7 @@ it occurs. Errors requested as JSON are objects with `error.code` and
 | [inputscan](#inputscan) | `kmonad-device-manager inputscan {get DEVICE_ID\|probe DEVICE_ID TOKEN [--timeout SECONDS]\|status OPERATION_ID\|cancel OPERATION_ID} [--json]` | Scan a device's key capabilities or probe one named key. |
 | [validate](#validate) | `kmonad-device-manager validate {model MODEL_FILE\|file KBD_FILE} [--json]` | Preview one candidate without applying it. |
 | [apply](#apply) | `kmonad-device-manager apply MODEL_FILE [--name NAME] [--id CONFIGURATION_ID --revision REVISION] [--idempotency-key KEY] [--json]` | Transactionally persist and activate one managed configuration. |
-| [config](#config) | `kmonad-device-manager config { list | read EXTERNAL_CONFIGURATION_ID CONTENT_REVISION | export CONFIGURATION_ID manager_rendered_kbd | create MODEL_FILE --name NAME | update CONFIGURATION_ID REVISION MODEL_FILE [--name NAME] | enable CONFIGURATION_ID REVISION | disable CONFIGURATION_ID REVISION | delete CONFIGURATION_ID REVISION | adopt EXTERNAL_CONFIGURATION_ID [--name NAME] } [--idempotency-key KEY] [--json]` | List, read, export, or manage configurations. |
+| [config](#config) | `kmonad-device-manager config { list | read EXTERNAL_CONFIGURATION_ID CONTENT_REVISION | export CONFIGURATION_ID manager_rendered_kbd | create MODEL_FILE --name NAME | update CONFIGURATION_ID REVISION MODEL_FILE [--name NAME] | enable CONFIGURATION_ID REVISION | disable CONFIGURATION_ID REVISION | delete CONFIGURATION_ID REVISION | adopt EXTERNAL_CONFIGURATION_ID CONTENT_REVISION [--name NAME] } [--idempotency-key KEY] [--json]` | List, read, export, or manage configurations. |
 | [completion](#completion) | `kmonad-device-manager --completion SHELL [--json]` | Print an embedded shell-completion definition. |
 | [version](#version) | `kmonad-device-manager --version [--json]` | Show build version metadata. |
 | [help](#help) | `kmonad-device-manager {-h\|--help} [--json]` | Show the complete in-program command reference. |
@@ -492,7 +492,7 @@ Exit 0 on success, 1 on blocked or rejected validation, unsuccessful mutation (i
 ## Config
 
 ```text
-kmonad-device-manager config { list | read EXTERNAL_CONFIGURATION_ID CONTENT_REVISION | export CONFIGURATION_ID manager_rendered_kbd | create MODEL_FILE --name NAME | update CONFIGURATION_ID REVISION MODEL_FILE [--name NAME] | enable CONFIGURATION_ID REVISION | disable CONFIGURATION_ID REVISION | delete CONFIGURATION_ID REVISION | adopt EXTERNAL_CONFIGURATION_ID [--name NAME] } [--idempotency-key KEY] [--json]
+kmonad-device-manager config { list | read EXTERNAL_CONFIGURATION_ID CONTENT_REVISION | export CONFIGURATION_ID manager_rendered_kbd | create MODEL_FILE --name NAME | update CONFIGURATION_ID REVISION MODEL_FILE [--name NAME] | enable CONFIGURATION_ID REVISION | disable CONFIGURATION_ID REVISION | delete CONFIGURATION_ID REVISION | adopt EXTERNAL_CONFIGURATION_ID CONTENT_REVISION [--name NAME] } [--idempotency-key KEY] [--json]
 ```
 
 `list` inventories manager-owned and external configurations without exposing
@@ -505,7 +505,7 @@ are same-user API reads; without `--json` they print content to standard output.
 The inventory reports the durable desired revision separately from the
 last health-confirmed active revision, the current runtime/retry state, and the
 most recent retained operation. External `.kbd` files are read-only unless `adopt` can
-losslessly represent one canonical native `defcfg` input and output. Adoption
+losslessly represent one canonical native `defcfg` input and output. Adoption rejects a stale content revision and
 never rewrites the source file, requires unchanged source bytes through managed
 activation, and hands supervision to the new managed configuration only after
 validation and activation confirmation. `create` and `update` use the same transactional validation,
@@ -526,7 +526,7 @@ listed as failed and cannot be silently overwritten.
 | `NAME` | Display name required by `create` and optional for `update`. |
 | `CONFIGURATION_ID` | Opaque ID returned by `create`; required by `update`, `enable`, `disable`, and `delete`. |
 | `EXTERNAL_CONFIGURATION_ID` | Opaque external ID returned by `list`; required by `adopt`. |
-| `CONTENT_REVISION` | Positive, content-derived external revision from `list` required by `read`; not a sequence number. |
+| `CONTENT_REVISION` | Positive, content-derived external revision from `list` required by `read` and `adopt`; not a sequence number. |
 | `manager_rendered_kbd` | Explicit managed export format. Other formats are unsupported. |
 | `REVISION` | Current positive configuration revision required by `update`, `enable`, `disable`, and `delete`. |
 
@@ -544,7 +544,7 @@ listed as failed and cannot be silently overwritten.
 kmonad-device-manager config list --json
 kmonad-device-manager config read cfg_external 12345 --json
 kmonad-device-manager config export cfg_managed manager_rendered_kbd --json
-kmonad-device-manager config adopt cfg_0123 --name 'Imported keyboard' --json
+kmonad-device-manager config adopt cfg_0123 12345 --name 'Imported keyboard' --json
 kmonad-device-manager config create laptop.json --name 'Laptop keyboard' --json
 kmonad-device-manager config create laptop.json --name 'Laptop keyboard' --idempotency-key create-laptop-1 --json
 kmonad-device-manager config update cfg_0123 1 laptop.json --json

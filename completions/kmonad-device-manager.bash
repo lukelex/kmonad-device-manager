@@ -15,6 +15,13 @@ _kmonad_device_manager() {
   esac
 
   if [[ "${COMP_WORDS[1]}" == "config" ]]; then
+    if [[ "${COMP_WORDS[2]}" == adopt ]]; then
+      COMPREPLY=()
+      if (( COMP_CWORD >= 5 )); then
+        COMPREPLY=( $(compgen -W '--name --idempotency-key --json' -- "$current") )
+      fi
+      return
+    fi
     COMPREPLY=( $(compgen -W 'list read export create update enable disable delete adopt --idempotency-key' -- "$current") )
     return
   fi

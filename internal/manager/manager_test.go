@@ -1288,13 +1288,16 @@ func TestRemainingCLIManagerCommandsReachTheManagerAPI(t *testing.T) {
 	if err := json.Unmarshal(runJSON("config", "delete", created.Operation.Resource.ID, strconv.FormatUint(applied.Operation.ConfigurationRevision, 10)), &deleted); err != nil || deleted.Operation.State != OperationSucceeded {
 		t.Fatalf("config delete CLI did not remove the managed configuration: %#v, %v", deleted, err)
 	}
+	if _, apiErr, err := requestManagerAPI("configuration.adopt", map[string]string{"configuration_id": opaqueExternalConfigurationID(externalPath)}); err != nil || apiErr == nil || apiErr.Code != "invalid_request" {
+		t.Fatalf("adoption without a revision: %v %v", apiErr, err)
+	}
 	var adopted struct {
 		Operation Operation `json:"operation"`
 	}
-	if err := json.Unmarshal(runJSON("config", "adopt", opaqueExternalConfigurationID(externalPath), "--name", "Imported keyboard", "--idempotency-key", "cli-adopt-1"), &adopted); err != nil || adopted.Operation.Kind != OperationAdopt || adopted.Operation.State != OperationSucceeded {
+	if err := json.Unmarshal(runJSON("config", "adopt", opaqueExternalConfigurationID(externalPath), strconv.FormatUint(externalRevision, 10), "--name", "Imported keyboard", "--idempotency-key", "cli-adopt-1"), &adopted); err != nil || adopted.Operation.Kind != OperationAdopt || adopted.Operation.State != OperationSucceeded {
 		t.Fatalf("config adopt CLI did not safely hand off the external configuration: %#v, %v", adopted, err)
 	}
-	if err := json.Unmarshal(runJSON("config", "adopt", opaqueExternalConfigurationID(externalPath), "--name", "Imported keyboard", "--idempotency-key", "cli-adopt-1"), &replayed); err != nil || replayed.Operation.ID != adopted.Operation.ID {
+	if err := json.Unmarshal(runJSON("config", "adopt", opaqueExternalConfigurationID(externalPath), strconv.FormatUint(externalRevision, 10), "--name", "Imported keyboard", "--idempotency-key", "cli-adopt-1"), &replayed); err != nil || replayed.Operation.ID != adopted.Operation.ID {
 		t.Fatalf("config adopt retry did not replay the original operation: %#v, %v", replayed, err)
 	}
 }
@@ -1378,7 +1381,17 @@ func TestExternalConfigurationAdoptionPreservesSourceAndHandsOffSupervision(t *t
 	m.refreshDevices()
 	m.refreshExternalConfigurationRegistry()
 	externalID := opaqueExternalConfigurationID(externalPath)
-	prepared := m.prepareExternalAdoption(context.Background(), configurationAdoptParams{ConfigurationID: externalID, Name: "Adopted keyboard"})
+	params := configurationAdoptParams{ConfigurationID: externalID, ExpectedRevision: externalContentRevision(content), Name: "Adopted keyboard"}
+	if err := os.WriteFile(externalPath, append(content, []byte("\n;; edited")...), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if stale := m.prepareExternalAdoption(context.Background(), params); stale.err == nil || stale.err.Code != "stale_revision" {
+		t.Fatalf("adopted intervening edit: %#v", stale)
+	}
+	if err := os.WriteFile(externalPath, content, 0600); err != nil {
+		t.Fatal(err)
+	}
+	prepared := m.prepareExternalAdoption(context.Background(), params)
 	preparation, ok := prepared.result.(managedApplyPreparation)
 	if prepared.err != nil || !ok {
 		t.Fatalf("adoption was not prepared: %#v", prepared)
@@ -1559,6 +1572,9 @@ func TestPublicCommandDocumentationSurfacesStayIndexed(t *testing.T) {
 		}
 	}
 	for name, data := range map[string][]byte{"GitHub Wiki": wiki, "man page": manual} {
+		if !bytes.Contains(data, []byte("config adopt cfg_0123 12345")) {
+			t.Errorf("%s is missing the revision-bound adoption example", name)
+		}
 		if !bytes.Contains(data, []byte("scope:all")) || !bytes.Contains(data, []byte("scope:product:NAME")) {
 			t.Errorf("%s is missing explicit shared capture targets", name)
 		}

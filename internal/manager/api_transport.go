@@ -293,8 +293,8 @@ func serveAPIClient(serverContext context.Context, connection platform.APIConnec
 			}
 			if request.Method == "configuration.adopt" {
 				var params configurationAdoptParams
-				if err := json.Unmarshal(request.Params, &params); err != nil || params.ConfigurationID == "" {
-					_ = writer.error(request.ID, apiError{Code: "invalid_request", Message: "configuration.adopt requires configuration_id"})
+				if err := json.Unmarshal(request.Params, &params); err != nil || params.ConfigurationID == "" || params.ExpectedRevision == 0 {
+					_ = writer.error(request.ID, apiError{Code: "invalid_request", Message: "configuration.adopt requires configuration_id and positive expected_revision"})
 					return
 				}
 				result := runIdempotentMutation(requestContext, owner, request, func(mutationContext context.Context, operationID string) commandResult {

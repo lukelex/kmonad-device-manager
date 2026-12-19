@@ -684,10 +684,13 @@ manager_rendered_kbd --json`.
 ### External configuration adoption
 
 `configuration.adopt` accepts an external configuration ID from
-`configuration.list` and an optional managed display name:
+`configuration.list`, its positive `content_revision` as `expected_revision`,
+and an optional managed display name. Missing or zero revisions return
+`invalid_request`. Changed content returns `stale_revision` before validation;
+inspect the new source before retrying with a fresh idempotency key:
 
 ```json
-{"configuration_id":"cfg_01J...","name":"Imported keyboard"}
+{"configuration_id":"cfg_01J...","expected_revision":12345,"name":"Imported keyboard"}
 ```
 
 It accepts only a losslessly representable external source: one `defcfg` whose

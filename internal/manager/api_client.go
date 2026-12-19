@@ -607,13 +607,18 @@ func configCLI(arguments []string, jsonOutput bool, key ...string) int {
 			method, params = "configuration.set_enabled", configurationSetEnabledParams{ConfigurationID: arguments[1], ExpectedRevision: revision, Enabled: arguments[0] == "enable"}
 		}
 	case "adopt":
-		if len(arguments) != 2 && (len(arguments) != 4 || arguments[2] != "--name") {
-			writeCLIError(os.Stderr, jsonOutput, "invalid_arguments", "config adopt requires EXTERNAL_CONFIGURATION_ID and an optional --name NAME")
+		if len(arguments) != 3 && (len(arguments) != 5 || arguments[3] != "--name") {
+			writeCLIError(os.Stderr, jsonOutput, "invalid_arguments", "config adopt requires EXTERNAL_CONFIGURATION_ID CONTENT_REVISION and an optional --name NAME")
 			return 2
 		}
-		adopt := configurationAdoptParams{ConfigurationID: arguments[1]}
-		if len(arguments) == 4 {
-			adopt.Name = arguments[3]
+		revision, err := strconv.ParseUint(arguments[2], 10, 64)
+		if err != nil || revision == 0 {
+			writeCLIError(os.Stderr, jsonOutput, "invalid_arguments", "CONTENT_REVISION must be a positive integer")
+			return 2
+		}
+		adopt := configurationAdoptParams{ConfigurationID: arguments[1], ExpectedRevision: revision}
+		if len(arguments) == 5 {
+			adopt.Name = arguments[4]
 		}
 		method, params = "configuration.adopt", adopt
 	default:

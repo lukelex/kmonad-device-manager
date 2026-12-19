@@ -1,6 +1,10 @@
 #compdef kmonad-device-manager
 
 _kmonad-device-manager() {
+  if [[ $words[2] == config && $words[3] == adopt ]]; then
+    _arguments '3:external configuration ID:' '4:content revision from config list:' '--name[display name]:name:' '--idempotency-key[reuse a durable mutation key]:key:' '--json[emit JSON]'
+    return
+  fi
   if (( $words[(I)devices] )); then
     _arguments '--tree[show keyboard interface tree]' '--json[emit machine-readable JSON]'
     return

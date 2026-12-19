@@ -68,7 +68,7 @@ kmonad-device-manager \- supervise one KMonad process per configured keyboard
 .RI [ --name " NAME ] [ --id " CONFIGURATION_ID " --revision " REVISION ] [ --idempotency-key " KEY ] [ --json ]
 .br
 .B kmonad-device-manager config
-.RI { list " | read " EXTERNAL_CONFIGURATION_ID " CONTENT_REVISION " | export " CONFIGURATION_ID " manager_rendered_kbd " | create " MODEL_FILE --name " NAME " | update " CONFIGURATION_ID " REVISION " MODEL_FILE " [ --name " NAME ] " | enable " CONFIGURATION_ID " REVISION " | disable " CONFIGURATION_ID " REVISION " | delete " CONFIGURATION_ID " REVISION " | adopt " EXTERNAL_CONFIGURATION_ID " [ --name " NAME ] }
+.RI { list " | read " EXTERNAL_CONFIGURATION_ID " CONTENT_REVISION " | export " CONFIGURATION_ID " manager_rendered_kbd " | create " MODEL_FILE --name " NAME " | update " CONFIGURATION_ID " REVISION " MODEL_FILE " [ --name " NAME ] " | enable " CONFIGURATION_ID " REVISION " | disable " CONFIGURATION_ID " REVISION " | delete " CONFIGURATION_ID " REVISION " | adopt " EXTERNAL_CONFIGURATION_ID " CONTENT_REVISION " [ --name " NAME ] }
 .RI [ --json ]
 .br
 .B kmonad-device-manager --completion
@@ -637,7 +637,7 @@ kmonad-device-manager apply laptop.json --name 'Laptop keyboard' --idempotency-k
 Exit 0 on success, 1 on blocked or rejected validation, unsuccessful mutation (including rollback), or runtime error, and 2 on invalid arguments. Completed results remain on stdout.
 .SS CONFIG
 .B kmonad-device-manager config
-.RI { list " | create " MODEL_FILE --name " NAME " | update " CONFIGURATION_ID " REVISION " MODEL_FILE " [ --name " NAME ] " | enable " CONFIGURATION_ID " REVISION " | disable " CONFIGURATION_ID " REVISION " | delete " CONFIGURATION_ID " REVISION " | adopt " EXTERNAL_CONFIGURATION_ID " [ --name " NAME ] }
+.RI { list " | create " MODEL_FILE --name " NAME " | update " CONFIGURATION_ID " REVISION " MODEL_FILE " [ --name " NAME ] " | enable " CONFIGURATION_ID " REVISION " | disable " CONFIGURATION_ID " REVISION " | delete " CONFIGURATION_ID " REVISION " | adopt " EXTERNAL_CONFIGURATION_ID " CONTENT_REVISION " [ --name " NAME ] }
 .RI [ --idempotency-key " KEY ] [ --json ]
 .PP
 \fBlist\fR inventories manager-owned and external configurations without
@@ -651,7 +651,7 @@ The inventory reports the durable desired revision separately
 from the last health-confirmed active revision, runtime/retry state, and the
 most recent retained operation. External \fB.kbd\fR files are read-only unless
 \fBadopt\fR can losslessly represent one canonical native \fBdefcfg\fR input
-and output. Adoption never rewrites the source file, requires unchanged source
+and output. Adoption rejects a stale content revision and never rewrites the source file, requires unchanged source
 bytes through managed activation, and hands supervision to the managed
 configuration only after validation and activation confirmation. \fBcreate\fR
 and \fBupdate\fR use the same
@@ -683,7 +683,7 @@ Opaque external ID returned by \fBlist\fR; required by \fBadopt\fR.
 .TP
 .I CONTENT_REVISION
 Positive, content-derived external revision from \fBlist\fR required by
-\fBread\fR; it is not a sequence number.
+\fBread\fR and \fBadopt\fR; it is not a sequence number.
 .TP
 .I manager_rendered_kbd
 Only supported managed export format; unknown formats are rejected.
@@ -717,7 +717,7 @@ Examples:
 kmonad-device-manager config list --json
 kmonad-device-manager config read cfg_external 12345 --json
 kmonad-device-manager config export cfg_managed manager_rendered_kbd --json
-kmonad-device-manager config adopt cfg_0123 --name 'Imported keyboard' --json
+kmonad-device-manager config adopt cfg_0123 12345 --name 'Imported keyboard' --json
 kmonad-device-manager config create laptop.json --name 'Laptop keyboard' --json
 kmonad-device-manager config create laptop.json --name 'Laptop keyboard' --idempotency-key create-laptop-1 --json
 kmonad-device-manager config update cfg_0123 1 laptop.json --json

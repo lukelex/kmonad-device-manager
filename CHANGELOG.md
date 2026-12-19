@@ -44,6 +44,8 @@ All notable changes to KMonad Device Manager are documented here.
 
 ### Changed
 
+- `config adopt ID CONTENT_REVISION` and `configuration.adopt` now require the external revision from inventory to prevent adopting unseen edits.
+
 - `validate`, `apply`, and configuration mutations now exit 1 for unsuccessful outcomes while preserving structured results on stdout.
 
 - Text output from config list includes enabled state, desired and active revisions, and the external content revision when available.

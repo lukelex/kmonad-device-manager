@@ -298,7 +298,7 @@ func exerciseDesktopService(t *testing.T, api bool) {
 		}
 		return result.Operation
 	}
-	adopted := operation("configuration.adopt", configurationAdoptParams{ConfigurationID: opaqueExternalConfigurationID(path)})
+	adopted := operation("configuration.adopt", configurationAdoptParams{ConfigurationID: opaqueExternalConfigurationID(path), ExpectedRevision: externalContentRevision([]byte(source + "\n;; replacement"))})
 	var conflict struct {
 		Operation Operation `json:"operation"`
 	}

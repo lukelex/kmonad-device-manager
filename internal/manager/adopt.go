@@ -9,9 +9,10 @@ import (
 )
 
 type configurationAdoptParams struct {
-	ConfigurationID string `json:"configuration_id"`
-	Name            string `json:"name,omitempty"`
-	operationID     string
+	ConfigurationID  string `json:"configuration_id"`
+	ExpectedRevision uint64 `json:"expected_revision"`
+	Name             string `json:"name,omitempty"`
+	operationID      string
 }
 
 func (m *manager) prepareExternalAdoption(ctx context.Context, params configurationAdoptParams) commandResult {
@@ -22,6 +23,9 @@ func (m *manager) prepareExternalAdoption(ctx context.Context, params configurat
 	external, exists := m.externalConfigs[params.ConfigurationID]
 	if !exists {
 		return commandResult{err: &apiError{Code: "not_found", Message: "external configuration does not exist"}}
+	}
+	if external.ContentRevision != params.ExpectedRevision {
+		return commandResult{err: &apiError{Code: "stale_revision", Message: "external configuration content changed; refresh the inventory before adoption"}}
 	}
 	if external.AdoptedBy != "" {
 		return commandResult{err: &apiError{Code: "conflict", Message: "external configuration is already represented by a managed configuration"}}
