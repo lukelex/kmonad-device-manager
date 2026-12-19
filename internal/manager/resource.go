@@ -28,6 +28,18 @@ func (m *manager) getResource(method string, raw json.RawMessage) commandResult 
 		}
 	} else {
 		id := params.ConfigurationID
+		if method == "configuration.model.get" {
+			c, ok := m.managedConfigs[id]
+			if !ok {
+				return commandResult{err: &apiError{Code: "not_found", Message: "managed configuration does not exist"}}
+			}
+			if !m.managedConfigurationIntact(c) {
+				return commandResult{err: &apiError{Code: "configuration_changed", Message: "stored mapping is no longer intact"}}
+			}
+			result := boundedContentResult(modelResult{id, c.Revision, c.Model})
+			result.followUp = noFollowUp
+			return result
+		}
 		m.refreshInventory()
 		if c, ok := m.managedConfigs[id]; ok {
 			return commandResult{result: map[string]Configuration{"configuration": m.managedConfigurationResource(c, m.latestConfigurationOperations()[id])}, followUp: noFollowUp}
@@ -69,4 +81,38 @@ func getResourceCLI(args []string, jsonOutput bool) int {
 		fmt.Printf("ID: %s\nNAME: %s\nOWNERSHIP: %s\nENABLED: %t\nDESIRED: %d\nACTIVE: %d\nCONTENT: %d\nSTATE: %s\n", c.ID, c.Name, c.Ownership, c.Enabled, c.DesiredRevision, c.ActiveRevision, c.ContentRevision, c.Runtime.Phase)
 	}
 	return 0
+}
+
+type modelResult struct {
+	ConfigurationID string                    `json:"configuration_id"`
+	Revision        uint64                    `json:"revision"`
+	Model           ManagedConfigurationModel `json:"model"`
+}
+
+func init() {
+	commandHelp = append(commandHelp, describe("config model", "config model CONFIGURATION_ID", "Read the editable managed model. Without --json the output is directly usable as MODEL_FILE.", "Returns configuration_id, revision and model containing device_id and behavior.", "config model cfg_123", "CONFIGURATION_ID", "Managed ID from config list."))
+}
+func modelCLI(args []string, jsonOutput bool) int {
+	if len(args) != 2 {
+		return usageFailure(jsonOutput, "config model requires CONFIGURATION_ID")
+	}
+	result, code := readCurrentModel(args[1], jsonOutput)
+	if code != 0 {
+		return code
+	}
+	if jsonOutput {
+		return printJSON(result)
+	}
+	return printJSON(result.Model)
+}
+func readCurrentModel(id string, jsonOutput bool) (modelResult, int) {
+	var result modelResult
+	data, failure, err := requestManagerAPI("configuration.model.get", map[string]string{"configuration_id": id})
+	if clientFailed(jsonOutput, failure, err) {
+		return result, 1
+	}
+	if err := json.Unmarshal(data, &result); err != nil {
+		return result, invalidResponse(jsonOutput, err)
+	}
+	return result, 0
 }

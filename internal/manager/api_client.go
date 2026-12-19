@@ -497,6 +497,9 @@ func runConfig(arguments []string, jsonOutput, applyAlias bool, key ...string) i
 		writeCLIError(os.Stderr, jsonOutput, "invalid_arguments", "config requires list, create, update, enable, disable, delete, or adopt")
 		return 2
 	}
+	if arguments[0] == "model" {
+		return modelCLI(arguments, jsonOutput)
+	}
 	if arguments[0] == "list" {
 		if len(arguments) != 1 {
 			writeCLIError(os.Stderr, jsonOutput, "invalid_arguments", "config list does not accept arguments")

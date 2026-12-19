@@ -6,6 +6,8 @@ All notable changes to KMonad Device Manager are documented here.
 
 ### Added
 
+- Retrieve an editable model with `config model ID` or `configuration.model.get`.
+
 - Inspect one device or configuration with `device get` or `config get` and corresponding API methods.
 
 - `operation list`, `operation get` and `operation cancel` manage retained operations across identification and input probes.

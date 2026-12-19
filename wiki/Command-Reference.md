@@ -52,6 +52,7 @@ it occurs. Errors requested as JSON are objects with `error.code` and
 | [operation cancel](#operation-cancel) | `kmonad-device-manager operation cancel OPERATION_ID [--json]` | Cancel an active identification or input probe |
 | [device get](#device-get) | `kmonad-device-manager device get DEVICE_ID [--json]` | Inspect one keyboard through the running manager. |
 | [config get](#config-get) | `kmonad-device-manager config get CONFIGURATION_ID [--json]` | Inspect one external or managed configuration. |
+| [config model](#config-model) | `kmonad-device-manager config model CONFIGURATION_ID [--json]` | Read the editable managed model |
 
 ## Global output option
 
@@ -997,6 +998,21 @@ Returns configuration with runtime and revisions. Errors use a JSON error object
 
 ```sh
 kmonad-device-manager config get cfg_123 --json
+```
+
+## Config model
+
+`kmonad-device-manager config model CONFIGURATION_ID [--json]`
+
+Read the editable managed model. Without --json the output is directly usable as MODEL_FILE. Exit 0 on success, 1 on runtime failure, 2 for invalid arguments.
+
+- `CONFIGURATION_ID`: Managed ID from config list.
+- `--json`: Emit machine-readable JSON. Service mode emits one JSON object per log line; all one-shot commands emit one JSON document.
+
+Returns configuration_id, revision and model containing device_id and behavior. Errors use a JSON error object on stderr.
+
+```sh
+kmonad-device-manager config model cfg_123 --json
 ```
 
 ## Exit statuses

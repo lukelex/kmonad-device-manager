@@ -76,6 +76,8 @@ kmonad-device-manager \- supervise one KMonad process per configured keyboard
 .B kmonad-device-manager device get DEVICE_ID [--json]
 .PP
 .B kmonad-device-manager config get CONFIGURATION_ID [--json]
+.PP
+.B kmonad-device-manager config model CONFIGURATION_ID [--json]
 .SH DESCRIPTION
 
 Use - for MODEL_FILE or KBD_FILE to read bounded standard input, e.g. kmonad-device-manager validate model - --json.
@@ -214,6 +216,9 @@ Inspect one keyboard through the running manager.
 .TP
 .B config get
 Inspect one external or managed configuration.
+.TP
+.B config model
+Read the editable managed model
 .SH COMMANDS
 .SS SERVICE
 .B kmonad-device-manager
@@ -1244,6 +1249,21 @@ Emit machine-readable JSON. Service mode emits one JSON object per log line; all
 Returns configuration with runtime and revisions. Errors use a JSON error object on stderr.
 .EX
 kmonad-device-manager config get cfg_123 --json
+.EE
+.SS CONFIG MODEL
+.B kmonad-device-manager config model CONFIGURATION_ID [--json]
+.PP
+Read the editable managed model. Without --json the output is directly usable as MODEL_FILE. Exit 0 on success, 1 on runtime failure, 2 for invalid arguments.
+.TP
+.B CONFIGURATION_ID
+Managed ID from config list.
+.TP
+.B --json
+Emit machine-readable JSON. Service mode emits one JSON object per log line; all one-shot commands emit one JSON document.
+.PP
+Returns configuration_id, revision and model containing device_id and behavior. Errors use a JSON error object on stderr.
+.EX
+kmonad-device-manager config model cfg_123 --json
 .EE
 .SH CONFIGURATION
 Put files ending in \fB.kbd\fR in the configured directory. Each file should
