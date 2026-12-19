@@ -23,6 +23,7 @@ case "$words[2]" in
   completion) candidates=(--help --json bash fish zsh) ;;
   device) candidates=(--help --json --timeout --tree get identify list probe scan) ;;
   operation) candidates=(--help --json cancel get list) ;;
-  *) candidates=(--completion --doctor --help --json --status --version -h apply completion config device devices doctor events help identify inputscan manager operation ps snapshot status validate version) ;;
+  watch) candidates=(--help --json) ;;
+  *) candidates=(--completion --doctor --help --json --status --version -h apply completion config device devices doctor events help identify inputscan manager operation ps snapshot status validate version watch) ;;
 esac
 compadd -- $candidates || _files

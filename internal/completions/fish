@@ -106,6 +106,8 @@ complete -c kmonad-device-manager -n '__fish_seen_subcommand_from operation' -l 
 complete -c kmonad-device-manager -n '__fish_seen_subcommand_from operation' -a cancel
 complete -c kmonad-device-manager -n '__fish_seen_subcommand_from operation' -a get
 complete -c kmonad-device-manager -n '__fish_seen_subcommand_from operation' -a list
+complete -c kmonad-device-manager -n '__fish_seen_subcommand_from watch' -l help
+complete -c kmonad-device-manager -n '__fish_seen_subcommand_from watch' -l json
 complete -c kmonad-device-manager -n '__fish_use_subcommand' -l completion
 complete -c kmonad-device-manager -n '__fish_use_subcommand' -l doctor
 complete -c kmonad-device-manager -n '__fish_use_subcommand' -l help
@@ -130,3 +132,4 @@ complete -c kmonad-device-manager -n '__fish_use_subcommand' -a snapshot
 complete -c kmonad-device-manager -n '__fish_use_subcommand' -a status
 complete -c kmonad-device-manager -n '__fish_use_subcommand' -a validate
 complete -c kmonad-device-manager -n '__fish_use_subcommand' -a version
+complete -c kmonad-device-manager -n '__fish_use_subcommand' -a watch

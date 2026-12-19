@@ -6,6 +6,8 @@ All notable changes to KMonad Device Manager are documented here.
 
 ### Added
 
+- `watch` emits authoritative snapshots and live events and reconnects after disconnects or replay gaps.
+
 - Resume event streams with a single opaque `--cursor` from a snapshot or event.
 
 - Restore retained managed models through validated `config rollback` and `configuration.rollback`.

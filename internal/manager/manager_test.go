@@ -1160,6 +1160,25 @@ func TestRemainingCLIManagerCommandsReachTheManagerAPI(t *testing.T) {
 	}); result.err != nil {
 		t.Fatalf("could not seed retained events: %#v", result)
 	}
+	streamCtx, cancelStream := context.WithTimeout(runContext, 3*time.Second)
+	defer cancelStream()
+	observed := false
+	failure := followState(streamCtx, streamConsumer{snapshot: func(s Snapshot) (bool, error) {
+		if s.EventCursor.Cursor == "" {
+			t.Fatal("missing resume token")
+		}
+		owner.submitCommand(streamCtx, func(_ context.Context, m *manager) commandResult {
+			m.publishEvent(EventOperationChanged, ResourceRef{Kind: ResourceOperation, ID: "between"}, ReasonOperationSucceeded, nil)
+			return commandResult{}
+		})
+		return false, nil
+	}, event: func(e Event) (bool, error) {
+		observed = e.Resource.ID == "between" && e.Cursor != ""
+		return observed, nil
+	}})
+	if failure != nil || !observed {
+		t.Fatalf("lost event between snapshot and subscription: %v", failure)
+	}
 	var resync Event
 	if err := json.Unmarshal(runJSON("events", "subscribe", "--after", "0", "--server", "srv_previous"), &resync); err != nil || resync.Type != EventManagerResyncRequired {
 		t.Fatalf("events CLI did not receive a bounded resynchronization event: %#v, %v", resync, err)

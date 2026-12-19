@@ -2,6 +2,7 @@ package manager
 
 import (
 	"bufio"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -342,6 +343,9 @@ type managerSession struct {
 }
 
 func openManagerSession() (*managerSession, *apiError, error) {
+	return openManagerSessionContext(context.Background())
+}
+func openManagerSessionContext(ctx context.Context) (*managerSession, *apiError, error) {
 	path, err := host.APISocketPath()
 	if err != nil {
 		return nil, nil, fmt.Errorf("cannot locate manager API: %w", err)
@@ -354,6 +358,8 @@ func openManagerSession() (*managerSession, *apiError, error) {
 		connection.Close()
 		return nil, nil, err
 	}
+	stop := context.AfterFunc(ctx, func() { connection.Close() })
+	defer stop()
 	session := &managerSession{connection, bufio.NewReader(connection)}
 	data, apiErr, err := session.call("session.hello", map[string][]int{"supported_versions": {1}}, "")
 	if err != nil || apiErr != nil {

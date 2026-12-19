@@ -57,6 +57,7 @@ it occurs. Errors requested as JSON are objects with `error.code` and
 | [config get](#config-get) | `kmonad-device-manager config get CONFIGURATION_ID [--json]` | Inspect one external or managed configuration. |
 | [config model](#config-model) | `kmonad-device-manager config model CONFIGURATION_ID [--json]` | Read the editable managed model |
 | [config diff](#config-diff) | `kmonad-device-manager config diff CONFIGURATION_ID MODEL_FILE [--json]` | Compare the submitted device and behavior with an intact managed model without applying or validating |
+| [watch](#watch) | `kmonad-device-manager watch [--json]` | Follow manager state until interrupted |
 
 ## Global output option
 
@@ -1081,6 +1082,20 @@ Returns revision and changes, each with field, before and after. Errors use a JS
 
 ```sh
 kmonad-device-manager config diff cfg_123 edited.json --json
+```
+
+## Watch
+
+`kmonad-device-manager watch [--json]`
+
+Follow manager state until interrupted. Start with an authoritative snapshot and replace it after gaps or reconnects. Connection failures retry with bounded backoff. Exit 0 on success, 1 on runtime failure, 2 for invalid arguments.
+
+- `--json`: Emit machine-readable JSON. Service mode emits one JSON object per log line; all one-shot commands emit one JSON document.
+
+JSON Lines: each record contains either snapshot or event. Replace local state on snapshot. Interrupt exits 0. Errors use a JSON error object on stderr.
+
+```sh
+kmonad-device-manager watch --json
 ```
 
 ## Exit statuses
