@@ -32,10 +32,10 @@ it occurs. Errors requested as JSON are objects with `error.code` and
 | [version](#version) | `kmonad-device-manager --version [--json]` | Show the installed manager version. |
 | [help](#help) | `kmonad-device-manager {-h\|--help} [--json]` | Show the complete command index and option reference. |
 | [contextual help](#contextual-help) | `kmonad-device-manager help COMMAND [ACTION] [--json]` | Show focused help |
-| [doctor](#doctor) | `kmonad-device-manager doctor [--json]` | Check whether the system is ready to run configured keyboards. |
-| [status](#status) | `kmonad-device-manager status [--json]` | Show the authoritative runtime snapshot published by the manager. |
-| [version](#version) | `kmonad-device-manager version [--json]` | Show the installed manager version. |
-| [completion](#completion) | `kmonad-device-manager completion SHELL [--json]` | Print an embedded shell-completion definition. |
+| [doctor alias](#doctor-alias) | `kmonad-device-manager doctor [--json]` | Check whether the system is ready to run configured keyboards. |
+| [status alias](#status-alias) | `kmonad-device-manager status [--json]` | Show the authoritative runtime snapshot published by the manager. |
+| [version alias](#version-alias) | `kmonad-device-manager version [--json]` | Show the installed manager version. |
+| [completion alias](#completion-alias) | `kmonad-device-manager completion SHELL [--json]` | Print an embedded shell-completion definition. |
 | [device list](#device-list) | `kmonad-device-manager device list [--tree] [--json]` | List known physical keyboard interfaces. |
 | [device identify](#device-identify) | `kmonad-device-manager device identify DEVICE_ID [--timeout SECONDS] [--wait] [--json]` | Run, inspect, or cancel a keyboard keypress identification session. |
 | [device scan](#device-scan) | `kmonad-device-manager device scan DEVICE_ID [--json]` | Scan a device's key capabilities or probe one named key. |
@@ -681,7 +681,7 @@ Returns the matching command metadata and exit statuses. Errors use a JSON error
 kmonad-device-manager help config update --json
 ```
 
-## Doctor
+## Doctor alias
 
 `kmonad-device-manager doctor [--json]`
 
@@ -696,7 +696,7 @@ kmonad-device-manager doctor
 kmonad-device-manager doctor --json
 ```
 
-## Status
+## Status alias
 
 `kmonad-device-manager status [--json]`
 
@@ -711,7 +711,7 @@ kmonad-device-manager status
 kmonad-device-manager status --json
 ```
 
-## Version
+## Version alias
 
 `kmonad-device-manager version [--json]`
 
@@ -726,7 +726,7 @@ kmonad-device-manager version
 kmonad-device-manager version --json
 ```
 
-## Completion
+## Completion alias
 
 `kmonad-device-manager completion SHELL [--json]`
 
@@ -765,7 +765,6 @@ kmonad-device-manager device list --tree --json
 Ask the running manager to wait for a keypress from one connected opaque device ID. Identification pauses the selected per-device mapping or the entire shared mapping, even if it targets another product. It restores the mapping after success, timeout, cancellation, or hotplug. Only one identification session may run at a time.
 
 - `DEVICE_ID`: Opaque ID returned by devices; required by start.
-- `OPERATION_ID`: Opaque ID returned by start; required by status and cancel.
 - `--json`: Emit machine-readable JSON. Service mode emits one JSON object per log line; all one-shot commands emit one JSON document.
 - `--timeout SECONDS`: Start only. Wait from 1 through 30 seconds; the default is 15 seconds.
 - `--wait`: Wait up to 35 seconds for completion; unsuccessful completion exits 1. Put this option last before --json.
@@ -784,10 +783,7 @@ kmonad-device-manager device identify dev_0123 --timeout 10 --wait --json
 Read the versioned token set a connected keyboard's input node can emit (device.inputscan.get) or probe one named kmonad-v1 token by waiting for its keypress (probe). Scans are facts only: they never infer a layout, product, or geometry and never change a mapping. Scans need a readable HID descriptor on macOS and Windows. A probe pauses the selected per-device mapping or the entire shared mapping, even if it targets another product. It restores the mapping after success, timeout, cancellation, or hotplug. Only one probe session may run at a time.
 
 - `DEVICE_ID`: Opaque ID returned by devices; required by get and probe.
-- `TOKEN`: kmonad-v1 token to probe, for example 102nd; required by probe.
-- `OPERATION_ID`: Opaque ID returned by probe; required by status and cancel.
 - `--json`: Emit machine-readable JSON. Service mode emits one JSON object per log line; all one-shot commands emit one JSON document.
-- `--timeout SECONDS`: Probe only. Wait from 1 through 30 seconds; the default is 15 seconds.
 
 get returns an input scan object with opaque device ID, token namespace, sorted key token set, unmapped count, evidence generation, deterministic digest, and observed timestamp. probe, status, and cancel return an operation object like identify. Errors are JSON objects on standard error.
 
@@ -803,7 +799,6 @@ Read the versioned token set a connected keyboard's input node can emit (device.
 
 - `DEVICE_ID`: Opaque ID returned by devices; required by get and probe.
 - `TOKEN`: kmonad-v1 token to probe, for example 102nd; required by probe.
-- `OPERATION_ID`: Opaque ID returned by probe; required by status and cancel.
 - `--json`: Emit machine-readable JSON. Service mode emits one JSON object per log line; all one-shot commands emit one JSON document.
 - `--timeout SECONDS`: Probe only. Wait from 1 through 30 seconds; the default is 15 seconds.
 - `--wait`: Wait up to 35 seconds for completion; unsuccessful completion exits 1. Put this option last before --json.

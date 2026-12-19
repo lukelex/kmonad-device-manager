@@ -5,12 +5,6 @@ import (
 	"fmt"
 )
 
-func init() {
-	commandHelp = append(commandHelp,
-		describe("device get", "device get DEVICE_ID", "Inspect one keyboard through the running manager.", "Returns device with identity, availability and mappings.", "device get dev_123", "DEVICE_ID", "Opaque ID from device list."),
-		describe("config get", "config get CONFIGURATION_ID", "Inspect one external or managed configuration.", "Returns configuration with runtime and revisions.", "config get cfg_123", "CONFIGURATION_ID", "Opaque ID from config list."))
-}
-
 func (m *manager) getResource(method string, raw json.RawMessage) commandResult {
 	var params struct {
 		DeviceID        string `json:"device_id"`
@@ -93,9 +87,6 @@ type modelResult struct {
 	Model           ManagedConfigurationModel `json:"model"`
 }
 
-func init() {
-	commandHelp = append(commandHelp, describe("config model", "config model CONFIGURATION_ID", "Read the editable managed model. Without --json the output is directly usable as MODEL_FILE.", "Returns configuration_id, revision and model containing device_id and behavior.", "config model cfg_123", "CONFIGURATION_ID", "Managed ID from config list."))
-}
 func modelCLI(args []string, jsonOutput bool) int {
 	if len(args) != 2 {
 		return usageFailure(jsonOutput, "config model requires CONFIGURATION_ID")
@@ -109,6 +100,7 @@ func modelCLI(args []string, jsonOutput bool) int {
 	}
 	return printJSON(result.Model)
 }
+
 func readCurrentModel(id string, jsonOutput bool) (modelResult, int) {
 	var result modelResult
 	data, failure, err := requestManagerAPI("configuration.model.get", map[string]string{"configuration_id": id})
@@ -119,10 +111,6 @@ func readCurrentModel(id string, jsonOutput bool) (modelResult, int) {
 		return result, invalidResponse(jsonOutput, err)
 	}
 	return result, 0
-}
-
-func init() {
-	commandHelp = append(commandHelp, describe("config diff", "config diff CONFIGURATION_ID MODEL_FILE", "Compare the submitted device and behavior with an intact managed model without applying or validating. An empty change list means identical models.", "Returns revision and changes, each with field, before and after.", "config diff cfg_123 edited.json", "CONFIGURATION_ID", "Managed ID from config list.", "MODEL_FILE", "JSON model file or - for standard input."))
 }
 
 type modelChange struct {

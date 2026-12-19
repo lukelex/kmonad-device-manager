@@ -50,7 +50,7 @@ var jsonOptionHelp = cliOptionHelp{
 	Description: "Emit machine-readable JSON. Service mode emits one JSON object per log line; all one-shot commands emit one JSON document.",
 }
 
-var commandHelp = []cliCommandHelp{
+var commandHelp = buildCatalog([]cliCommandHelp{
 	{
 		Name:        "service",
 		Invocation:  "kmonad-device-manager [--json]",
@@ -317,7 +317,7 @@ var commandHelp = []cliCommandHelp{
 			"kmonad-device-manager --help --json",
 		},
 	},
-}
+})
 
 func parseCLIInvocation(arguments []string) (cliInvocation, error) {
 	invocation := cliInvocation{args: make([]string, 0, len(arguments))}

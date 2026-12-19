@@ -8,10 +8,6 @@ import (
 	"time"
 )
 
-func init() {
-	commandHelp = append(commandHelp, describe("watch", "watch", "Follow manager state until interrupted. Start with an authoritative snapshot and replace it after gaps or reconnects. Connection failures retry with bounded backoff.", "JSON Lines: each record contains either snapshot or event. Replace local state on snapshot. Interrupt exits 0.", "watch"))
-}
-
 type streamConsumer struct {
 	snapshot func(Snapshot) (bool, error)
 	event    func(Event) (bool, error)
@@ -66,6 +62,7 @@ func followState(ctx context.Context, consumer streamConsumer) *apiError {
 	}
 	return nil
 }
+
 func streamEpoch(ctx context.Context, consumer streamConsumer) (bool, *apiError) {
 	session, failure, err := openManagerSessionContext(ctx)
 	if err != nil {

@@ -19,7 +19,7 @@ func TestResourceCatalog(t *testing.T) {
 	for _, a := range resourceAliases {
 		found := false
 		for _, c := range commandHelp {
-			if c.Name == a.name && len(c.Examples) > 0 {
+			if strings.HasPrefix(c.Invocation, "kmonad-device-manager "+a.name+" ") && len(c.Examples) > 0 {
 				found = true
 			}
 		}

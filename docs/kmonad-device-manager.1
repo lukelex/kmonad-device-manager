@@ -169,16 +169,16 @@ Show the complete command index and option reference.
 .B contextual help
 Show focused help
 .TP
-.B doctor
+.B doctor alias
 Check whether the system is ready to run configured keyboards.
 .TP
-.B status
+.B status alias
 Show the authoritative runtime snapshot published by the manager.
 .TP
-.B version
+.B version alias
 Show the installed manager version.
 .TP
-.B completion
+.B completion alias
 Print an embedded shell-completion definition.
 .TP
 .B device list
@@ -917,7 +917,7 @@ Returns the matching command metadata and exit statuses. Errors use a JSON error
 .EX
 kmonad-device-manager help config update --json
 .EE
-.SS DOCTOR
+.SS DOCTOR ALIAS
 .B kmonad-device-manager doctor [--json]
 .PP
 Check the active backend, KMonad availability, manager settings, Linux input/uinput permissions and groups where applicable, configuration security, configured device availability, KMonad dry-run parsing, and user-service state. Unsupported platform backends produce a platform_unsupported diagnostic that identifies the detected platform and backend. Disconnected configured keyboards are waiting conditions; required setup failures produce a nonzero exit status.
@@ -930,7 +930,7 @@ Returns command, config_dir, healthy, failures, waiting, and checks. Every check
 kmonad-device-manager doctor
 kmonad-device-manager doctor --json
 .EE
-.SS STATUS
+.SS STATUS ALIAS
 .B kmonad-device-manager status [--json]
 .PP
 Verify that the status file belongs to the currently running manager, then report every known configuration with connection, health, process, retry, and failure details. Exit status 3 means the manager is not running.
@@ -943,7 +943,7 @@ Returns the complete status document, including manager identity, update time, c
 kmonad-device-manager status
 kmonad-device-manager status --json
 .EE
-.SS VERSION
+.SS VERSION ALIAS
 .B kmonad-device-manager version [--json]
 .PP
 Print the version injected at build time. Development builds that did not receive a release version report dev.
@@ -956,7 +956,7 @@ Returns program and version fields.
 kmonad-device-manager version
 kmonad-device-manager version --json
 .EE
-.SS COMPLETION
+.SS COMPLETION ALIAS
 .B kmonad-device-manager completion SHELL [--json]
 .PP
 Return the completion definition embedded in this exact executable, allowing completions to match the installed version without locating repository files.
@@ -996,9 +996,6 @@ Ask the running manager to wait for a keypress from one connected opaque device 
 .B DEVICE_ID
 Opaque ID returned by devices; required by start.
 .TP
-.B OPERATION_ID
-Opaque ID returned by start; required by status and cancel.
-.TP
 .B --json
 Emit machine-readable JSON. Service mode emits one JSON object per log line; all one-shot commands emit one JSON document.
 .TP
@@ -1021,17 +1018,8 @@ Read the versioned token set a connected keyboard's input node can emit (device.
 .B DEVICE_ID
 Opaque ID returned by devices; required by get and probe.
 .TP
-.B TOKEN
-kmonad-v1 token to probe, for example 102nd; required by probe.
-.TP
-.B OPERATION_ID
-Opaque ID returned by probe; required by status and cancel.
-.TP
 .B --json
 Emit machine-readable JSON. Service mode emits one JSON object per log line; all one-shot commands emit one JSON document.
-.TP
-.B --timeout SECONDS
-Probe only. Wait from 1 through 30 seconds; the default is 15 seconds.
 .PP
 get returns an input scan object with opaque device ID, token namespace, sorted key token set, unmapped count, evidence generation, deterministic digest, and observed timestamp. probe, status, and cancel return an operation object like identify. Errors are JSON objects on standard error.
 .EX
@@ -1047,9 +1035,6 @@ Opaque ID returned by devices; required by get and probe.
 .TP
 .B TOKEN
 kmonad-v1 token to probe, for example 102nd; required by probe.
-.TP
-.B OPERATION_ID
-Opaque ID returned by probe; required by status and cancel.
 .TP
 .B --json
 Emit machine-readable JSON. Service mode emits one JSON object per log line; all one-shot commands emit one JSON document.

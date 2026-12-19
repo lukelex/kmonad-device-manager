@@ -6,16 +6,9 @@ import (
 	"fmt"
 	"os"
 	"strconv"
-	"strings"
 	"time"
 )
 
-func init() {
-	commandHelp = append(commandHelp,
-		describe("operation list", "operation list", "List retained operations in update order.", "Returns operations.", "operation list"),
-		describe("operation get", "operation get OPERATION_ID", "Inspect a retained operation.", "Returns operation with state and reason.", "operation get op_123", "OPERATION_ID", "ID from a start response or operation list."),
-		describe("operation cancel", "operation cancel OPERATION_ID", "Cancel an active identification or input probe. Durable mutations cannot be cancelled.", "Returns the cancelled operation.", "operation cancel op_123", "OPERATION_ID", "ID of an active observation."))
-}
 func operationCLI(ctx context.Context, args []string, jsonOutput bool) int {
 	if len(args) > 0 && args[0] == "wait" {
 		return waitCLI(ctx, args, jsonOutput)
@@ -48,6 +41,7 @@ func operationCLI(ctx context.Context, args []string, jsonOutput bool) int {
 	}
 	return writeOperationCLI(op, jsonOutput)
 }
+
 func printJSON(value any) int {
 	if err := json.NewEncoder(os.Stdout).Encode(value); err != nil {
 		writeCLIError(os.Stderr, true, "output_failed", err.Error())
@@ -55,23 +49,12 @@ func printJSON(value any) int {
 	}
 	return 0
 }
+
 func invalidResponse(jsonOutput bool, err error) int {
 	writeCLIError(os.Stderr, jsonOutput, "invalid_response", err.Error())
 	return 1
 }
 
-func init() {
-	commandHelp = append(commandHelp, describe("operation wait", "operation wait OPERATION_ID [--timeout SECONDS]", "Wait for a terminal result without cancelling on timeout. Failed, rejected, cancelled, rolled back or timed out waits exit 1.", "Returns the terminal operation on stdout.", "operation wait op_123 --timeout 15", "OPERATION_ID", "Retained operation ID.", "--timeout SECONDS", "Wait 1–3600 seconds (default 30)."))
-	for i, c := range commandHelp {
-		if c.Name != "device identify" && c.Name != "device probe" {
-			continue
-		}
-		c.Invocation = strings.Replace(c.Invocation, " [--json]", " [--wait] [--json]", 1)
-		c.Options = append(c.Options, cliOptionHelp{"--wait", "Wait up to 35 seconds for completion; unsuccessful completion exits 1. Put this option last before --json."})
-		c.Examples = append(c.Examples, strings.TrimSuffix(c.Examples[0], " --json")+" --wait --json")
-		commandHelp[i] = c
-	}
-}
 func waitCLI(ctx context.Context, args []string, jsonOutput bool) int {
 	seconds := 30
 	if len(args) == 4 && args[2] == "--timeout" {
@@ -84,6 +67,7 @@ func waitCLI(ctx context.Context, args []string, jsonOutput bool) int {
 	}
 	return awaitOperation(ctx, args[1], time.Duration(seconds)*time.Second, jsonOutput)
 }
+
 func awaitOperation(parent context.Context, id string, timeout time.Duration, jsonOutput bool) int {
 	ctx, cancel := context.WithTimeout(parent, timeout)
 	defer cancel()

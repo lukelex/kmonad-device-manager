@@ -23,6 +23,7 @@ func revisionOf(c managedConfiguration) (revisionRecord, []byte) {
 	data, _ := json.Marshal(c.Model)
 	return revisionRecord{c.ContentRevision, c.ActiveRevision == c.ContentRevision, configurationDigest(data)}, data
 }
+
 func (m *manager) archiveModel(previous managedConfiguration, next *managedConfiguration) error {
 	record, data := revisionOf(previous)
 	if err := writeAtomicPrivateFile(m.managedConfigurationPath(previous)+".model", data, 0600); err != nil {
@@ -31,9 +32,7 @@ func (m *manager) archiveModel(previous managedConfiguration, next *managedConfi
 	next.History = append([]revisionRecord{record}, previous.History[:min(len(previous.History), retainedModels-1)]...)
 	return nil
 }
-func init() {
-	commandHelp = append(commandHelp, describe("config history", "config history CONFIGURATION_ID", "Inspect the current model and up to 32 previous committed models, newest first. Activated indicates health confirmation. Lifecycle-only changes do not create models.", "Returns the current desired revision and revisions with revision, activated and model_digest.", "config history cfg_123", "CONFIGURATION_ID", "Managed ID from config list."))
-}
+
 func historyCLI(args []string, jsonOutput bool) int {
 	if len(args) != 2 {
 		return usageFailure(jsonOutput, "config history requires CONFIGURATION_ID")
@@ -76,7 +75,4 @@ func (m *manager) archivedModel(c managedConfiguration, target uint64) (ManagedC
 		return model, nil
 	}
 	return model, &apiError{Code: "not_found", Message: "target is not a retained prior revision"}
-}
-func init() {
-	commandHelp = append(commandHelp, describe("config rollback", "config rollback CONFIGURATION_ID --to TARGET --revision REVISION [--idempotency-key KEY]", "Restore a prior managed model as a new revision, preserving name and enablement. Revalidate it and confirm activation when enabled. Rejection or automatic rollback exits 1.", "Returns operation with state, validation and configuration_revision.", "config rollback cfg_123 --to 1 --revision 4", "CONFIGURATION_ID", "Managed ID from config list.", "--to TARGET", "Positive prior model revision from history.", "--revision REVISION", "Current desired revision.", "--idempotency-key KEY", "Stable retry key of 1–128 bytes."))
 }
