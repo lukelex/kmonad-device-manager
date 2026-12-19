@@ -116,3 +116,41 @@ func readCurrentModel(id string, jsonOutput bool) (modelResult, int) {
 	}
 	return result, 0
 }
+
+func init() {
+	commandHelp = append(commandHelp, describe("config diff", "config diff CONFIGURATION_ID MODEL_FILE", "Compare the submitted device and behavior with an intact managed model without applying or validating. An empty change list means identical models.", "Returns revision and changes, each with field, before and after.", "config diff cfg_123 edited.json", "CONFIGURATION_ID", "Managed ID from config list.", "MODEL_FILE", "JSON model file or - for standard input."))
+}
+
+type modelChange struct {
+	Field  string `json:"field"`
+	Before string `json:"before"`
+	After  string `json:"after"`
+}
+
+func diffCLI(args []string, jsonOutput bool) int {
+	if len(args) != 3 {
+		return usageFailure(jsonOutput, "config diff requires CONFIGURATION_ID MODEL_FILE")
+	}
+	candidate, code := readManagedModelCLI(args[2], jsonOutput)
+	if code != 0 {
+		return code
+	}
+	current, code := readCurrentModel(args[1], jsonOutput)
+	if code != 0 {
+		return code
+	}
+	changes := []modelChange{}
+	for _, c := range []modelChange{{"device_id", current.Model.DeviceID, candidate.DeviceID}, {"behavior", current.Model.Behavior, candidate.Behavior}} {
+		if c.Before != c.After {
+			changes = append(changes, c)
+		}
+	}
+	if jsonOutput {
+		return printJSON(map[string]any{"revision": current.Revision, "changes": changes})
+	}
+	fmt.Printf("REVISION: %d\n", current.Revision)
+	for _, c := range changes {
+		fmt.Printf("- %s: %q\n+ %s: %q\n", c.Field, c.Before, c.Field, c.After)
+	}
+	return 0
+}

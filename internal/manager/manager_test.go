@@ -1242,6 +1242,9 @@ func TestRemainingCLIManagerCommandsReachTheManagerAPI(t *testing.T) {
 	if !strings.Contains(string(runJSON("device", "get", opaqueDeviceID(primary.Identity))), opaqueDeviceID(primary.Identity)) {
 		t.Fatal("device lookup missing ID")
 	}
+	if !strings.Contains(string(runJSON("config", "diff", created.Operation.Resource.ID, modelTwo)), `"field":"behavior"`) {
+		t.Fatal("missing behavior diff")
+	}
 	var editable modelResult
 	if err := json.Unmarshal(runJSON("config", "model", created.Operation.Resource.ID), &editable); err != nil || editable.Model.Behavior != "(defsrc a)" || editable.Revision != created.Operation.ConfigurationRevision {
 		t.Fatalf("editable model: %#v %v", editable, err)

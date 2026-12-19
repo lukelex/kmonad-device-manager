@@ -53,6 +53,7 @@ it occurs. Errors requested as JSON are objects with `error.code` and
 | [device get](#device-get) | `kmonad-device-manager device get DEVICE_ID [--json]` | Inspect one keyboard through the running manager. |
 | [config get](#config-get) | `kmonad-device-manager config get CONFIGURATION_ID [--json]` | Inspect one external or managed configuration. |
 | [config model](#config-model) | `kmonad-device-manager config model CONFIGURATION_ID [--json]` | Read the editable managed model |
+| [config diff](#config-diff) | `kmonad-device-manager config diff CONFIGURATION_ID MODEL_FILE [--json]` | Compare the submitted device and behavior with an intact managed model without applying or validating |
 
 ## Global output option
 
@@ -1013,6 +1014,22 @@ Returns configuration_id, revision and model containing device_id and behavior. 
 
 ```sh
 kmonad-device-manager config model cfg_123 --json
+```
+
+## Config diff
+
+`kmonad-device-manager config diff CONFIGURATION_ID MODEL_FILE [--json]`
+
+Compare the submitted device and behavior with an intact managed model without applying or validating. An empty change list means identical models. Exit 0 on success, 1 on runtime failure, 2 for invalid arguments.
+
+- `CONFIGURATION_ID`: Managed ID from config list.
+- `MODEL_FILE`: JSON model file or - for standard input.
+- `--json`: Emit machine-readable JSON. Service mode emits one JSON object per log line; all one-shot commands emit one JSON document.
+
+Returns revision and changes, each with field, before and after. Errors use a JSON error object on stderr.
+
+```sh
+kmonad-device-manager config diff cfg_123 edited.json --json
 ```
 
 ## Exit statuses

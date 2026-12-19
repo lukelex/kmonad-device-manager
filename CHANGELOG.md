@@ -6,6 +6,8 @@ All notable changes to KMonad Device Manager are documented here.
 
 ### Added
 
+- `config diff ID MODEL_FILE` compares editable model fields without mutation.
+
 - Retrieve an editable model with `config model ID` or `configuration.model.get`.
 
 - Inspect one device or configuration with `device get` or `config get` and corresponding API methods.

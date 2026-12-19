@@ -53,6 +53,7 @@ complete -c kmonad-device-manager -n '__fish_seen_subcommand_from config' -l rev
 complete -c kmonad-device-manager -n '__fish_seen_subcommand_from config' -a adopt
 complete -c kmonad-device-manager -n '__fish_seen_subcommand_from config' -a create
 complete -c kmonad-device-manager -n '__fish_seen_subcommand_from config' -a delete
+complete -c kmonad-device-manager -n '__fish_seen_subcommand_from config' -a diff
 complete -c kmonad-device-manager -n '__fish_seen_subcommand_from config' -a disable
 complete -c kmonad-device-manager -n '__fish_seen_subcommand_from config' -a enable
 complete -c kmonad-device-manager -n '__fish_seen_subcommand_from config' -a export
