@@ -59,6 +59,7 @@ complete -c kmonad-device-manager -n '__fish_seen_subcommand_from config' -a ena
 complete -c kmonad-device-manager -n '__fish_seen_subcommand_from config' -a export
 complete -c kmonad-device-manager -n '__fish_seen_subcommand_from config' -a file
 complete -c kmonad-device-manager -n '__fish_seen_subcommand_from config' -a get
+complete -c kmonad-device-manager -n '__fish_seen_subcommand_from config' -a history
 complete -c kmonad-device-manager -n '__fish_seen_subcommand_from config' -a list
 complete -c kmonad-device-manager -n '__fish_seen_subcommand_from config' -a model
 complete -c kmonad-device-manager -n '__fish_seen_subcommand_from config' -a read

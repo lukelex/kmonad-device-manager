@@ -16,6 +16,7 @@ import (
 const managedConfigurationStoreVersion = 1
 
 type managedConfiguration struct {
+	History   []revisionRecord          `json:"history,omitempty"`
 	Version   int                       `json:"version"`
 	Ownership ConfigurationOwnership    `json:"ownership"`
 	ID        string                    `json:"id"`
@@ -66,7 +67,7 @@ func (m *manager) openManagedConfigurationStore(base string) error {
 		if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".json") {
 			continue
 		}
-		data, err := readFileLimited(filepath.Join(m.managedConfigDir, entry.Name()), defaultMaxConfigBytes)
+		data, err := readFileLimited(filepath.Join(m.managedConfigDir, entry.Name()), 2*defaultMaxConfigBytes)
 		if err != nil {
 			continue
 		}

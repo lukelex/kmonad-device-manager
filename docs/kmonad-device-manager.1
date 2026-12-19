@@ -67,6 +67,8 @@ kmonad-device-manager \- supervise one KMonad process per configured keyboard
 .PP
 .B kmonad-device-manager config adopt CONFIGURATION_ID --revision REVISION [--name NAME] [--idempotency-key KEY] [--json]
 .PP
+.B kmonad-device-manager config history CONFIGURATION_ID [--json]
+.PP
 .B kmonad-device-manager operation list [--json]
 .PP
 .B kmonad-device-manager operation get OPERATION_ID [--json]
@@ -203,6 +205,9 @@ Use a named revision for config read
 .TP
 .B config adopt
 Use a named revision for config adopt
+.TP
+.B config history
+Inspect the current model and up to 32 previous committed models, newest first
 .TP
 .B operation list
 List retained operations in update order.
@@ -1182,6 +1187,21 @@ Stable retry key of 1–128 bytes.
 Returns operation including state and configuration_revision. Errors use a JSON error object on stderr.
 .EX
 kmonad-device-manager config adopt cfg_123 --revision 3 --json
+.EE
+.SS CONFIG HISTORY
+.B kmonad-device-manager config history CONFIGURATION_ID [--json]
+.PP
+Inspect the current model and up to 32 previous committed models, newest first. Activated indicates health confirmation. Lifecycle-only changes do not create models. Exit 0 on success, 1 on runtime failure, 2 for invalid arguments.
+.TP
+.B CONFIGURATION_ID
+Managed ID from config list.
+.TP
+.B --json
+Emit machine-readable JSON. Service mode emits one JSON object per log line; all one-shot commands emit one JSON document.
+.PP
+Returns the current desired revision and revisions with revision, activated and model_digest. Errors use a JSON error object on stderr.
+.EX
+kmonad-device-manager config history cfg_123 --json
 .EE
 .SS OPERATION LIST
 .B kmonad-device-manager operation list [--json]

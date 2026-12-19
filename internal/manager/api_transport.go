@@ -389,7 +389,7 @@ func serveAPIClient(serverContext context.Context, connection platform.APIConnec
 					return commandResult{result: m.managerInfo(), followUp: noFollowUp}
 				case "snapshot.get":
 					return commandResult{result: m.snapshot(), followUp: noFollowUp}
-				case "device.get", "configuration.get", "configuration.model.get":
+				case "device.get", "configuration.get", "configuration.model.get", "configuration.history":
 					return m.getResource(request.Method, request.Params)
 				case "device.list":
 					m.refreshDevices()
@@ -620,7 +620,7 @@ var apiMethods = func() map[string]apiMethod {
 	return map[string]apiMethod{
 		"manager.get": {}, "snapshot.get": {}, "events.subscribe": {}, "operation.get": {}, "operation.list": {}, "operation.cancel": {},
 		"device.get": {}, "configuration.get": {}, "device.list": {}, "configuration.list": {}, "configuration.content.get": {},
-		"configuration.model.get": {available: render}, "configuration.export": {available: render},
+		"configuration.history": {available: render}, "configuration.model.get": {available: render}, "configuration.export": {available: render},
 		"configuration.apply": {render, OperationApply}, "configuration.create": {render, OperationApply}, "configuration.update": {render, OperationApply},
 		"configuration.set_enabled": {render, OperationLifecycle}, "configuration.delete": {render, OperationLifecycle},
 		"configuration.adopt":   {func(f platform.Features) bool { return f.Adoption }, OperationAdopt},

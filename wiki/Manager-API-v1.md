@@ -240,6 +240,7 @@ initial `state_revision`. Any other first request receives
 | `operation.cancel` | no | Pass `operation_id` to cancel an active identify or probe and return `operation`. | none |
 | `device.get` | no | Pass `device_id` to return `device` or `not_found`. | none |
 | `configuration.model.get` | no | Pass managed `configuration_id` for `configuration_id`, `revision` and editable `model`. Changed artifacts return `configuration_changed`. | rendering |
+| `configuration.history` | no | Pass managed `configuration_id` to read desired `revision` and `revisions` (current and up to 32 prior committed models, newest first, with `revision`, `activated` and SHA-256 `model_digest`). | rendering |
 | `configuration.get` | no | Pass `configuration_id` to return `configuration` or `not_found`. | none |
 | `operation.get` | no | Read a validation, apply, rollback, identify, or probe operation. | none |
 | `events.subscribe` | no | Subscribe to ordered state-transition events. | `event_stream` |

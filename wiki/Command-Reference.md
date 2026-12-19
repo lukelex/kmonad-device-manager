@@ -47,6 +47,7 @@ it occurs. Errors requested as JSON are objects with `error.code` and
 | [config delete](#config-delete) | `kmonad-device-manager config delete CONFIGURATION_ID --revision REVISION [--idempotency-key KEY] [--json]` | Use a named revision for config delete |
 | [config read](#config-read) | `kmonad-device-manager config read CONFIGURATION_ID --revision REVISION [--json]` | Use a named revision for config read |
 | [config adopt](#config-adopt) | `kmonad-device-manager config adopt CONFIGURATION_ID --revision REVISION [--name NAME] [--idempotency-key KEY] [--json]` | Use a named revision for config adopt |
+| [config history](#config-history) | `kmonad-device-manager config history CONFIGURATION_ID [--json]` | Inspect the current model and up to 32 previous committed models, newest first |
 | [operation list](#operation-list) | `kmonad-device-manager operation list [--json]` | List retained operations in update order. |
 | [operation get](#operation-get) | `kmonad-device-manager operation get OPERATION_ID [--json]` | Inspect a retained operation. |
 | [operation cancel](#operation-cancel) | `kmonad-device-manager operation cancel OPERATION_ID [--json]` | Cancel an active identification or input probe |
@@ -925,6 +926,21 @@ Returns operation including state and configuration_revision. Errors use a JSON 
 
 ```sh
 kmonad-device-manager config adopt cfg_123 --revision 3 --json
+```
+
+## Config history
+
+`kmonad-device-manager config history CONFIGURATION_ID [--json]`
+
+Inspect the current model and up to 32 previous committed models, newest first. Activated indicates health confirmation. Lifecycle-only changes do not create models. Exit 0 on success, 1 on runtime failure, 2 for invalid arguments.
+
+- `CONFIGURATION_ID`: Managed ID from config list.
+- `--json`: Emit machine-readable JSON. Service mode emits one JSON object per log line; all one-shot commands emit one JSON document.
+
+Returns the current desired revision and revisions with revision, activated and model_digest. Errors use a JSON error object on stderr.
+
+```sh
+kmonad-device-manager config history cfg_123 --json
 ```
 
 ## Operation list

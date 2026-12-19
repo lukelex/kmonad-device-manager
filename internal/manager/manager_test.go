@@ -1277,6 +1277,10 @@ func TestRemainingCLIManagerCommandsReachTheManagerAPI(t *testing.T) {
 	if err := json.Unmarshal(runJSON("config", "update", created.Operation.Resource.ID, strconv.FormatUint(created.Operation.ConfigurationRevision, 10), modelTwo, "--idempotency-key", "cli-update-1"), &replayed); err != nil || replayed.Operation.ID != updated.Operation.ID {
 		t.Fatalf("config update retry did not replay the original operation: %#v, %v", replayed, err)
 	}
+	var history revisionHistory
+	if err := json.Unmarshal(runJSON("config", "history", created.Operation.Resource.ID), &history); err != nil || len(history.Revisions) != 2 || history.Revisions[1].Revision != 1 || !history.Revisions[1].Activated {
+		t.Fatalf("history: %+v %v", history, err)
+	}
 	var disabled struct {
 		Operation Operation `json:"operation"`
 	}

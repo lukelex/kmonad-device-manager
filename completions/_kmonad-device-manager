@@ -12,7 +12,7 @@ case "$words[2]" in
   inputscan) candidates=(--help --json --timeout cancel get probe status) ;;
   validate) candidates=(- --help --json file model) ;;
   apply) candidates=(- --help --id --idempotency-key --json --name --revision) ;;
-  config) candidates=(- --help --idempotency-key --json --name --revision adopt create delete diff disable enable export file get list model read update validate) ;;
+  config) candidates=(- --help --idempotency-key --json --name --revision adopt create delete diff disable enable export file get history list model read update validate) ;;
   --completion) candidates=(--completion --help --json bash fish zsh) ;;
   --version) candidates=(--help --json --version) ;;
   --help) candidates=(--help --json) ;;

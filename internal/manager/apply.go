@@ -214,6 +214,15 @@ func (m *manager) finishManagedApply(ctx context.Context, preparation managedApp
 	if current = m.checkCandidateInputForClaims(content, allowedClaims...); current.Outcome != ValidationValid {
 		return m.finishApplyValidation(operation, current)
 	}
+	if previous := preparation.previous; previous != nil {
+		current, ok := m.managedConfigs[previous.ID]
+		if !ok || current.Revision != previous.Revision || !m.managedConfigurationIntact(current) {
+			return m.finishApplyValidation(operation, validationBlocked(ReasonConfigurationChanged, "configuration changed during validation", "Refresh the inventory and retry.", nil))
+		}
+		if err := m.archiveModel(current, &preparation.configuration); err != nil {
+			return m.finishApplyValidation(operation, validationBlocked(ReasonDependencyUnavailable, "cannot archive previous model", "Check manager storage.", nil))
+		}
+	}
 	if err := m.storeManagedConfiguration(preparation.configuration, content); err != nil {
 		return m.finishApplyValidation(operation, validationBlocked(ReasonDependencyUnavailable, "cannot persist the managed configuration", "Check manager state-directory access, then retry.", nil))
 	}

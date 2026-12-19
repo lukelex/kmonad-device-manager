@@ -12,7 +12,7 @@ _kmonad_device_manager() {
     inputscan) words="--help --json --timeout cancel get probe status" ;;
     validate) words="- --help --json file model" ;;
     apply) words="- --help --id --idempotency-key --json --name --revision" ;;
-    config) words="- --help --idempotency-key --json --name --revision adopt create delete diff disable enable export file get list model read update validate" ;;
+    config) words="- --help --idempotency-key --json --name --revision adopt create delete diff disable enable export file get history list model read update validate" ;;
     --completion) words="--completion --help --json bash fish zsh" ;;
     --version) words="--help --json --version" ;;
     --help) words="--help --json" ;;

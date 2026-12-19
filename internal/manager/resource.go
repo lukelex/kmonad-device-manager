@@ -28,10 +28,14 @@ func (m *manager) getResource(method string, raw json.RawMessage) commandResult 
 		}
 	} else {
 		id := params.ConfigurationID
-		if method == "configuration.model.get" {
+		if method == "configuration.model.get" || method == "configuration.history" {
 			c, ok := m.managedConfigs[id]
 			if !ok {
 				return commandResult{err: &apiError{Code: "not_found", Message: "managed configuration does not exist"}}
+			}
+			if method == "configuration.history" {
+				current, _ := revisionOf(c)
+				return commandResult{result: revisionHistory{c.Revision, append([]revisionRecord{current}, c.History...)}, followUp: noFollowUp}
 			}
 			if !m.managedConfigurationIntact(c) {
 				return commandResult{err: &apiError{Code: "configuration_changed", Message: "stored mapping is no longer intact"}}

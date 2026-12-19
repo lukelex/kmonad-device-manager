@@ -497,6 +497,9 @@ func runConfig(arguments []string, jsonOutput, applyAlias bool, key ...string) i
 		writeCLIError(os.Stderr, jsonOutput, "invalid_arguments", "config requires list, create, update, enable, disable, delete, or adopt")
 		return 2
 	}
+	if arguments[0] == "history" {
+		return historyCLI(arguments, jsonOutput)
+	}
 	if arguments[0] == "diff" {
 		return diffCLI(arguments, jsonOutput)
 	}

@@ -6,6 +6,8 @@ All notable changes to KMonad Device Manager are documented here.
 
 ### Added
 
+- `config history` and `configuration.history` report committed model revisions and health confirmations. History begins with the first update after upgrade.
+
 - `config diff ID MODEL_FILE` compares editable model fields without mutation.
 
 - Retrieve an editable model with `config model ID` or `configuration.model.get`.
