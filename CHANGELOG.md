@@ -31,6 +31,8 @@ All notable changes to KMonad Device Manager are documented here.
 
 ### Fixed
 
+- `configuration.set_enabled` rejects missing or null `enabled` instead of disabling the mapping.
+
 - A rejected serial edit no longer blocks another keyboard's crash recovery
   or reconnect. Desktop claim checks respect the configuration count limit.
 - Serial lab builds reject zero vendor or product IDs in external selectors,

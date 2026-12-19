@@ -336,15 +336,23 @@ func serveAPIClient(serverContext context.Context, connection platform.APIConnec
 				return
 			}
 			if request.Method == "configuration.set_enabled" || request.Method == "configuration.delete" {
+				var enable configurationSetEnabledParams
+				if request.Method == "configuration.set_enabled" {
+					wire := struct {
+						*configurationSetEnabledParams
+						Enabled *bool `json:"enabled"`
+					}{configurationSetEnabledParams: &enable}
+					if err := json.Unmarshal(request.Params, &wire); err != nil || wire.Enabled == nil {
+						_ = writer.error(request.ID, apiError{Code: "invalid_request", Message: "configuration.set_enabled requires a boolean enabled"})
+						return
+					}
+					enable.Enabled = *wire.Enabled
+				}
 				result := runIdempotentMutation(requestContext, owner, request, func(mutationContext context.Context, operationID string) commandResult {
 					return owner.submitCommand(mutationContext, func(commandContext context.Context, m *manager) commandResult {
 						if request.Method == "configuration.set_enabled" {
-							var params configurationSetEnabledParams
-							if err := json.Unmarshal(request.Params, &params); err != nil {
-								return commandResult{err: &apiError{Code: "invalid_request", Message: "invalid configuration.set_enabled parameters"}}
-							}
-							params.operationID = operationID
-							return m.setManagedConfigurationEnabled(commandContext, params)
+							enable.operationID = operationID
+							return m.setManagedConfigurationEnabled(commandContext, enable)
 						}
 						var params configurationDeleteParams
 						if err := json.Unmarshal(request.Params, &params); err != nil {

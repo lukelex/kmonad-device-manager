@@ -545,6 +545,12 @@ func TestAPIConfigurationApplyPersistsAndReportsCompletion(t *testing.T) {
 	if replay := operationFromResult(t, readAPIResponse(t, reader)); replay.ID != operation.ID || server.owner.starts.Load() != starts {
 		t.Fatalf("apply retry caused another process transition: %#v", replay)
 	}
+	for _, field := range []string{"", `,"enabled":null`, `,"enabled":"false"`} {
+		writeAPIRequest(t, connection, `{"type":"request","id":"invalid","method":"configuration.set_enabled","idempotency_key":"test-disable","params":{"configuration_id":"`+operation.Resource.ID+`","expected_revision":`+strconv.FormatUint(operation.ConfigurationRevision, 10)+field+`}}`)
+		if reply := readAPIResponse(t, reader); reply.Error == nil || reply.Error.Code != "invalid_request" {
+			t.Fatalf("accepted invalid enabled field %q: %#v", field, reply)
+		}
+	}
 	writeAPIRequest(t, connection, `{"type":"request","id":"disable","method":"configuration.set_enabled","idempotency_key":"test-disable","params":{"configuration_id":"`+operation.Resource.ID+`","expected_revision":`+strconv.FormatUint(operation.ConfigurationRevision, 10)+`,"enabled":false}}`)
 	disabled := operationFromResult(t, readAPIResponse(t, reader))
 	if disabled.Kind != OperationLifecycle || disabled.ConfigurationRevision != operation.ConfigurationRevision+1 {
