@@ -20,11 +20,7 @@ const (
 )
 
 func isIdempotentMutationMethod(method string) bool {
-	switch method {
-	case "configuration.apply", "configuration.create", "configuration.update", "configuration.adopt", "configuration.set_enabled", "configuration.delete":
-		return true
-	}
-	return false
+	return apiMethods[method].mutation != ""
 }
 
 // Records contain public operations and hashes only, never caller paths,
@@ -180,13 +176,8 @@ func (m *manager) admitIdempotentMutation(key, fingerprint string, method ...str
 	}
 	now := time.Now()
 	kind := OperationApply
-	if len(method) != 0 {
-		switch method[0] {
-		case "configuration.adopt":
-			kind = OperationAdopt
-		case "configuration.set_enabled", "configuration.delete":
-			kind = OperationLifecycle
-		}
+	if len(method) != 0 && isIdempotentMutationMethod(method[0]) {
+		kind = apiMethods[method[0]].mutation
 	}
 	record := idempotencyRecord{Fingerprint: fingerprint, Operation: Operation{
 		ID: id, Kind: kind, State: OperationRunning, StartedAt: now, UpdatedAt: now,

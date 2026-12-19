@@ -275,7 +275,7 @@ func serveAPIClient(serverContext context.Context, connection platform.APIConnec
 				_ = writer.result(request.ID, result.result)
 				return
 			}
-			if request.Method == "configuration.apply" || request.Method == "configuration.create" || request.Method == "configuration.update" {
+			if apiMethods[request.Method].mutation == OperationApply {
 				params, apiErr := parseConfigurationApplyParams(request.Method, request.Params)
 				if apiErr != nil {
 					_ = writer.error(request.ID, *apiErr)
@@ -336,7 +336,7 @@ func serveAPIClient(serverContext context.Context, connection platform.APIConnec
 				go forwardEventSubscription(clientContext, owner, &writer, subscription)
 				return
 			}
-			if request.Method == "configuration.set_enabled" || request.Method == "configuration.delete" {
+			if apiMethods[request.Method].mutation == OperationLifecycle {
 				var enable configurationSetEnabledParams
 				if request.Method == "configuration.set_enabled" {
 					wire := struct {
@@ -583,23 +583,33 @@ func handleSessionHello(request apiRequest, writer *apiResponseWriter, serverID,
 	return &apiError{Code: "unsupported_version", Message: "no supported API version was offered"}
 }
 
-func apiMethodSupport(method string, features platform.Features) (known, shared bool) {
-	switch method {
-	case "validation.preview":
-		return true, features.Validation
-	case "configuration.apply", "configuration.create", "configuration.update", "configuration.set_enabled", "configuration.delete", "configuration.export":
-		return true, features.Rendering
-	case "configuration.adopt":
-		return true, features.Adoption
-	case "device.identify.start", "device.identify.cancel":
-		return true, features.Identification
-	case "device.inputscan.get", "device.inputscan.probe", "device.inputscan.cancel":
-		return true, features.InputScan
-	case "manager.get", "snapshot.get", "device.list", "configuration.list", "configuration.content.get", "events.subscribe", "operation.get":
-		return true, true
-	default:
-		return false, false
+// A non-empty mutation kind requires a durable idempotency key. Feature
+// predicates apply only to shared capture backends.
+type apiMethod struct {
+	available func(platform.Features) bool
+	mutation  OperationKind
+}
+
+var apiMethods = func() map[string]apiMethod {
+	render := func(f platform.Features) bool { return f.Rendering }
+	identify := func(f platform.Features) bool { return f.Identification }
+	scan := func(f platform.Features) bool { return f.InputScan }
+	return map[string]apiMethod{
+		"manager.get": {}, "snapshot.get": {}, "events.subscribe": {}, "operation.get": {},
+		"device.list": {}, "configuration.list": {}, "configuration.content.get": {},
+		"configuration.export": {available: render},
+		"configuration.apply":  {render, OperationApply}, "configuration.create": {render, OperationApply}, "configuration.update": {render, OperationApply},
+		"configuration.set_enabled": {render, OperationLifecycle}, "configuration.delete": {render, OperationLifecycle},
+		"configuration.adopt":   {func(f platform.Features) bool { return f.Adoption }, OperationAdopt},
+		"validation.preview":    {available: func(f platform.Features) bool { return f.Validation }},
+		"device.identify.start": {available: identify}, "device.identify.cancel": {available: identify},
+		"device.inputscan.get": {available: scan}, "device.inputscan.probe": {available: scan}, "device.inputscan.cancel": {available: scan},
 	}
+}()
+
+func apiMethodSupport(method string, features platform.Features) (known, shared bool) {
+	entry, known := apiMethods[method]
+	return known, known && (entry.available == nil || entry.available(features))
 }
 
 func writeAPIResult(writer *apiResponseWriter, id string, result any) *apiError {
