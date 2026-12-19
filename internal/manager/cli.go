@@ -342,33 +342,19 @@ func parseCLIInvocation(arguments []string) (cliInvocation, error) {
 	return invocation, nil
 }
 
+func commandUsage(commands []cliCommandHelp) []string {
+	usage := make([]string, len(commands))
+	for i, c := range commands {
+		usage[i] = c.Invocation
+	}
+	return usage
+}
+
 func helpDocument() cliHelpDocument {
 	return cliHelpDocument{
-		Program: "kmonad-device-manager",
-		Summary: "Supervise one KMonad process per connected configured keyboard.",
-		Usage: []string{
-			"kmonad-device-manager [--json]",
-			"kmonad-device-manager --doctor [--json]",
-			"kmonad-device-manager --status [--json]",
-			"kmonad-device-manager ps [--json]",
-			"kmonad-device-manager devices [--tree] [--json]",
-			"kmonad-device-manager manager get [--json]",
-			"kmonad-device-manager snapshot [--json]",
-			"kmonad-device-manager events subscribe [--after EVENT_ID --server SERVER_ID] [--json]",
-			"kmonad-device-manager identify start DEVICE_ID [--timeout SECONDS] [--json]",
-			"kmonad-device-manager identify status OPERATION_ID [--json]",
-			"kmonad-device-manager identify cancel OPERATION_ID [--json]",
-			"kmonad-device-manager inputscan get DEVICE_ID [--json]",
-			"kmonad-device-manager inputscan probe DEVICE_ID TOKEN [--timeout SECONDS] [--json]",
-			"kmonad-device-manager inputscan status OPERATION_ID [--json]",
-			"kmonad-device-manager inputscan cancel OPERATION_ID [--json]",
-			"kmonad-device-manager validate { model MODEL_FILE | file KBD_FILE } [--json]",
-			"kmonad-device-manager apply MODEL_FILE [--name NAME] [--id CONFIGURATION_ID --revision REVISION] [--idempotency-key KEY] [--json]",
-			"kmonad-device-manager config { list | read EXTERNAL_CONFIGURATION_ID CONTENT_REVISION | export CONFIGURATION_ID manager_rendered_kbd | create MODEL_FILE --name NAME | update CONFIGURATION_ID REVISION MODEL_FILE [--name NAME] | enable CONFIGURATION_ID REVISION | disable CONFIGURATION_ID REVISION | delete CONFIGURATION_ID REVISION | adopt EXTERNAL_CONFIGURATION_ID CONTENT_REVISION [--name NAME] } [--idempotency-key KEY] [--json]",
-			"kmonad-device-manager --completion SHELL [--json]",
-			"kmonad-device-manager --version [--json]",
-			"kmonad-device-manager {-h|--help} [--json]",
-		},
+		Program:  "kmonad-device-manager",
+		Summary:  "Supervise one KMonad process per connected configured keyboard.",
+		Usage:    commandUsage(commandHelp),
 		Commands: commandHelp,
 		ExitStatus: []cliOptionHelp{
 			{Syntax: "0", Description: "The command succeeded; for doctor, no required check failed."},
@@ -382,7 +368,10 @@ func helpDocument() cliHelpDocument {
 }
 
 func writeHelp(writer io.Writer, jsonOutput bool) error {
-	document := helpDocument()
+	return renderHelp(writer, jsonOutput, helpDocument())
+}
+
+func renderHelp(writer io.Writer, jsonOutput bool, document cliHelpDocument) error {
 	if jsonOutput {
 		encoder := json.NewEncoder(writer)
 		encoder.SetIndent("", "  ")
