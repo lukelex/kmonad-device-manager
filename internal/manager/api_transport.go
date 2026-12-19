@@ -63,9 +63,22 @@ type apiRequest struct {
 	IdempotencyKey string          `json:"idempotency_key,omitempty"`
 }
 
+type revisionConflict struct {
+	Expected uint64 `json:"expected_revision"`
+	Current  uint64 `json:"current_revision"`
+}
+
+func staleRevision(id string, expected, current uint64) *apiError {
+	return &apiError{Code: "stale_revision", Message: "configuration changed; refresh the inventory", Resource: &ResourceRef{Kind: ResourceConfiguration, ID: id}, Details: &revisionConflict{expected, current}, Remediation: "Inspect the latest revision before submitting a new request with a fresh key."}
+}
+
 type apiError struct {
-	Code    string `json:"code"`
-	Message string `json:"message"`
+	Retryable   bool              `json:"retryable"`
+	Remediation string            `json:"remediation,omitempty"`
+	Resource    *ResourceRef      `json:"resource,omitempty"`
+	Details     *revisionConflict `json:"details,omitempty"`
+	Code        string            `json:"code"`
+	Message     string            `json:"message"`
 }
 
 type apiResponse struct {
@@ -624,6 +637,13 @@ func (writer *apiResponseWriter) result(id string, result any) error {
 }
 
 func (writer *apiResponseWriter) error(id string, apiErr apiError) error {
+	switch apiErr.Code {
+	case "temporary_unavailable", "resource_exhausted", "deadline_exceeded":
+		apiErr.Retryable = true
+		apiErr.Remediation = "Check manager status before retrying. Reuse the same key for a durable mutation."
+	case "not_found":
+		apiErr.Remediation = "Refresh the inventory and check the resource ID."
+	}
 	return writer.write(apiResponse{Type: "response", ID: id, Error: &apiErr})
 }
 

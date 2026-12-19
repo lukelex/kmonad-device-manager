@@ -57,7 +57,7 @@ func (m *manager) prepareManagedApply(ctx context.Context, params configurationA
 	} else if params.ExpectedRevision == nil {
 		return commandResult{err: &apiError{Code: "invalid_request", Message: "expected_revision is required when updating a configuration"}}
 	} else if *params.ExpectedRevision != configuration.Revision {
-		return commandResult{err: &apiError{Code: "stale_revision", Message: "managed configuration changed; refresh it before applying"}}
+		return commandResult{err: staleRevision(configuration.ID, *params.ExpectedRevision, configuration.Revision)}
 	}
 	if exists {
 		prior := configuration

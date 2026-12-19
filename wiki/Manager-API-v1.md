@@ -941,6 +941,8 @@ surfaces rather than parse human-readable logs to derive state.
 
 ## Error codes
 
+Errors include `retryable` and may supply `remediation`. A `stale_revision` error identifies the `resource` and reports `details.expected_revision` and `details.current_revision`. Reinspect the content before changing a precondition. Never automatically replay an unkeyed mutation.
+
 | Code | Meaning |
 |---|---|
 | `invalid_request` | Message, method, ID, or parameters are malformed. |

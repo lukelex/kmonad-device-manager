@@ -120,7 +120,7 @@ func (m *manager) currentManagedConfiguration(id string, expectedRevision uint64
 		return managedConfiguration{}, commandResult{err: &apiError{Code: "invalid_request", Message: "expected_revision is required"}}
 	}
 	if configuration.Revision != expectedRevision {
-		return managedConfiguration{}, commandResult{err: &apiError{Code: "stale_revision", Message: "managed configuration changed; refresh it before retrying"}}
+		return managedConfiguration{}, commandResult{err: staleRevision(id, expectedRevision, configuration.Revision)}
 	}
 	return configuration, commandResult{}
 }

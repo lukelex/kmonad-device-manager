@@ -25,7 +25,7 @@ func (m *manager) prepareExternalAdoption(ctx context.Context, params configurat
 		return commandResult{err: &apiError{Code: "not_found", Message: "external configuration does not exist"}}
 	}
 	if external.ContentRevision != params.ExpectedRevision {
-		return commandResult{err: &apiError{Code: "stale_revision", Message: "external configuration content changed; refresh the inventory before adoption"}}
+		return commandResult{err: staleRevision(external.ID, params.ExpectedRevision, external.ContentRevision)}
 	}
 	if external.AdoptedBy != "" {
 		return commandResult{err: &apiError{Code: "conflict", Message: "external configuration is already represented by a managed configuration"}}

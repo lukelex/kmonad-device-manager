@@ -6,6 +6,8 @@ All notable changes to KMonad Device Manager are documented here.
 
 ### Added
 
+- API and CLI JSON failures expose retry guidance and revision conflict details.
+
 - `config` accepts `--revision REVISION` after the ID (after the model file for update).
 
 - Read candidate models and KMonad text from bounded standard input with `-`.
