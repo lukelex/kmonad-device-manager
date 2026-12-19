@@ -15,3 +15,16 @@ func TestFocusedHelp(t *testing.T) {
 		t.Fatal(output)
 	}
 }
+func TestResourceCatalog(t *testing.T) {
+	for _, a := range resourceAliases {
+		found := false
+		for _, c := range commandHelp {
+			if c.Name == a.name && len(c.Examples) > 0 {
+				found = true
+			}
+		}
+		if !found {
+			t.Errorf("missing examples for %s", a.name)
+		}
+	}
+}

@@ -66,3 +66,52 @@ func usageFailure(jsonOutput bool, message string) int {
 	writeCLIError(os.Stderr, jsonOutput, "invalid_arguments", message)
 	return 2
 }
+
+// Aliases share parsers, so both spellings enforce identical validation and
+// platform checks. Only literal command words are expanded.
+var resourceAliases = []struct{ name, target string }{
+	{"doctor", "--doctor"}, {"status", "--status"}, {"version", "--version"}, {"completion", "--completion"},
+	{"device list", "devices"}, {"device identify", "identify start"}, {"device scan", "inputscan get"}, {"device probe", "inputscan probe"}, {"config validate", "validate"},
+}
+
+func expandResource(args []string) []string {
+	for _, alias := range resourceAliases {
+		n := len(strings.Fields(alias.name))
+		if len(args) >= n && strings.Join(args[:n], " ") == alias.name {
+			return append(strings.Fields(alias.target), args[n:]...)
+		}
+	}
+	return args
+}
+func init() {
+	for _, alias := range resourceAliases {
+		target := strings.Fields(alias.target)
+		for _, c := range commandHelp {
+			if c.Name != strings.TrimPrefix(target[0], "--") {
+				continue
+			}
+			old := "kmonad-device-manager " + alias.target
+			replacement := "kmonad-device-manager " + alias.name
+			if len(target) == 2 {
+				actions := strings.Split(strings.Split(c.Invocation, "{ ")[1], " }")[0]
+				for _, part := range strings.Split(actions, " | ") {
+					if strings.HasPrefix(part, target[1]+" ") {
+						c.Invocation = old + strings.TrimPrefix(part, target[1]) + " [--json]"
+					}
+				}
+			}
+			c.Invocation = strings.Replace(c.Invocation, old, replacement, 1)
+			c.Name = alias.name
+			c.Generated = true
+			examples := []string{}
+			for _, e := range c.Examples {
+				if strings.HasPrefix(e, old) {
+					examples = append(examples, strings.Replace(e, old, replacement, 1))
+				}
+			}
+			c.Examples = examples
+			commandHelp = append(commandHelp, c)
+			break
+		}
+	}
+}

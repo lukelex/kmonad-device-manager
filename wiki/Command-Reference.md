@@ -32,6 +32,15 @@ it occurs. Errors requested as JSON are objects with `error.code` and
 | [version](#version) | `kmonad-device-manager --version [--json]` | Show the installed manager version. |
 | [help](#help) | `kmonad-device-manager {-h\|--help} [--json]` | Show the complete command index and option reference. |
 | [contextual help](#contextual-help) | `kmonad-device-manager help COMMAND [ACTION] [--json]` | Show focused help |
+| [doctor](#doctor) | `kmonad-device-manager doctor [--json]` | Check whether the system is ready to run configured keyboards. |
+| [status](#status) | `kmonad-device-manager status [--json]` | Show the authoritative runtime snapshot published by the manager. |
+| [version](#version) | `kmonad-device-manager version [--json]` | Show the installed manager version. |
+| [completion](#completion) | `kmonad-device-manager completion SHELL [--json]` | Print an embedded shell-completion definition. |
+| [device list](#device-list) | `kmonad-device-manager device list [--tree] [--json]` | List known physical keyboard interfaces. |
+| [device identify](#device-identify) | `kmonad-device-manager device identify DEVICE_ID [--timeout SECONDS] [--json]` | Run, inspect, or cancel a keyboard keypress identification session. |
+| [device scan](#device-scan) | `kmonad-device-manager device scan DEVICE_ID [--json]` | Scan a device's key capabilities or probe one named key. |
+| [device probe](#device-probe) | `kmonad-device-manager device probe DEVICE_ID TOKEN [--timeout SECONDS] [--json]` | Scan a device's key capabilities or probe one named key. |
+| [config validate](#config-validate) | `kmonad-device-manager config validate { model MODEL_FILE \| file KBD_FILE } [--json]` | Preview a manager-owned model or KMonad candidate without applying it. |
 
 ## Global output option
 
@@ -649,6 +658,153 @@ Returns the matching command metadata and exit statuses. Errors use a JSON error
 
 ```sh
 kmonad-device-manager help config update --json
+```
+
+## Doctor
+
+`kmonad-device-manager doctor [--json]`
+
+Check the active backend, KMonad availability, manager settings, Linux input/uinput permissions and groups where applicable, configuration security, configured device availability, KMonad dry-run parsing, and user-service state. Unsupported platform backends produce a platform_unsupported diagnostic that identifies the detected platform and backend. Disconnected configured keyboards are waiting conditions; required setup failures produce a nonzero exit status.
+
+- `--json`: Emit machine-readable JSON. Service mode emits one JSON object per log line; all one-shot commands emit one JSON document.
+
+Returns command, config_dir, healthy, failures, waiting, and checks. Every check is a Diagnostic with stable ID, severity, reason_code, summary, remediation, and an optional affected resource.
+
+```sh
+kmonad-device-manager doctor
+kmonad-device-manager doctor --json
+```
+
+## Status
+
+`kmonad-device-manager status [--json]`
+
+Verify that the status file belongs to the currently running manager, then report every known configuration with connection, health, process, retry, and failure details. Exit status 3 means the manager is not running.
+
+- `--json`: Emit machine-readable JSON. Service mode emits one JSON object per log line; all one-shot commands emit one JSON document.
+
+Returns the complete status document, including manager identity, update time, configuration directory, and configuration records. Errors are emitted as JSON error objects on standard error.
+
+```sh
+kmonad-device-manager status
+kmonad-device-manager status --json
+```
+
+## Version
+
+`kmonad-device-manager version [--json]`
+
+Print the version injected at build time. Development builds that did not receive a release version report dev.
+
+- `--json`: Emit machine-readable JSON. Service mode emits one JSON object per log line; all one-shot commands emit one JSON document.
+
+Returns program and version fields.
+
+```sh
+kmonad-device-manager version
+kmonad-device-manager version --json
+```
+
+## Completion
+
+`kmonad-device-manager completion SHELL [--json]`
+
+Return the completion definition embedded in this exact executable, allowing completions to match the installed version without locating repository files.
+
+- `SHELL`: Required completion target: bash, zsh, or fish.
+- `--json`: Emit machine-readable JSON. Service mode emits one JSON object per log line; all one-shot commands emit one JSON document.
+
+Returns shell and completion fields. The completion field contains the full definition as a JSON string.
+
+```sh
+kmonad-device-manager completion fish --json
+```
+
+## Device list
+
+`kmonad-device-manager device list [--tree] [--json]`
+
+List keyboard interfaces without a running service. Linux includes known disconnected devices. On macOS and Windows, experimental read-only inventory lists present interfaces only. Connected means observable, not individually mappable. IDs may change after reconnect. --tree lists standalone keyboards when USB ancestry is unknown. Device IDs are opaque; platform paths are never displayed. Exit 0 on success, 1 on discovery or output failure, 2 on invalid usage or unsupported platform.
+
+- `--tree`: Show present keyboards grouped by physical USB parent, including USB interfaces with no keyboard input. Inputs without a known USB parent stand alone.
+- `--json`: Emit machine-readable JSON. Service mode emits one JSON object per log line; all one-shot commands emit one JSON document.
+
+Returns a devices array. Each device contains an opaque ID, display name, vendor, product, serial when available, availability, identity stability, configuration claim data, and a stable reason code. With --tree, returns parents with nested interfaces and keyboard IDs. Use the leaf keyboard ID for observation or Linux mapping.
+
+```sh
+kmonad-device-manager device list
+kmonad-device-manager device list --json
+kmonad-device-manager device list --tree --json
+```
+
+## Device identify
+
+`kmonad-device-manager device identify DEVICE_ID [--timeout SECONDS] [--json]`
+
+Ask the running manager to wait for a keypress from one connected opaque device ID. Identification pauses the selected per-device mapping or the entire shared mapping, even if it targets another product. It restores the mapping after success, timeout, cancellation, or hotplug. Only one identification session may run at a time.
+
+- `DEVICE_ID`: Opaque ID returned by devices; required by start.
+- `OPERATION_ID`: Opaque ID returned by start; required by status and cancel.
+- `--json`: Emit machine-readable JSON. Service mode emits one JSON object per log line; all one-shot commands emit one JSON document.
+- `--timeout SECONDS`: Start only. Wait from 1 through 30 seconds; the default is 15 seconds.
+
+Returns an operation object with opaque ID, state, target device resource, timestamps, reason_code, and reason. Errors are JSON objects on standard error.
+
+```sh
+kmonad-device-manager device identify dev_0123 --timeout 10
+```
+
+## Device scan
+
+`kmonad-device-manager device scan DEVICE_ID [--json]`
+
+Read the versioned token set a connected keyboard's input node can emit (device.inputscan.get) or probe one named kmonad-v1 token by waiting for its keypress (probe). Scans are facts only: they never infer a layout, product, or geometry and never change a mapping. Scans need a readable HID descriptor on macOS and Windows. A probe pauses the selected per-device mapping or the entire shared mapping, even if it targets another product. It restores the mapping after success, timeout, cancellation, or hotplug. Only one probe session may run at a time.
+
+- `DEVICE_ID`: Opaque ID returned by devices; required by get and probe.
+- `TOKEN`: kmonad-v1 token to probe, for example 102nd; required by probe.
+- `OPERATION_ID`: Opaque ID returned by probe; required by status and cancel.
+- `--json`: Emit machine-readable JSON. Service mode emits one JSON object per log line; all one-shot commands emit one JSON document.
+- `--timeout SECONDS`: Probe only. Wait from 1 through 30 seconds; the default is 15 seconds.
+
+get returns an input scan object with opaque device ID, token namespace, sorted key token set, unmapped count, evidence generation, deterministic digest, and observed timestamp. probe, status, and cancel return an operation object like identify. Errors are JSON objects on standard error.
+
+```sh
+kmonad-device-manager device scan dev_0123 --json
+```
+
+## Device probe
+
+`kmonad-device-manager device probe DEVICE_ID TOKEN [--timeout SECONDS] [--json]`
+
+Read the versioned token set a connected keyboard's input node can emit (device.inputscan.get) or probe one named kmonad-v1 token by waiting for its keypress (probe). Scans are facts only: they never infer a layout, product, or geometry and never change a mapping. Scans need a readable HID descriptor on macOS and Windows. A probe pauses the selected per-device mapping or the entire shared mapping, even if it targets another product. It restores the mapping after success, timeout, cancellation, or hotplug. Only one probe session may run at a time.
+
+- `DEVICE_ID`: Opaque ID returned by devices; required by get and probe.
+- `TOKEN`: kmonad-v1 token to probe, for example 102nd; required by probe.
+- `OPERATION_ID`: Opaque ID returned by probe; required by status and cancel.
+- `--json`: Emit machine-readable JSON. Service mode emits one JSON object per log line; all one-shot commands emit one JSON document.
+- `--timeout SECONDS`: Probe only. Wait from 1 through 30 seconds; the default is 15 seconds.
+
+get returns an input scan object with opaque device ID, token namespace, sorted key token set, unmapped count, evidence generation, deterministic digest, and observed timestamp. probe, status, and cancel return an operation object like identify. Errors are JSON objects on standard error.
+
+```sh
+kmonad-device-manager device probe dev_0123 102nd --timeout 10
+```
+
+## Config validate
+
+`kmonad-device-manager config validate { model MODEL_FILE | file KBD_FILE } [--json]`
+
+Exit 0 on success, 1 on blocked or rejected validation, unsuccessful mutation (including rollback), or runtime error, and 2 on invalid arguments. Completed results remain on stdout. On macOS and Windows, device_id must explicitly select scope:all or (macOS only) scope:product:NAME. Send one candidate to the running manager for bounded, side-effect-free validation. model reads a JSON managed configuration model with device_id and behavior only; file reads KMonad candidate text. The manager resolves the input device and platform-owned output, rejects model behavior that supplies defcfg or device/output forms, validates a private runtime snapshot with KMonad, and never writes the watched configuration directory or changes a running mapping.
+
+- `MODEL_FILE`: JSON file containing device_id and behavior; used by model.
+- `KBD_FILE`: KMonad candidate text file; used by file.
+- `--json`: Emit machine-readable JSON. Service mode emits one JSON object per log line; all one-shot commands emit one JSON document.
+
+Returns a validation object with outcome, reason_code, reason, and structured diagnostics. Errors are JSON objects on standard error.
+
+```sh
+kmonad-device-manager config validate model candidate.json --json
+kmonad-device-manager config validate file candidate.kbd
 ```
 
 ## Exit statuses

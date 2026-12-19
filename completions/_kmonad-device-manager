@@ -12,11 +12,16 @@ case "$words[2]" in
   inputscan) candidates=(--help --json --timeout cancel get probe status) ;;
   validate) candidates=(--help --json file model) ;;
   apply) candidates=(--help --id --idempotency-key --json --name --revision) ;;
-  config) candidates=(--help --idempotency-key --json --name adopt create delete disable enable export list read update) ;;
+  config) candidates=(--help --idempotency-key --json --name adopt create delete disable enable export file list model read update validate) ;;
   --completion) candidates=(--completion --help --json bash fish zsh) ;;
   --version) candidates=(--help --json --version) ;;
   --help) candidates=(--help --json) ;;
   help) candidates=(--help --json) ;;
-  *) candidates=(--completion --doctor --help --json --status --version -h apply config devices events help identify inputscan manager ps snapshot validate) ;;
+  doctor) candidates=(--help --json) ;;
+  status) candidates=(--help --json) ;;
+  version) candidates=(--help --json) ;;
+  completion) candidates=(--help --json bash fish zsh) ;;
+  device) candidates=(--help --json --timeout --tree identify list probe scan) ;;
+  *) candidates=(--completion --doctor --help --json --status --version -h apply completion config device devices doctor events help identify inputscan manager ps snapshot status validate version) ;;
 esac
 compadd -- $candidates || _files

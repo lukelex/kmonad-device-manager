@@ -12,12 +12,17 @@ _kmonad_device_manager() {
     inputscan) words="--help --json --timeout cancel get probe status" ;;
     validate) words="--help --json file model" ;;
     apply) words="--help --id --idempotency-key --json --name --revision" ;;
-    config) words="--help --idempotency-key --json --name adopt create delete disable enable export list read update" ;;
+    config) words="--help --idempotency-key --json --name adopt create delete disable enable export file list model read update validate" ;;
     --completion) words="--completion --help --json bash fish zsh" ;;
     --version) words="--help --json --version" ;;
     --help) words="--help --json" ;;
     help) words="--help --json" ;;
-    *) words="--completion --doctor --help --json --status --version -h apply config devices events help identify inputscan manager ps snapshot validate" ;;
+    doctor) words="--help --json" ;;
+    status) words="--help --json" ;;
+    version) words="--help --json" ;;
+    completion) words="--help --json bash fish zsh" ;;
+    device) words="--help --json --timeout --tree identify list probe scan" ;;
+    *) words="--completion --doctor --help --json --status --version -h apply completion config device devices doctor events help identify inputscan manager ps snapshot status validate version" ;;
   esac
   COMPREPLY=( $(compgen -W "$words" -- "${COMP_WORDS[COMP_CWORD]}") )
 }
