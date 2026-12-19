@@ -94,6 +94,11 @@ complete -c kmonad-device-manager -n '__fish_seen_subcommand_from device' -a ide
 complete -c kmonad-device-manager -n '__fish_seen_subcommand_from device' -a list
 complete -c kmonad-device-manager -n '__fish_seen_subcommand_from device' -a probe
 complete -c kmonad-device-manager -n '__fish_seen_subcommand_from device' -a scan
+complete -c kmonad-device-manager -n '__fish_seen_subcommand_from operation' -l help
+complete -c kmonad-device-manager -n '__fish_seen_subcommand_from operation' -l json
+complete -c kmonad-device-manager -n '__fish_seen_subcommand_from operation' -a cancel
+complete -c kmonad-device-manager -n '__fish_seen_subcommand_from operation' -a get
+complete -c kmonad-device-manager -n '__fish_seen_subcommand_from operation' -a list
 complete -c kmonad-device-manager -n '__fish_use_subcommand' -l completion
 complete -c kmonad-device-manager -n '__fish_use_subcommand' -l doctor
 complete -c kmonad-device-manager -n '__fish_use_subcommand' -l help
@@ -112,6 +117,7 @@ complete -c kmonad-device-manager -n '__fish_use_subcommand' -a help
 complete -c kmonad-device-manager -n '__fish_use_subcommand' -a identify
 complete -c kmonad-device-manager -n '__fish_use_subcommand' -a inputscan
 complete -c kmonad-device-manager -n '__fish_use_subcommand' -a manager
+complete -c kmonad-device-manager -n '__fish_use_subcommand' -a operation
 complete -c kmonad-device-manager -n '__fish_use_subcommand' -a ps
 complete -c kmonad-device-manager -n '__fish_use_subcommand' -a snapshot
 complete -c kmonad-device-manager -n '__fish_use_subcommand' -a status

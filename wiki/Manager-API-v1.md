@@ -236,6 +236,8 @@ initial `state_revision`. Any other first request receives
 | `configuration.set_enabled` | yes | Enable or disable a managed configuration. | `managed_configurations` |
 | `configuration.delete` | yes | Delete a managed configuration and stop it. | `managed_configurations` |
 | `configuration.adopt` | yes | Explicitly adopt a representable external configuration. | `external_configuration_adoption` |
+| `operation.list` | no | Pass `{}` for retained `operations` in update order. | none |
+| `operation.cancel` | no | Pass `operation_id` to cancel an active identify or probe and return `operation`. | none |
 | `operation.get` | no | Read a validation, apply, rollback, identify, or probe operation. | none |
 | `events.subscribe` | no | Subscribe to ordered state-transition events. | `event_stream` |
 

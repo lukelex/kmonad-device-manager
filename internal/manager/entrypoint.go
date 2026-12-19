@@ -56,6 +56,8 @@ func Run(ctx context.Context, arguments []string, buildVersion string) int {
 		return managerCLI(invocation.args[1:], invocation.jsonOutput)
 	case len(invocation.args) >= 1 && invocation.args[0] == "events":
 		return eventsCLI(invocation.args[1:], invocation.jsonOutput)
+	case len(invocation.args) > 0 && invocation.args[0] == "operation":
+		return operationCLI(invocation.args[1:], invocation.jsonOutput)
 	case len(invocation.args) >= 1 && invocation.args[0] == "identify":
 		return identifyCLI(invocation.args[1:], invocation.jsonOutput)
 	case len(invocation.args) >= 1 && invocation.args[0] == "inputscan":

@@ -438,10 +438,18 @@ func serveAPIClient(serverContext context.Context, connection platform.APIConnec
 						return commandResult{err: &apiError{Code: "invalid_request", Message: "operation_id is required"}}
 					}
 					return m.cancelProbeOperation(params.OperationID)
-				case "operation.get":
+				case "operation.list":
+					return commandResult{result: map[string][]Operation{"operations": m.operationList()}, followUp: noFollowUp}
+				case "operation.get", "operation.cancel":
 					var params identifyCancelParams
 					if err := json.Unmarshal(request.Params, &params); err != nil || params.OperationID == "" {
 						return commandResult{err: &apiError{Code: "invalid_request", Message: "operation_id is required"}}
+					}
+					if request.Method == "operation.cancel" {
+						if m.operations[params.OperationID].Kind == OperationProbe {
+							return m.cancelProbeOperation(params.OperationID)
+						}
+						return m.cancelIdentificationOperation(params.OperationID)
 					}
 					result := m.identificationOperation(params.OperationID)
 					result.followUp = noFollowUp
@@ -608,7 +616,7 @@ var apiMethods = func() map[string]apiMethod {
 	identify := func(f platform.Features) bool { return f.Identification }
 	scan := func(f platform.Features) bool { return f.InputScan }
 	return map[string]apiMethod{
-		"manager.get": {}, "snapshot.get": {}, "events.subscribe": {}, "operation.get": {},
+		"manager.get": {}, "snapshot.get": {}, "events.subscribe": {}, "operation.get": {}, "operation.list": {}, "operation.cancel": {},
 		"device.list": {}, "configuration.list": {}, "configuration.content.get": {},
 		"configuration.export": {available: render},
 		"configuration.apply":  {render, OperationApply}, "configuration.create": {render, OperationApply}, "configuration.update": {render, OperationApply},

@@ -190,7 +190,7 @@ func identifyCLI(arguments []string, jsonOutput bool) int {
 		writeCLIError(os.Stderr, jsonOutput, "invalid_arguments", "identify requires start, status, or cancel")
 		return 2
 	}
-	operation, apiErr, err := requestIdentificationOperation(method, params)
+	operation, apiErr, err := requestOperation(method, params)
 	if clientFailed(jsonOutput, apiErr, err) {
 		return 1
 	}
@@ -265,7 +265,7 @@ func inputScanCLI(arguments []string, jsonOutput bool) int {
 			writeCLIError(os.Stderr, jsonOutput, "invalid_arguments", "inputscan probe requires DEVICE_ID TOKEN and an optional --timeout SECONDS")
 			return 2
 		}
-		operation, apiErr, err := requestIdentificationOperation("device.inputscan.probe", start)
+		operation, apiErr, err := requestOperation("device.inputscan.probe", start)
 		if clientFailed(jsonOutput, apiErr, err) {
 			return 1
 		}
@@ -275,7 +275,7 @@ func inputScanCLI(arguments []string, jsonOutput bool) int {
 			writeCLIError(os.Stderr, jsonOutput, "invalid_arguments", "inputscan status requires OPERATION_ID")
 			return 2
 		}
-		operation, apiErr, err := requestIdentificationOperation("operation.get", identifyCancelParams{OperationID: arguments[1]})
+		operation, apiErr, err := requestOperation("operation.get", identifyCancelParams{OperationID: arguments[1]})
 		if clientFailed(jsonOutput, apiErr, err) {
 			return 1
 		}
@@ -285,7 +285,7 @@ func inputScanCLI(arguments []string, jsonOutput bool) int {
 			writeCLIError(os.Stderr, jsonOutput, "invalid_arguments", "inputscan cancel requires OPERATION_ID")
 			return 2
 		}
-		operation, apiErr, err := requestIdentificationOperation("device.inputscan.cancel", identifyCancelParams{OperationID: arguments[1]})
+		operation, apiErr, err := requestOperation("device.inputscan.cancel", identifyCancelParams{OperationID: arguments[1]})
 		if clientFailed(jsonOutput, apiErr, err) {
 			return 1
 		}
@@ -296,7 +296,7 @@ func inputScanCLI(arguments []string, jsonOutput bool) int {
 	}
 }
 
-func requestIdentificationOperation(method string, params any, key ...string) (Operation, *apiError, error) {
+func requestOperation(method string, params any, key ...string) (Operation, *apiError, error) {
 	selected := ""
 	if len(key) != 0 {
 		selected = key[0]
@@ -577,7 +577,7 @@ func runConfig(arguments []string, jsonOutput, applyAlias bool, key ...string) i
 	if applyAlias {
 		method = "configuration.apply"
 	}
-	operation, apiErr, err := requestIdentificationOperation(method, params, key...)
+	operation, apiErr, err := requestOperation(method, params, key...)
 	if clientFailed(jsonOutput, apiErr, err) {
 		return 1
 	}

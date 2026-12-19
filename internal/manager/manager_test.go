@@ -1185,7 +1185,7 @@ func TestRemainingCLIManagerCommandsReachTheManagerAPI(t *testing.T) {
 	var identifiedStatus struct {
 		Operation Operation `json:"operation"`
 	}
-	if err := json.Unmarshal(runJSON("identify", "status", identification.Operation.ID), &identifiedStatus); err != nil || identifiedStatus.Operation.State != OperationWaiting {
+	if err := json.Unmarshal(runJSON("operation", "get", identification.Operation.ID), &identifiedStatus); err != nil || identifiedStatus.Operation.State != OperationWaiting {
 		t.Fatalf("identify status CLI did not read the waiting operation: %#v, %v", identifiedStatus, err)
 	}
 	var cancelled struct {
@@ -1213,7 +1213,7 @@ func TestRemainingCLIManagerCommandsReachTheManagerAPI(t *testing.T) {
 	var probeCancelled struct {
 		Operation Operation `json:"operation"`
 	}
-	if err := json.Unmarshal(runJSON("inputscan", "cancel", probe.Operation.ID), &probeCancelled); err != nil || probeCancelled.Operation.State != OperationCancelled {
+	if err := json.Unmarshal(runJSON("operation", "cancel", probe.Operation.ID), &probeCancelled); err != nil || probeCancelled.Operation.State != OperationCancelled {
 		t.Fatalf("inputscan cancel CLI did not cancel the operation: %#v, %v", probeCancelled, err)
 	}
 	modelOne := filepath.Join(t.TempDir(), "one.json")
