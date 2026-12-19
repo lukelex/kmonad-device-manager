@@ -452,59 +452,47 @@ func applyCLI(arguments []string, jsonOutput bool, key ...string) int {
 		writeCLIError(os.Stderr, jsonOutput, "invalid_arguments", "apply requires MODEL_FILE and --name NAME for a new configuration")
 		return 2
 	}
-	limit := loadSettings().maxConfigBytes
-	if limit <= 0 {
-		limit = defaultMaxConfigBytes
-	}
-	data, err := readCandidate(arguments[0], limit)
-	if err != nil {
-		writeCLIError(os.Stderr, jsonOutput, "candidate_unreadable", err.Error())
-		return 1
-	}
-	var model ManagedConfigurationModel
-	if err := json.Unmarshal(data, &model); err != nil {
-		writeCLIError(os.Stderr, jsonOutput, "invalid_arguments", "MODEL_FILE must contain a managed configuration JSON object")
-		return 2
-	}
-	params := configurationApplyParams{Model: model}
+	var name, id, revision string
+	seen := map[string]bool{}
+
 	for index := 1; index < len(arguments); index += 2 {
 		if index+1 >= len(arguments) {
 			writeCLIError(os.Stderr, jsonOutput, "invalid_arguments", "apply options require a value")
 			return 2
 		}
-		switch arguments[index] {
+		option, value := arguments[index], arguments[index+1]
+		if seen[option] || value == "" {
+			return usageFailure(jsonOutput, "apply options require one nonempty value")
+		}
+		seen[option] = true
+		switch option {
 		case "--name":
-			params.Name = arguments[index+1]
+			name = value
 		case "--id":
-			params.ConfigurationID = arguments[index+1]
+			id = value
 		case "--revision":
-			revision, err := strconv.ParseUint(arguments[index+1], 10, 64)
-			if err != nil || revision == 0 {
-				writeCLIError(os.Stderr, jsonOutput, "invalid_arguments", "--revision must be a positive integer")
-				return 2
-			}
-			params.ExpectedRevision = &revision
+			revision = value
 		default:
-			writeCLIError(os.Stderr, jsonOutput, "invalid_arguments", "apply accepts only --name, --id, and --revision")
-			return 2
+			return usageFailure(jsonOutput, "unknown apply option")
 		}
 	}
-	operation, apiErr, err := requestIdentificationOperation("configuration.apply", params, key...)
-	if clientFailed(jsonOutput, apiErr, err) {
-		return 1
+	if id == "" && revision == "" && name != "" {
+		return runConfig([]string{"create", arguments[0], "--name", name}, jsonOutput, true, key...)
 	}
-	if jsonOutput {
-		if err := json.NewEncoder(os.Stdout).Encode(map[string]Operation{"operation": operation}); err != nil {
-			writeCLIError(os.Stderr, true, "output_failed", err.Error())
-			return 1
-		}
-		return outcomeExit(operation.State == OperationSucceeded)
+	if id == "" || revision == "" {
+		return usageFailure(jsonOutput, "apply requires --name for create or --id and --revision for update")
 	}
-	fmt.Printf("ID: %s\nSTATE: %s\nCONFIGURATION: %s\nREASON CODE: %s\nREASON: %s\n", operation.ID, operation.State, operation.Resource.ID, operation.ReasonCode, operation.Reason)
-	return outcomeExit(operation.State == OperationSucceeded)
+	args := []string{"update", id, revision, arguments[0]}
+	if name != "" {
+		args = append(args, "--name", name)
+	}
+	return runConfig(args, jsonOutput, true, key...)
 }
 
 func configCLI(arguments []string, jsonOutput bool, key ...string) int {
+	return runConfig(arguments, jsonOutput, false, key...)
+}
+func runConfig(arguments []string, jsonOutput, applyAlias bool, key ...string) int {
 	if len(arguments) == 0 {
 		writeCLIError(os.Stderr, jsonOutput, "invalid_arguments", "config requires list, create, update, enable, disable, delete, or adopt")
 		return 2
@@ -584,6 +572,10 @@ func configCLI(arguments []string, jsonOutput bool, key ...string) int {
 	default:
 		writeCLIError(os.Stderr, jsonOutput, "invalid_arguments", "config requires list, create, update, enable, disable, delete, or adopt")
 		return 2
+	}
+	// Preserve the method in existing durable retry fingerprints.
+	if applyAlias {
+		method = "configuration.apply"
 	}
 	operation, apiErr, err := requestIdentificationOperation(method, params, key...)
 	if clientFailed(jsonOutput, apiErr, err) {

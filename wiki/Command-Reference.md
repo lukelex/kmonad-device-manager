@@ -454,6 +454,7 @@ kmonad-device-manager validate file candidate.kbd
 Exit 0 on success, 1 on blocked or rejected validation, unsuccessful mutation (including rollback), or runtime error, and 2 on invalid arguments. Completed results remain on stdout.
 
 ## Apply
+Apply is shorthand for config create or config update. Retry with the original command to preserve the idempotency key binding.
 
 ```text
 kmonad-device-manager apply MODEL_FILE [--name NAME] [--id CONFIGURATION_ID --revision REVISION] [--idempotency-key KEY] [--json]
