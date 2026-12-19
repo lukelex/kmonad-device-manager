@@ -201,6 +201,40 @@ func TestDeviceRegistryRetainsDisconnectedDeviceAcrossReload(t *testing.T) {
 	}
 }
 
+func TestExternalOutputInventory(t *testing.T) {
+	m := testManager(t, t.TempDir(), fakeKMonad(t))
+	data := `(defcfg input (device-file "/dev/null")
+	;; output (uinput-sink "Other")
+	#| output (uinput-sink "Other") |#
+	output (uinput-sink "Thinkpad"))`
+	if err := os.WriteFile(filepath.Join(m.configDir, "thinkpad.kbd"), []byte(data), 0600); err != nil {
+		t.Fatal(err)
+	}
+	previous := listKeyboards
+	defer func() { listKeyboards = previous }()
+	output := platform.KeyboardDevice{Identity: "new", IdentityStability: "topology", NodePath: "/dev/zero",
+		DisplayName: "Thinkpad", Vendor: "1235", Product: "5679", Virtual: true, Availability: platform.DeviceConnected}
+	physical := platform.KeyboardDevice{Identity: "physical", DisplayName: "Thinkpad", NodePath: "/dev/null", Availability: platform.DeviceConnected}
+	other := output
+	other.Identity, other.DisplayName, other.NodePath = "other", "Other", "/dev/full"
+	listKeyboards = func() ([]platform.KeyboardDevice, error) {
+		return []platform.KeyboardDevice{physical, output, other}, nil
+	}
+	m.devices = map[string]Device{
+		"old":       {ID: "old", DisplayName: "Thinkpad", Vendor: "1235", Product: "5679", IdentityStability: IdentityTopology, Role: DeviceRoleInput},
+		"unplugged": {ID: "unplugged", DisplayName: "Thinkpad", Vendor: "0001", Product: "0001", Role: DeviceRoleInput},
+	}
+	m.refreshDevices()
+	for id, want := range map[string]DeviceRole{
+		opaqueDeviceID("new"): DeviceRoleManagerOutput, "old": DeviceRoleManagerOutput,
+		opaqueDeviceID("physical"): DeviceRoleInput, opaqueDeviceID("other"): DeviceRoleInput, "unplugged": DeviceRoleInput,
+	} {
+		if got := m.devices[id].Role; got != want {
+			t.Errorf("%s role = %s, want %s", id, got, want)
+		}
+	}
+}
+
 func TestManagerOutputsAreClassifiedAndCannotBeConfigured(t *testing.T) {
 	previous := listKeyboards
 	defer func() { listKeyboards = previous }()

@@ -61,6 +61,8 @@ All notable changes to KMonad Device Manager are documented here.
 
 ### Fixed
 
+- Recognize virtual outputs named by external `.kbd` files so they and their previous disconnected instances no longer appear as extra input keyboards.
+
 - Bound CLI connection and response waits, keeping established event streams open.
 
 - CLI requests and event subscriptions verify the negotiated version and response ID.

@@ -34,6 +34,7 @@ type externalConfigurationRegistryFile struct {
 // metadata so the inventory doesn't retain every configuration's source.
 type externalSource struct {
 	device string
+	output string
 	digest [sha256.Size]byte
 }
 

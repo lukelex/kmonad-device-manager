@@ -73,11 +73,21 @@ func (m *manager) refreshDevicesWithSources(sources map[string]externalSource) m
 		device.RuntimeConflict = false
 		m.devices[id] = device
 	}
+	if sources == nil {
+		sources = make(map[string]externalSource)
+	}
 	claims := m.collectDeviceClaims(sources)
 	outputs := m.outputNames()
+	external := make(map[string]bool)
+	for _, source := range sources {
+		if source.output != "" {
+			external[source.output] = true
+		}
+	}
+	isOutput := func(name string) bool { return external[name] || outputs(name) }
 	for _, discovered := range current {
 		device := discovered.device
-		device.Role = m.classifyDeviceRole(device, discovered.virtual, outputs)
+		device.Role = m.classifyDeviceRole(device, discovered.virtual, isOutput)
 		nodeID, err := deviceID(discovered.nodePath)
 		if host.KMonadForms().IsBinding(discovered.source.Identity) {
 			nodeID, err = discovered.source.Identity, nil
@@ -105,7 +115,7 @@ func (m *manager) refreshDevicesWithSources(sources map[string]externalSource) m
 	return ids
 }
 
-// classifyDeviceRole requires both a name generated for one of this manager's
+// classifyDeviceRole requires both a name declared by one of this manager's
 // configurations and virtual-device metadata. The name check alone must never
 // hide a physical keyboard which happens to have a similar display name.
 func (m *manager) classifyDeviceRole(device Device, virtual bool, isOutput func(string) bool) DeviceRole {
@@ -140,11 +150,22 @@ func (m *manager) outputNames() func(string) bool {
 // its display name matches a manager output name.
 func (m *manager) reclassifyRetainedManagerOutputs(current []discoveredKeyboard, isOutput func(string) bool) {
 	connected := make(map[string]struct{}, len(current))
+	// External names are arbitrary. For old registry entries without virtual
+	// metadata, require a matching live output's hardware IDs as well.
+	type fingerprint struct{ name, vendor, product string }
+	live := make(map[fingerprint]bool)
 	for _, discovered := range current {
 		connected[discovered.device.ID] = struct{}{}
+		d := m.devices[discovered.device.ID]
+		if d.Role == DeviceRoleManagerOutput && d.Vendor != "" && d.Product != "" {
+			live[fingerprint{d.DisplayName, d.Vendor, d.Product}] = true
+		}
 	}
 	for id, device := range m.devices {
-		if _, found := connected[id]; found || device.Role == DeviceRoleManagerOutput || !isOutput(device.DisplayName) {
+		if _, found := connected[id]; found || device.Role == DeviceRoleManagerOutput {
+			continue
+		}
+		if !isOutput(device.DisplayName) && !(device.IdentityStability == IdentityTopology && live[fingerprint{device.DisplayName, device.Vendor, device.Product}]) {
 			continue
 		}
 		device.Role = DeviceRoleManagerOutput

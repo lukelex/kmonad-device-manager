@@ -347,21 +347,24 @@ func deviceFileFromData(data []byte) (string, error) {
 		return target, nil
 	}
 	// Match only the backend's exact selector, preserving later lexical errors.
-	exact := host.KMonadForms().ExactInput
-	var device string
+	return quotedConfigArgument(data, "input", host.KMonadForms().ExactInput)
+}
+
+func quotedConfigArgument(data []byte, field, form string) (string, error) {
+	var argument string
 	matched := 0
-	err := scanConfig(data, func(kind byte, symbol []byte, quoted string) bool {
+	err := scanNative(data, field == "output", func(kind byte, symbol []byte, quoted string) bool {
 		switch {
 		case matched == 4:
 			return true
-		case kind == 's' && string(symbol) == "input":
+		case kind == 's' && string(symbol) == field:
 			matched = 1
 		case matched == 1 && kind == '(':
 			matched = 2
-		case matched == 2 && kind == 's' && exact != "" && string(symbol) == exact:
+		case matched == 2 && kind == 's' && form != "" && string(symbol) == form:
 			matched = 3
 		case matched == 3 && kind == 'q':
-			device, matched = quoted, 4
+			argument, matched = quoted, 4
 			return true
 		default:
 			matched = 0
@@ -371,7 +374,7 @@ func deviceFileFromData(data []byte) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return device, nil
+	return argument, nil
 }
 
 var errSharedSelector = fmt.Errorf("invalid shared input")

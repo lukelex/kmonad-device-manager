@@ -365,7 +365,8 @@ the server ID returned by `session.hello`.
 ```
 
 `role` is `input` or `manager_output`. `manager_output` identifies a
-manager-created KMonad `uinput-sink` virtual device. It is retained for accurate
+KMonad `uinput-sink` virtual device from a managed or external configuration.
+It is retained for accurate
 inventory but cannot be identified or used for preview, apply, or lifecycle
 input configuration; clients must not render it as a configurable keyboard.
 `availability` is `connected`, `disconnected`, `inaccessible`, `unsupported`,

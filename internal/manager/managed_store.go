@@ -251,7 +251,11 @@ func (inputs configurationInputs) read(path string, sources map[string]externalS
 	}
 	device, err := deviceFileFromData(data)
 	if sources != nil {
-		sources[path] = externalSource{device: device, digest: sha256.Sum256(data)}
+		source := externalSource{device: device, digest: sha256.Sum256(data)}
+		if forms := host.KMonadForms(); forms.ExactInput != "" && err == nil && device != "" {
+			source.output, _ = quotedConfigArgument(data, "output", forms.Output)
+		}
+		sources[path] = source
 	}
 	return parsedInput{device, err}
 }
