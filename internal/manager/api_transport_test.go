@@ -16,6 +16,13 @@ import (
 	"github.com/lukelex/kmonad-device-manager/internal/platform"
 )
 
+func TestClientRejectsUnrelatedResponse(t *testing.T) {
+	reader := bufio.NewReader(strings.NewReader(`{"type":"response","id":"session.hello","result":{}}` + "\n"))
+	if _, err := readAPIClientResponse(reader, "configuration.update"); err == nil {
+		t.Fatal("accepted stale hello as mutation response")
+	}
+}
+
 func TestAPIRejectsOversizedRequestIdentityBeforeDispatch(t *testing.T) {
 	frame := []byte(`{"type":"request","id":"` + strings.Repeat("x", 129) + `","method":"configuration.export","params":{}}`)
 	_, apiErr := parseAPIRequest(frame)

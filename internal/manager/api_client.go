@@ -101,47 +101,27 @@ func eventsCLI(arguments []string, jsonOutput bool) int {
 			return 2
 		}
 	}
-	path, err := host.APISocketPath()
+	session, apiErr, err := openManagerSession()
 	if err != nil {
 		writeCLIError(os.Stderr, jsonOutput, "manager_unavailable", err.Error())
 		return 1
 	}
-	connection, err := host.DialAPISocket(path)
+	if apiErr != nil {
+		writeCLIError(os.Stderr, jsonOutput, apiErr.Code, apiErr.Message)
+		return 1
+	}
+	defer session.Close()
+	_, apiErr, err = session.call("events.subscribe", params, "")
 	if err != nil {
 		writeCLIError(os.Stderr, jsonOutput, "manager_unavailable", err.Error())
 		return 1
 	}
-	defer connection.Close()
-	reader := bufio.NewReader(connection)
-	if err := writeAPIClientRequest(connection, apiRequest{Type: "request", ID: "hello", Method: "session.hello", Params: json.RawMessage(`{"supported_versions":[1]}`)}); err != nil {
-		writeCLIError(os.Stderr, jsonOutput, "manager_unavailable", err.Error())
-		return 1
-	}
-	if response, err := readAPIClientResponse(reader); err != nil {
-		writeCLIError(os.Stderr, jsonOutput, "manager_unavailable", err.Error())
-		return 1
-	} else if response.Error != nil {
-		writeCLIError(os.Stderr, jsonOutput, response.Error.Code, response.Error.Message)
-		return 1
-	}
-	encoded, err := json.Marshal(params)
-	if err != nil {
-		writeCLIError(os.Stderr, jsonOutput, "invalid_arguments", err.Error())
-		return 2
-	}
-	if err := writeAPIClientRequest(connection, apiRequest{Type: "request", ID: "events", Method: "events.subscribe", Params: encoded}); err != nil {
-		writeCLIError(os.Stderr, jsonOutput, "manager_unavailable", err.Error())
-		return 1
-	}
-	if response, err := readAPIClientResponse(reader); err != nil {
-		writeCLIError(os.Stderr, jsonOutput, "manager_unavailable", err.Error())
-		return 1
-	} else if response.Error != nil {
-		writeCLIError(os.Stderr, jsonOutput, response.Error.Code, response.Error.Message)
+	if apiErr != nil {
+		writeCLIError(os.Stderr, jsonOutput, apiErr.Code, apiErr.Message)
 		return 1
 	}
 	for {
-		event, err := readAPIClientEvent(reader)
+		event, err := readAPIClientEvent(session.reader)
 		if err == io.EOF {
 			return 0
 		}
@@ -381,6 +361,20 @@ func requestManagerAPI(method string, params any) (json.RawMessage, *apiError, e
 }
 
 func requestManagerAPIWithKey(method string, params any, key string) (json.RawMessage, *apiError, error) {
+	session, apiErr, err := openManagerSession()
+	if err != nil || apiErr != nil {
+		return nil, apiErr, err
+	}
+	defer session.Close()
+	return session.call(method, params, key)
+}
+
+type managerSession struct {
+	io.ReadWriteCloser
+	reader *bufio.Reader
+}
+
+func openManagerSession() (*managerSession, *apiError, error) {
 	path, err := host.APISocketPath()
 	if err != nil {
 		return nil, nil, fmt.Errorf("cannot locate manager API: %w", err)
@@ -389,23 +383,27 @@ func requestManagerAPIWithKey(method string, params any, key string) (json.RawMe
 	if err != nil {
 		return nil, nil, fmt.Errorf("cannot connect to manager API: %w", err)
 	}
-	defer connection.Close()
-	reader := bufio.NewReader(connection)
-	if err := writeAPIClientRequest(connection, apiRequest{
-		Type: "request", ID: "hello", Method: "session.hello", Params: json.RawMessage(`{"supported_versions":[1]}`),
-	}); err != nil {
-		return nil, nil, err
+	session := &managerSession{connection, bufio.NewReader(connection)}
+	data, apiErr, err := session.call("session.hello", map[string][]int{"supported_versions": {1}}, "")
+	if err != nil || apiErr != nil {
+		connection.Close()
+		return nil, apiErr, err
 	}
-	if response, err := readAPIClientResponse(reader); err != nil {
-		return nil, nil, err
-	} else if response.Error != nil {
-		return nil, response.Error, nil
+	var hello struct {
+		Version int `json:"selected_version"`
 	}
+	if json.Unmarshal(data, &hello) != nil || hello.Version != 1 {
+		connection.Close()
+		return nil, nil, fmt.Errorf("invalid manager protocol version")
+	}
+	return session, nil, nil
+}
+func (session *managerSession) call(method string, params any, key string) (json.RawMessage, *apiError, error) {
 	encoded, err := json.Marshal(params)
 	if err != nil {
 		return nil, nil, fmt.Errorf("encode API parameters: %w", err)
 	}
-	request := apiRequest{Type: "request", ID: "operation", Method: method, Params: encoded}
+	request := apiRequest{Type: "request", ID: method, Method: method, Params: encoded}
 	if isIdempotentMutationMethod(method) {
 		request.IdempotencyKey = key
 		if key == "" {
@@ -415,21 +413,17 @@ func requestManagerAPIWithKey(method string, params any, key string) (json.RawMe
 			}
 		}
 	}
-	if err := writeAPIClientRequest(connection, request); err != nil {
+	if err := writeAPIClientRequest(session, request); err != nil {
 		return nil, nil, err
 	}
-	response, err := readAPIClientResponse(reader)
+	response, err := readAPIClientResponse(session.reader, request.ID)
 	if err != nil {
 		return nil, nil, err
 	}
 	if response.Error != nil {
 		return nil, response.Error, nil
 	}
-	data, err := json.Marshal(response.Result)
-	if err != nil {
-		return nil, nil, fmt.Errorf("decode manager API response: %w", err)
-	}
-	return data, nil, nil
+	return response.Result, nil, nil
 }
 
 func validateCLI(arguments []string, jsonOutput bool) int {
@@ -749,17 +743,24 @@ func writeAPIClientRequest(writer interface{ Write([]byte) (int, error) }, reque
 	return err
 }
 
-func readAPIClientResponse(reader *bufio.Reader) (apiResponse, error) {
+type clientResponse struct {
+	Type   string          `json:"type"`
+	ID     string          `json:"id"`
+	Result json.RawMessage `json:"result"`
+	Error  *apiError       `json:"error"`
+}
+
+func readAPIClientResponse(reader *bufio.Reader, id string) (clientResponse, error) {
 	line, err := reader.ReadBytes('\n')
 	if err != nil {
-		return apiResponse{}, err
+		return clientResponse{}, err
 	}
-	var response apiResponse
+	var response clientResponse
 	if err := json.Unmarshal(line, &response); err != nil {
-		return apiResponse{}, err
+		return clientResponse{}, err
 	}
-	if response.Type != "response" || response.ID == "" {
-		return apiResponse{}, fmt.Errorf("invalid manager API response")
+	if response.Type != "response" || response.ID != id || (response.Error == nil) != isJSONObject(response.Result) {
+		return clientResponse{}, fmt.Errorf("invalid manager API response")
 	}
 	return response, nil
 }
