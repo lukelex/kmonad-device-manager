@@ -32,6 +32,8 @@ services:
 
   test:
     <<: *development
+    environment:
+      GOFLAGS: -buildvcs=false
     command:
       - bash
       - -ceu
