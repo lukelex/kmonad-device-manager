@@ -13,6 +13,10 @@ All notable changes to KMonad Device Manager are documented here.
 
 - Restore directory watches after watcher failure or automatic watch removal, including when a directory is replaced between polls.
 
+### Added
+
+- Optional desktop tray for Linux, macOS and Windows with keyboard status, mapping controls, diagnostics and failure notifications.
+
 ## [2.0.0] - 2026-12-19
 
 ### Breaking changes
