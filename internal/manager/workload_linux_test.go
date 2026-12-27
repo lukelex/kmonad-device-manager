@@ -6,6 +6,7 @@ import (
 	"flag"
 	"fmt"
 	"net"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"slices"
@@ -205,5 +206,21 @@ func BenchmarkIdleClient(b *testing.B) {
 			b.Fatal(err)
 		}
 		client.Close()
+	}
+}
+
+func BenchmarkIdleMetrics(b *testing.B) {
+	f := newIdleFixture(b, 1, false)
+	f.reconcile(time.Now())
+	handler := metricsHandler(f.manager)
+	b.ReportAllocs()
+	b.ResetTimer()
+	b.RunParallel(func(pb *testing.PB) {
+		for pb.Next() {
+			handler(httptest.NewRecorder(), nil)
+		}
+	})
+	if f.reconciles.Load() != 1 || f.scans.Load() != 1 {
+		b.Fatal("scraping metrics triggered discovery or reconciliation")
 	}
 }
