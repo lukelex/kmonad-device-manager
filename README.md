@@ -62,3 +62,4 @@ editing `.kbd` files does not require restarting the manager service.
 - [Command reference](https://github.com/lukelex/kmonad-device-manager/wiki/Command-Reference)
 - [Troubleshooting](https://github.com/lukelex/kmonad-device-manager/wiki/Troubleshooting)
 - [Development](https://github.com/lukelex/kmonad-device-manager/wiki/Development)
+- [Linux idle performance and reproducible benchmarks](docs/idle-performance.md)

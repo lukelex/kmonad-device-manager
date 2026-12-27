@@ -284,7 +284,8 @@ func (defaultSystem) FileSignature(path string) (FileSignature, error) {
 	}
 	return FileSignature{
 		Device: uint64(stat.Dev), Inode: uint64(stat.Ino),
-		Modified: stat.Mtim.Nano(), Size: stat.Size, mode: uint32(stat.Mode),
+		MultipleLinks: stat.Nlink > 1,
+		Modified:      stat.Mtim.Nano(), Size: stat.Size, mode: uint32(stat.Mode),
 	}, nil
 }
 
@@ -324,7 +325,7 @@ func (sysfsInputBackend) ListKeyboards() ([]KeyboardDevice, error) {
 			continue
 		}
 		path := filepath.Join(inputSysfsRoot, entry.Name(), "device")
-		keys, err := os.ReadFile(filepath.Join(path, "capabilities", "key"))
+		keys, err := readAttribute(filepath.Join(path, "capabilities", "key"))
 		if err != nil || !keyboardCapabilities(string(keys)) {
 			continue
 		}
@@ -617,8 +618,19 @@ func inputMetadata(path string) (vendor, product, serial string) {
 }
 
 func readOptionalFile(path string) string {
-	data, _ := os.ReadFile(path)
+	data, _ := readAttribute(path)
 	return string(data)
+}
+
+// sysfs typically advertises a page for even a few bytes of text. Start
+// small instead of sizing the buffer from stat, but still read through EOF.
+func readAttribute(path string) ([]byte, error) {
+	file, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer file.Close()
+	return io.ReadAll(file)
 }
 
 func (defaultSystem) ConfigureChild(command *exec.Cmd) {

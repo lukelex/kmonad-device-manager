@@ -42,10 +42,17 @@ func (m *manager) writeStatusWithNames(names claimNames) []statusConfig {
 	}
 	for _, config := range inputs.paths {
 		item := statusConfig{Name: names.name(config), State: "waiting", Healthy: false, ReasonCode: ReasonConfigurationDiscovered, Reason: "configuration not loaded"}
-		input := inputs.read(config, nil)
+		observation, checked := m.observations[config]
+		input := parsedInput{device: observation.device}
+		if !checked {
+			input = inputs.read(config, nil)
+			if input.err == nil {
+				observation.availability = host.DeviceAvailability(input.device)
+			}
+		}
 		if input.err == nil {
 			item.Device = input.device
-			item.Availability, item.AvailabilityReasonCode, item.Reason = configuredDeviceAvailability(input.device)
+			item.Availability, item.AvailabilityReasonCode, item.Reason = availabilityDetails(observation.availability)
 			item.Connected = item.Availability == DeviceConnected
 			if !item.Connected {
 				item.ReasonCode = item.AvailabilityReasonCode
@@ -78,7 +85,7 @@ func (m *manager) writeStatusWithNames(names claimNames) []statusConfig {
 			}
 			if state.process != nil {
 				item.State = "running"
-				item.Healthy = m.processHealthy(config, state.process)
+				item.Healthy = m.reportedHealthy(config, state.process)
 				item.ReasonCode = ReasonRuntimeRunning
 				item.Reason = "process healthy"
 				if !item.Healthy {
@@ -541,7 +548,11 @@ func deviceReady(path string) bool {
 }
 
 func configuredDeviceAvailability(path string) (DeviceAvailability, ReasonCode, string) {
-	switch host.DeviceAvailability(path) {
+	return availabilityDetails(host.DeviceAvailability(path))
+}
+
+func availabilityDetails(availability platform.DeviceAvailability) (DeviceAvailability, ReasonCode, string) {
+	switch availability {
 	case platform.DeviceInaccessible:
 		return DeviceInaccessible, ReasonDeviceInaccessible, "input device is inaccessible"
 	case platform.DeviceUnsupported:

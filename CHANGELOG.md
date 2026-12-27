@@ -4,6 +4,15 @@ All notable changes to KMonad Device Manager are documented here.
 
 ## [Unreleased]
 
+### Changed
+
+- Reduce Linux reconciliation work by sharing device and process observations with status reporting, reading small sysfs attributes with smaller buffers, and filtering unrelated configuration-directory events.
+- Allocate API input buffers on demand and avoid full reconciliations on event subscription and disconnection.
+
+### Fixed
+
+- Restore directory watches after watcher failure or automatic watch removal, including when a directory is replaced between polls.
+
 ## [2.0.0] - 2026-12-19
 
 ### Breaking changes

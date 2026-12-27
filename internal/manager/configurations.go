@@ -329,7 +329,7 @@ func (m *manager) runtimeForConfiguration(path, deviceID string, enabled bool) R
 		return RuntimeState{Phase: RuntimeDisabled, ReasonCode: ReasonConfigurationDisabled, Reason: "configuration is disabled"}
 	}
 	if state := m.states[path]; state != nil {
-		if state.process != nil && m.processHealthy(path, state.process) {
+		if state.process != nil && m.reportedHealthy(path, state.process) {
 			return RuntimeState{Phase: RuntimeRunning, ReasonCode: ReasonRuntimeRunning, Reason: "process healthy", Connected: true, Healthy: true, FailureCount: state.failures}
 		}
 		phase := runtimePhase(state.phase)
