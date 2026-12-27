@@ -26,6 +26,7 @@ var (
 type FileSignature struct {
 	Device, Inode  uint64
 	Modified, Size int64
+	MultipleLinks  bool
 	mode           uint32
 }
 

@@ -284,7 +284,8 @@ func (defaultSystem) FileSignature(path string) (FileSignature, error) {
 	}
 	return FileSignature{
 		Device: uint64(stat.Dev), Inode: uint64(stat.Ino),
-		Modified: stat.Mtim.Nano(), Size: stat.Size, mode: uint32(stat.Mode),
+		MultipleLinks: stat.Nlink > 1,
+		Modified:      stat.Mtim.Nano(), Size: stat.Size, mode: uint32(stat.Mode),
 	}, nil
 }
 
