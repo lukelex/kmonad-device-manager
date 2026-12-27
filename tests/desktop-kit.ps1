@@ -32,13 +32,17 @@ try {
         if ((Get-FileHash $archive.FullName).Hash -ne $checksum) { throw 'Archive checksum mismatch' }
         Expand-Archive -LiteralPath $archive.FullName -DestinationPath $root
         $installer = Join-Path $root "$($archive.BaseName)\install-windows.ps1"
-        & $installer -KMonad "$env:SystemRoot\System32\where.exe"
+        if ($build -eq 'previous') { & $installer -KMonad "$env:SystemRoot\System32\where.exe" }
+        else { & $installer }
+        $private = Get-Item (Join-Path $env:LOCALAPPDATA 'kmonad-device-manager\lib\kmonad-device-manager\engines\*\kmonad.exe')
+        & $private.FullName --version
+        if ($LASTEXITCODE -ne 0) { throw 'Bundled engine unavailable' }
         if (!$state.running -or (& $bin --version --json | ConvertFrom-Json).version -ne $build) { throw 'Incorrect installed version' }
         $null = [scriptblock]::Create((Get-Content -LiteralPath $launcher -Raw))
     }
     & $installer -Uninstall
     & $installer -Uninstall
-    if ($state.registered -or $state.running -or (Test-Path $bin) -or (Test-Path $launcher) -or
+    if ((Test-Path $private.FullName) -or $state.registered -or $state.running -or (Test-Path $bin) -or (Test-Path $launcher) -or
         (Get-Content $config) -ne 'preserved') { throw 'Uninstall failed' }
 } finally {
     Remove-Item -LiteralPath $root -Recurse -Force

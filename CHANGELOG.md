@@ -8,6 +8,8 @@ All notable changes to KMonad Device Manager are documented here.
 
 - Reduce Linux reconciliation work by sharing device and process observations with status reporting, reading small sysfs attributes with smaller buffers, and filtering unrelated configuration-directory events.
 - Allocate API input buffers on demand and avoid full reconciliations on event subscription and disconnection.
+- Linux release packages and experimental desktop kits ship a private, verified KMonad fork. Bundled installs default to a separate configuration directory and never fall back to a system engine. `manager get` and `--doctor` report the engine source.
+- Debian now needs only the manager package. Arch release packages no longer depend on system KMonad.
 
 ### Fixed
 
@@ -16,6 +18,7 @@ All notable changes to KMonad Device Manager are documented here.
 ### Added
 
 - Optional desktop tray for Linux, macOS and Windows with keyboard status, mapping controls, diagnostics and failure notifications.
+- Linux reports a busy keyboard when the bundled engine reports an exclusive grab conflict and retries the affected mapping.
 
 ## [2.0.0] - 2026-12-19
 

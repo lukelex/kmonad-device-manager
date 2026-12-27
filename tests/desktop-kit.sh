@@ -18,7 +18,11 @@ case "$1" in
   bootstrap)
     test ! -e "$HOME/registered"
     test "$(plutil -extract ProgramArguments.0 raw "$3")" = "$HOME/.local/bin/kmonad-device-manager"
-    test "$(plutil -extract EnvironmentVariables.KMONAD_COMMAND raw "$3")" = "$KMONAD_COMMAND"
+    if [[ -n ${KMONAD_COMMAND:-} ]]; then
+      test "$(plutil -extract EnvironmentVariables.KMONAD_COMMAND raw "$3")" = "$KMONAD_COMMAND"
+    elif plutil -extract EnvironmentVariables.KMONAD_COMMAND raw "$3"; then
+      exit 1
+    fi
     touch "$HOME/registered" ;;
   *) exit 2 ;;
 esac
@@ -30,7 +34,10 @@ for version in previous "$1"; do
   (cd kits && shasum -a 256 -c *-"$version"-*.sha256)
   tar -xf kits/*-"$version"-*.tar.gz -C "$root"
   installer=("$root"/*-"$version"-*/install-macos.sh)
+  if [[ $version != previous ]]; then unset KMONAD_COMMAND; fi
   "${installer[0]}"
+  private=("$HOME"/.local/lib/kmonad-device-manager/engines/*/kmonad)
+  "${private[0]}" --version
   test -e "$HOME/registered"
   test "$("$bin" --version --json | plutil -extract version raw -)" = "$version"
 done
@@ -38,5 +45,6 @@ done
 "${installer[0]}" uninstall
 test ! -e "$HOME/registered"
 test ! -e "$bin"
+test ! -e "${private[0]}"
 test ! -e "$HOME/Library/LaunchAgents/io.github.lukelex.kmonad-device-manager.plist"
 test "$(cat "$config")" = preserved

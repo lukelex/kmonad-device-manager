@@ -1,18 +1,19 @@
 # macOS and Windows setup (experimental)
 
-Install KMonad first. Source builds also need Go 1.27+. Start with **one** external
+Desktop kits include a private KMonad engine. Source builds need KMonad and Go 1.27+. Start with **one** external
 `.kbd` in the directory below. The manager does not convert Linux mappings.
-Check the file with `kmonad --dry-run FILE`. Stop any other instance before
+The manager validates each file with the selected engine. Stop overlapping mappings before
 starting the manager. A dry run does not test capture or output.
 
 | | macOS | Windows |
 | --- | --- | --- |
-| Configuration directory | `~/Library/Application Support/kmonad` | `%APPDATA%\kmonad` |
+| Configuration directory | `~/Library/Application Support/kmonad-device-manager/configs` | `%APPDATA%\kmonad-device-manager\configs` |
 | Input in `defcfg` | `input (iokit-name "Product")` or `input (iokit-name)` | `input (low-level-hook)` |
 | Output in `defcfg` | `output (kext)` | `output (send-event-sink)` |
 | Start at login | `./install-macos.sh` | `.\install-windows.ps1` in PowerShell |
 | Remove login registration and manager | `./install-macos.sh uninstall` | `.\install-windows.ps1 -Uninstall` |
 
+Source builds use the `kmonad` directory under the same configuration home.
 Run the scripts from this checkout or the extracted desktop kit as the user who will remap keyboards.
 Re-run to upgrade. Removal preserves configuration and state. For an executable
 outside `PATH`, set `KMONAD_COMMAND` before the macOS install or pass
@@ -22,11 +23,12 @@ outside `PATH`, set `KMONAD_COMMAND` before the macOS install or pass
 
 The desktop CI job produces unsigned, unnotarized kits for each native
 runner. Download the artifact for your OS and CPU, verify the inner archive
-against its `.sha256` file, and extract the entire directory. Keep `bin/`
-next to the installer. The kit includes neither KMonad nor a driver. The
+against its `.sha256` file, and extract the entire directory. Keep `bin/` and `lib/`
+next to the installer. Drivers are separate. The
 privileged macOS broker requires a separate source installation. To create a
-kit locally, run `python3 packaging/desktop.py dist dev` at the repository
-root (use `python` on Windows).
+kit locally, run `python3 packaging/desktop.py dist dev PATH_TO_ENGINE` at the repository
+root (use `python` on Windows). Build the revision in `packaging/engine.lock`
+and place its `LICENSE` beside the engine executable.
 
 For a foreground macOS build via Homebrew, from the checkout:
 

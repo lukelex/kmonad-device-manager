@@ -27,13 +27,33 @@ jobs:
         run: |
           go run ./cmd/kmonad-device-manager devices --json
           go run ./cmd/kmonad-device-manager devices --tree --json
+      - uses: haskell-actions/setup@053b7735194b3dfc300f8a54c62e083545c4d6c8 # v2
+        with:
+          ghc-version: '9.6.7'
+      - name: Build pinned desktop engine
+        shell: bash
+        run: |
+          git init engine
+          git -C engine fetch --depth=1 https://github.com/lukelex/kmonad.git "$(cat packaging/engine.lock)"
+          git -C engine checkout --detach "$(cat packaging/engine.lock)"
+          cd engine
+          flags=()
+          if [[ $RUNNER_OS == macOS ]]; then
+            git submodule update --init --depth 1
+            flags=(-fdext)
+          fi
+          cabal update
+          cabal build exe:kmonad "${flags[@]}"
+          binary=$(cabal list-bin exe:kmonad "${flags[@]}")
+          "$binary" --version
+          cp "$binary" native-engine.bin
       - name: Build native desktop kits
         shell: bash
         run: |
           py=python3
           if [[ $RUNNER_OS == Windows ]]; then py=python; fi
-          "$py" packaging/desktop.py kits previous
-          "$py" packaging/desktop.py kits "$GITHUB_SHA"
+          "$py" packaging/desktop.py kits previous engine/native-engine.bin
+          "$py" packaging/desktop.py kits "$GITHUB_SHA" engine/native-engine.bin
       - name: Check LaunchAgent installer
         if: runner.os == 'macOS'
         run: |
