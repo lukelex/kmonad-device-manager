@@ -21,6 +21,15 @@ type validatedConfig struct {
 	launchPath string
 }
 
+// Reporting may reuse this pass's Linux observations. Never use them for
+// launch, validation, signaling, or a later API request.
+type configObservation struct {
+	device       string
+	availability platform.DeviceAvailability
+	process      *processState
+	healthy      bool
+}
+
 var retryJitter = func(max time.Duration) time.Duration {
 	if max <= 0 {
 		return 0
@@ -29,6 +38,10 @@ var retryJitter = func(max time.Duration) time.Duration {
 }
 
 func (m *manager) reconcile(now time.Time) []statusConfig {
+	if host.Features().DeviceFile {
+		m.observations = make(map[string]configObservation, len(m.states))
+		defer func() { m.observations = nil }()
+	}
 	defer m.refreshPublicState()
 	m.reconciles.Add(1)
 	m.refreshKMonadAvailability(now)
@@ -109,7 +122,11 @@ func (m *manager) reconcile(now time.Time) []statusConfig {
 			m.stopAndDelete(config, stopDeadline)
 			continue
 		}
-		if !deviceReady(device) {
+		availability := host.DeviceAvailability(device)
+		if m.observations != nil {
+			m.observations[config] = configObservation{device: device, availability: availability}
+		}
+		if availability != platform.DeviceConnected {
 			if state := m.states[config]; shared && keepSharedOwner(state, device) {
 				state.failureReason = "replacement input is unavailable; keeping the last known-good mapping"
 				continue
@@ -191,7 +208,13 @@ func (m *manager) reconcile(now time.Time) []statusConfig {
 		}
 
 		if state.process != nil {
-			if !m.processHealthy(config, state.process) {
+			healthy := m.processHealthy(config, state.process)
+			if m.observations != nil {
+				observation := m.observations[config]
+				observation.process, observation.healthy = state.process, healthy
+				m.observations[config] = observation
+			}
+			if !healthy {
 				if state.process.unhealthySince.IsZero() {
 					state.process.unhealthySince = now
 				} else if now.Sub(state.process.unhealthySince) >= m.watchdogTimeout {
@@ -595,6 +618,13 @@ func (m *manager) processHealthy(config string, process *processState) bool {
 		return false
 	}
 	return host.ProcessResponsive(process.pid)
+}
+
+func (m *manager) reportedHealthy(config string, process *processState) bool {
+	if observation, ok := m.observations[config]; ok && observation.process == process {
+		return observation.healthy && processStillRunning(process)
+	}
+	return m.processHealthy(config, process)
 }
 
 func processStillRunning(process *processState) bool {

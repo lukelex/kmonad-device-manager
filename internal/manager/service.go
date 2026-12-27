@@ -115,6 +115,7 @@ type manager struct {
 	maxConfigs            int
 	maxConfigBytes        int64
 	watchPaths            map[string]struct{}
+	observations          map[string]configObservation
 	states                map[string]*configState
 	duplicates            map[string]string
 	activeConfigs         map[string]struct{}
