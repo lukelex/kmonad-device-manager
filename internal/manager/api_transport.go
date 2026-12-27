@@ -6,7 +6,6 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"strings"
@@ -22,8 +21,6 @@ const (
 	apiMaxClients      = 64
 	apiDefaultDeadline = 30 * time.Second
 )
-
-var errAPIFrameTooLarge = errors.New("API frame exceeds the maximum size")
 
 type apiServer struct {
 	listener       platform.APIListener
@@ -205,16 +202,16 @@ func serveAPIClient(serverContext context.Context, connection platform.APIConnec
 	defer connection.Close()
 	clientContext, cancel := context.WithCancel(serverContext)
 	defer cancel()
-	reader := bufio.NewReaderSize(connection, apiFrameLimit+1)
+	reader := apiFrames(connection)
 	writer := apiResponseWriter{connection: connection, serverID: serverID}
 	helloComplete := false
 	inFlight := make(map[string]struct{})
 	var inFlightMu sync.Mutex
 	semaphore := make(chan struct{}, apiMaxInFlight)
 
-	for {
-		frame, err := readAPIFrame(reader)
-		if err != nil {
+	for reader.Scan() {
+		frame := reader.Bytes()
+		if len(frame) == 0 {
 			return
 		}
 		request, requestErr := parseAPIRequest(frame)
@@ -333,7 +330,7 @@ func serveAPIClient(serverContext context.Context, connection platform.APIConnec
 					params.forceResync = true
 				}
 				result := owner.submitCommand(requestContext, func(_ context.Context, m *manager) commandResult {
-					return commandResult{result: m.subscribeEvents(params)}
+					return commandResult{result: m.subscribeEvents(params), followUp: noFollowUp}
 				})
 				if result.err != nil {
 					_ = writer.error(request.ID, *result.err)
@@ -548,28 +545,16 @@ func apiRequestContext(parent context.Context, request apiRequest) (context.Cont
 	return context.WithTimeout(parent, deadline)
 }
 
-func readAPIFrame(reader *bufio.Reader) ([]byte, error) {
-	frame, err := reader.ReadSlice('\n')
-	if len(frame) > apiFrameLimit+1 {
-		return nil, errAPIFrameTooLarge
-	}
-	if err != nil {
-		if errors.Is(err, bufio.ErrBufferFull) {
-			return nil, errAPIFrameTooLarge
-		}
-		return nil, err
-	}
-	frame = frame[:len(frame)-1]
-	if len(frame) > 0 && frame[len(frame)-1] == '\r' {
-		frame = frame[:len(frame)-1]
-	}
-	if len(frame) == 0 {
-		return nil, errors.New("empty API frame")
-	}
-	if len(frame) > apiFrameLimit {
-		return nil, errAPIFrameTooLarge
-	}
-	return frame, nil
+func apiFrames(r io.Reader) *bufio.Scanner {
+	// Most sessions send only small requests. Grow to the protocol limit
+	// (including the delimiter) only when a large frame arrives.
+	scanner := bufio.NewScanner(r)
+	scanner.Buffer(nil, apiFrameLimit+1)
+	scanner.Split(func(data []byte, _ bool) (int, []byte, error) {
+		// Require a newline even at EOF: never dispatch a partial request.
+		return bufio.ScanLines(data, false)
+	})
+	return scanner
 }
 
 func parseAPIRequest(frame []byte) (apiRequest, *apiError) {
@@ -709,7 +694,7 @@ func forwardEventSubscription(ctx context.Context, owner *manager, writer *apiRe
 		defer cancel()
 		_ = owner.submitCommand(cleanup, func(_ context.Context, m *manager) commandResult {
 			m.unsubscribeEvents(subscription.ID)
-			return commandResult{}
+			return commandResult{followUp: noFollowUp}
 		})
 	}()
 	if subscription.ResyncNeeded {
