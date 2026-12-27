@@ -10,10 +10,11 @@ import (
 const kmonadVersionProbeTimeout = 5 * time.Second
 const kmonadAvailabilityCheckInterval = 30 * time.Second
 
-var kmonadVersionPattern = regexp.MustCompile(`\b([0-9]+)\.([0-9]+)(?:\.([0-9]+))?\b`)
+var kmonadVersionPattern = regexp.MustCompile(`\b([0-9]+)\.([0-9]+)(?:\.([0-9]+))?(\.[0-9]+)?\b`)
 
 func (m *manager) probeKMonadVersion(parent context.Context) {
 	m.kmonad = probeKMonadInfo(parent, m.kmonadCommand)
+	_, m.kmonad.Source = host.Engine()
 	m.nextKMonadCheck = time.Now().Add(kmonadAvailabilityCheckInterval)
 }
 
@@ -77,7 +78,7 @@ func kmonadInfoFromVersion(output string) KMonadInfo {
 	if match[3] != "" {
 		patch, _ = strconv.Atoi(match[3])
 	}
-	info := KMonadInfo{Version: strconv.Itoa(major) + "." + strconv.Itoa(minor) + "." + strconv.Itoa(patch)}
+	info := KMonadInfo{Version: strconv.Itoa(major) + "." + strconv.Itoa(minor) + "." + strconv.Itoa(patch) + match[4]}
 	if major > 0 || minor >= 4 {
 		info.Compatibility = KMonadCompatibilityCompatible
 		info.ReasonCode = ReasonKMonadCompatible

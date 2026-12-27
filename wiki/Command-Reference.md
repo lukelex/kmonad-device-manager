@@ -228,7 +228,7 @@ identifiers, or cgroup details.
 
 | Option | Description |
 |---|---|
-| `--json` | Return `api_versions`, `manager_version`, `server_id`, `platform`, `platform_version`, `backend`, `backend_version`, `kmonad`, `state_revision`, `event_cursor`, `limits`, `capabilities`, `limitations`, and `health`. `capabilities` reports per-device mapping and the supported `device_file` input target; `limitations` lists stable feature boundaries. `kmonad` reports bounded startup version detection and current executable availability, without exposing its path. Errors are JSON objects on standard error. |
+| `--json` | Return `api_versions`, `manager_version`, `server_id`, `platform`, `platform_version`, `backend`, `backend_version`, `kmonad`, `state_revision`, `event_cursor`, `limits`, `capabilities`, `limitations`, and `health`. `capabilities` reports per-device mapping and the supported `device_file` input target; `limitations` lists stable feature boundaries. `kmonad.source` identifies the selected engine (`bundled`, `system` or `override`). `kmonad` reports bounded startup version detection and current executable availability, without exposing its path. Errors are JSON objects on standard error. |
 
 ### Examples
 

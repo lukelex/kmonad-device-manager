@@ -4,7 +4,8 @@
 
 Each `.kbd` file must declare a distinct input device using KMonad's
 `device-file` input target. Place files in the configured directory, which is
-`~/.config/kmonad` by default.
+`~/.config/kmonad-device-manager/configs` for bundled packages, or
+`~/.config/kmonad` for standalone builds.
 
 ```lisp
 (defcfg

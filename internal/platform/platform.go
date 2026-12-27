@@ -185,6 +185,9 @@ type System interface {
 	PlatformVersion() string
 	Backend() string
 	BackendVersion() string
+	HasBundledEngine() bool
+	SystemKMonadAvailable() bool
+	Engine() (command, source string)
 	KMonadAvailable(command string) bool
 	KMonadVersion(ctx context.Context, command string) (string, error)
 	RuntimeDir() (string, error)

@@ -116,11 +116,17 @@ func doctor(s settings, jsonOutput bool) int {
 		return d.finish(s.configDir)
 	}
 
+	_, source := host.Engine()
+	if source == "bundled" && host.SystemKMonadAvailable() {
+		d.ok("System KMonad: found on PATH, not selected")
+	}
 	if host.KMonadAvailable(s.kmonadCommand) {
-		d.ok("KMonad: available")
+		d.ok("KMonad: available (" + source + ")")
 		diagnostic := kmonadDiagnostic(probeKMonadInfo(context.Background(), s.kmonadCommand))
 		diagnostic.ID = "doctor.kmonad.version"
 		d.add(diagnostic)
+	} else if source == "bundled" {
+		d.bad("KMonad: bundled engine missing or failed integrity verification; reinstall the manager package")
 	} else {
 		d.bad("KMonad: not found on PATH")
 	}

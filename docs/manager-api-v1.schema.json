@@ -329,6 +329,9 @@
         "reason_code": {
           "type": "string"
         },
+        "source": {
+          "type": "string"
+        },
         "version": {
           "type": "string"
         }

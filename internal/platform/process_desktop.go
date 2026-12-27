@@ -37,7 +37,7 @@ func (child *desktopChild) Wait() error {
 
 func (defaultSystem) KMonadAvailable(command string) bool {
 	_, err := exec.LookPath(command)
-	return err == nil
+	return err == nil && verifyEngine(command) == nil
 }
 
 func (s defaultSystem) KMonadVersion(ctx context.Context, command string) (string, error) {
@@ -60,6 +60,9 @@ func (s defaultSystem) KMonadVersion(ctx context.Context, command string) (strin
 }
 
 func (s defaultSystem) StartKMonad(command string, args []string, stdout, stderr io.Writer) (ChildProcess, error) {
+	if err := verifyEngine(command); err != nil {
+		return nil, err
+	}
 	cmd := exec.Command(command, args...)
 	cmd.Stdout, cmd.Stderr = stdout, stderr
 	cmd.WaitDelay = 2 * time.Second

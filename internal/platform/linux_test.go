@@ -468,3 +468,25 @@ func TestPidfdSignalTracksTheStartedProcess(t *testing.T) {
 		}
 	}
 }
+
+func TestEngineGrabConflict(t *testing.T) {
+	for _, tc := range []struct {
+		message string
+		busy    bool
+	}{
+		{"kmonad: /dev/input/event9: Could not perform IOCTL grab: resource busy (Device or resource busy)", true},
+		{"Could not perform IOCTL grab: permission denied", false},
+		{"output: resource busy", false},
+	} {
+		diagnostic := &grabDiagnostic{}
+		cmd := exec.Command("sh", "-c", `echo "$1" >&2; exit 1`, "test", tc.message)
+		cmd.Stderr = diagnostic
+		if err := cmd.Start(); err != nil {
+			t.Fatal(err)
+		}
+		err := (linuxChildProcess{command: cmd, capture: diagnostic}).Wait()
+		if err == nil || strings.Contains(err.Error(), "keyboard busy") != tc.busy || strings.Contains(err.Error(), "/dev/") {
+			t.Fatalf("%q: %v", tc.message, err)
+		}
+	}
+}

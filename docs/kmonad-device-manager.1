@@ -399,6 +399,7 @@ Return \fBapi_versions\fR, \fBmanager_version\fR, \fBserver_id\fR,
 \fBevent_cursor\fR, \fBlimits\fR, \fBcapabilities\fR, \fBlimitations\fR,
 and \fBhealth\fR. Capabilities report per-device mapping and the supported
 \fBdevice_file\fR input target; limitations list stable feature boundaries.
+\fBkmonad.source\fR identifies the selected engine (bundled, system or override).
 \fBkmonad\fR reports bounded startup version detection and current executable
 availability without exposing its path.
 Errors are JSON objects on standard error.
@@ -1401,8 +1402,8 @@ contain an input declaration such as:
 )
 .EE
 .PP
-The default directory is \fB$XDG_CONFIG_HOME/kmonad\fR, or
-\fB$HOME/.config/kmonad\fR when XDG_CONFIG_HOME is unset. The directory can
+Bundled packages use \fBkmonad-device-manager/configs\fR under the XDG configuration home.
+Standalone builds use \fBkmonad\fR under the same home (default \fB$HOME/.config\fR). The directory can
 be changed with \fBKMONAD_CONFIG_DIR\fR or the installed environment file.
 .SH ENVIRONMENT
 .TP
@@ -1410,7 +1411,8 @@ be changed with \fBKMONAD_CONFIG_DIR\fR or the installed environment file.
 Directory containing KMonad \fB.kbd\fR files.
 .TP
 .B KMONAD_COMMAND
-KMonad executable. Defaults to \fBkmonad\fR.
+Explicit engine override. Packages default to their verified private engine;
+standalone builds default to \fBkmonad\fR on PATH.
 .TP
 .B KMONAD_POLL_INTERVAL
 Polling fallback interval in seconds. Defaults to 2.

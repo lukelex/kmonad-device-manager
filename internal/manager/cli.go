@@ -120,7 +120,7 @@ var commandHelp = buildCatalog([]cliCommandHelp{
 		Summary:     "Read public manager metadata, limits, and capabilities.",
 		Description: "Ask the running manager for public API, manager, KMonad, platform, and backend version/compatibility information; per-instance server ID; health; state revision; resumable event cursor; configured public limits; capability availability; and feature limitations. This read does not discover devices, change configuration state, or affect reconciliation.",
 		Options:     []cliOptionHelp{jsonOptionHelp},
-		JSONOutput:  "Returns api_versions, manager_version, server_id, platform, platform_version, backend, backend_version, kmonad, state_revision, event_cursor, limits, capabilities, limitations, and health. Errors are JSON objects on standard error.",
+		JSONOutput:  "Returns api_versions, manager_version, server_id, platform, platform_version, backend, backend_version, kmonad, state_revision, event_cursor, limits, capabilities, limitations, and health. kmonad.source identifies the bundled, system, or override engine. Errors are JSON objects on standard error.",
 		Examples: []string{
 			"kmonad-device-manager manager get",
 			"kmonad-device-manager manager get --json",

@@ -14,6 +14,7 @@ import (
 )
 
 func loadSettings() settings {
+	command, _ := host.Engine()
 	configDir := os.Getenv("KMONAD_CONFIG_DIR")
 	if configDir == "" {
 		envFile := filepath.Join(host.ConfigHome(), "kmonad-device-manager", "env")
@@ -23,11 +24,14 @@ func loadSettings() settings {
 	}
 	if configDir == "" {
 		configDir = filepath.Join(host.ConfigHome(), "kmonad")
+		if host.HasBundledEngine() {
+			configDir = filepath.Join(host.ConfigHome(), "kmonad-device-manager", "configs")
+		}
 	}
 
 	s := settings{
 		configDir:          configDir,
-		kmonadCommand:      valueOr("KMONAD_COMMAND", "kmonad"),
+		kmonadCommand:      command,
 		pollIntervalRaw:    valueOr("KMONAD_POLL_INTERVAL", "2"),
 		stopTimeoutRaw:     valueOr("KMONAD_STOP_TIMEOUT", "5"),
 		dryRunTimeoutRaw:   valueOr("KMONAD_DRY_RUN_TIMEOUT", "30"),

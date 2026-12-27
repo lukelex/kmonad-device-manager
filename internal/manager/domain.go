@@ -200,6 +200,7 @@ const (
 // KMonadInfo is the manager's bounded version probe and current executable
 // availability. It intentionally excludes the executable path and raw output.
 type KMonadInfo struct {
+	Source        string              `json:"source,omitempty"`
 	Available     bool                `json:"available"`
 	Version       string              `json:"version,omitempty"`
 	Compatibility KMonadCompatibility `json:"compatibility"`

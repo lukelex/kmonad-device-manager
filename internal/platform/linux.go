@@ -49,10 +49,13 @@ func utsnameString(data []byte) string {
 
 func (defaultSystem) KMonadAvailable(command string) bool {
 	_, err := exec.LookPath(command)
-	return err == nil
+	return err == nil && verifyEngine(command) == nil
 }
 
 func (defaultSystem) KMonadVersion(ctx context.Context, command string) (string, error) {
+	if err := verifyEngine(command); err != nil {
+		return "", err
+	}
 	output, err := exec.CommandContext(ctx, command, "--version").CombinedOutput()
 	if err != nil {
 		return "", fmt.Errorf("run KMonad version command: %w", err)
@@ -61,8 +64,21 @@ func (defaultSystem) KMonadVersion(ctx context.Context, command string) (string,
 }
 
 func (system defaultSystem) StartKMonad(command string, arguments []string, stdout, stderr io.Writer) (ChildProcess, error) {
+	if err := verifyEngine(command); err != nil {
+		return nil, err
+	}
 	child := exec.Command(command, arguments...)
 	child.Stdout, child.Stderr = stdout, stderr
+	var capture *grabDiagnostic
+	if len(arguments) == 1 && arguments[0] != "--version" && engineSHA256 != "" {
+		capture = &grabDiagnostic{}
+		if stderr != nil {
+			child.Stderr = io.MultiWriter(capture, stderr)
+		} else {
+			child.Stderr = capture
+		}
+		child.WaitDelay = 2 * time.Second
+	}
 	system.ConfigureChild(child)
 	if err := child.Start(); err != nil {
 		if errors.Is(err, exec.ErrNotFound) || errors.Is(err, os.ErrNotExist) {
@@ -70,7 +86,7 @@ func (system defaultSystem) StartKMonad(command string, arguments []string, stdo
 		}
 		return nil, err
 	}
-	return linuxChildProcess{command: child}, nil
+	return linuxChildProcess{command: child, capture: capture}, nil
 }
 
 var (
@@ -87,7 +103,21 @@ var (
 	inputBackend    linuxInputBackend = sysfsInputBackend{}
 )
 
-type linuxChildProcess struct{ command *exec.Cmd }
+// The pinned engine reports EBUSY as a Haskell IOError. Keep only a bounded
+// startup prefix; never expose raw device paths from stderr in status.
+type grabDiagnostic struct{ strings.Builder }
+
+func (d *grabDiagnostic) Write(p []byte) (int, error) {
+	if remaining := 4096 - d.Len(); remaining > 0 {
+		d.Builder.Write(p[:min(len(p), remaining)])
+	}
+	return len(p), nil
+}
+
+type linuxChildProcess struct {
+	command *exec.Cmd
+	capture *grabDiagnostic
+}
 
 func (process linuxChildProcess) PID() int {
 	if process.command == nil || process.command.Process == nil {
@@ -96,7 +126,16 @@ func (process linuxChildProcess) PID() int {
 	return process.command.Process.Pid
 }
 
-func (process linuxChildProcess) Wait() error { return process.command.Wait() }
+func (process linuxChildProcess) Wait() error {
+	err := process.command.Wait()
+	if err != nil && process.capture != nil {
+		message := process.capture.String()
+		if strings.Contains(message, "Could not perform IOCTL grab") && strings.Contains(message, "resource busy") {
+			return fmt.Errorf("keyboard busy: another process holds the input device: %w", err)
+		}
+	}
+	return err
+}
 
 type linuxKeypressObserver struct{ file *os.File }
 

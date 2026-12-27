@@ -24,8 +24,18 @@ func runService(ctx context.Context, jsonOutput bool, buildVersion string) int {
 		return 2
 	}
 	if !host.KMonadAvailable(s.kmonadCommand) {
+		if _, source := host.Engine(); source == "bundled" {
+			writeCLIError(os.Stderr, jsonOutput, "engine_unavailable", "Bundled KMonad is missing, not executable or failed integrity verification; reinstall the manager package")
+			return 127
+		}
 		writeCLIError(os.Stderr, jsonOutput, "kmonad_not_found", "KMonad is not installed or is not on PATH; install KMonad from https://github.com/kmonad/kmonad, then restart this service")
 		return 127
+	}
+	if _, source := host.Engine(); host.HasBundledEngine() && source == "override" {
+		if info := probeKMonadInfo(ctx, s.kmonadCommand); info.Compatibility != KMonadCompatibilityCompatible {
+			writeCLIError(os.Stderr, jsonOutput, "incompatible_engine", info.Reason)
+			return 127
+		}
 	}
 	if err := probeSnapshotWorkspace(); err != nil {
 		writeCLIError(os.Stderr, jsonOutput, "snapshot_workspace_unavailable", err.Error())
