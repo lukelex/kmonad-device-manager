@@ -2,23 +2,42 @@
 #include <QtCore>
 
 class Alerts {
-    QMap<QString, qint64> started;
-    QMap<QString, QString> sent;
+    struct Incident {
+        qint64 start;
+        QString reported;
+    };
+    QMap<QString, Incident> incidents;
 public:
     QString update(const QMap<QString, QString> &problems, qint64 now) {
         QStringList messages;
-        for (auto key : started.keys()) {
-            if (problems.contains(key) || problems.contains("offline"))
+        for (auto key : incidents.keys()) {
+            if (problems.contains(key))
                 continue;
-            started.remove(key);
-            if (sent.contains(key))
-                messages << "Recovered: " + sent.take(key);
+            if (problems.contains("offline") && !incidents[key].reported.isEmpty())
+                continue;
+            auto previous = incidents.take(key);
+            if (!previous.reported.isEmpty())
+                messages << "Recovered: " + previous.reported;
+        }
+        qint64 first = now;
+        for (auto key : problems.keys()) {
+            if (!incidents.contains(key))
+                incidents.insert(key, {now, {}});
+            if (incidents[key].reported.isEmpty())
+                first = qMin(first, incidents[key].start);
+        }
+        // Batch failures starting within two seconds, without letting a
+        // stream of new failures postpone older notifications indefinitely.
+        qint64 last = first;
+        for (auto key : problems.keys()) {
+            auto incident = incidents[key];
+            if (incident.reported.isEmpty() && incident.start <= first + 2000)
+                last = qMax(last, incident.start);
         }
         for (auto [key, message] : problems.asKeyValueRange()) {
-            if (!started.contains(key))
-                started[key] = now;
-            if (!sent.contains(key) && now - started[key] >= 10000) {
-                sent[key] = message;
+            auto &incident = incidents[key];
+            if (incident.reported.isEmpty() && incident.start <= last && now - last >= 10000) {
+                incident.reported = message;
                 messages << message;
             }
         }
@@ -33,6 +52,9 @@ struct Row {
 struct Action {
     QString label;
     QStringList command;
+    bool operator==(const Action &other) const {
+        return command == other.command && label == other.label;
+    }
 };
 
 struct View {
@@ -49,6 +71,12 @@ inline QString title(QString text) {
     return text;
 }
 
+inline QString cursorOf(const QJsonObject &data) {
+    return data["event_cursor"].toObject()["cursor"].toString();
+}
+
+inline const QString productScope = "scope:product:";
+
 inline View present(QJsonObject data, bool online) {
     View view;
     auto health = data["health"].toObject();
@@ -58,7 +86,7 @@ inline View present(QJsonObject data, bool online) {
         view.problems[online ? "manager" : "offline"] = view.summary;
     QMap<QString, QList<QJsonObject>> mappings;
     if (online) {
-        auto cursor = data["event_cursor"].toObject()["cursor"].toString();
+        auto cursor = cursorOf(data);
         if (!cursor.isEmpty())
             view.subscribe = {"events", "subscribe", "--cursor", cursor, "--json"};
         for (auto value : data["configurations"].toArray()) {
@@ -79,7 +107,8 @@ inline View present(QJsonObject data, bool online) {
                     {"config", verb, config["id"].toString(), QString::number(revision), "--json"}});
             }
             phases << title(phase);
-            row.details += "\n" + name + " (" + config["ownership"].toString() + ") · "
+            QString revisionLabel = revision > 0 ? ", revision " + QString::number(revision) : QString();
+            row.details += "\n" + name + " (" + config["ownership"].toString() + revisionLabel + ") · "
                            + phase + ": " + runtime["reason"].toString();
             if (runtime.contains("retry_at"))
                 row.details += "\nRetry: " + runtime["retry_at"].toString();
@@ -93,43 +122,46 @@ inline View present(QJsonObject data, bool online) {
         view.summary += "\n\n" + row.name + " · " + row.status + "\n" + row.details;
         view.rows << row;
     };
-    QHash<QString,int> groups;
-    QStringList names;
+    struct KeyboardGroup {
+        QString name;
+        qsizetype position = -1;
+    };
+    QHash<QString,qsizetype> groups;
+    QList<KeyboardGroup> keyboards;
     for (auto parent : data["parents"].toArray()) {
         auto p = parent.toObject();
         for (auto interfaceValue : p["interfaces"].toArray())
             for (auto key : interfaceValue.toObject()["keyboards"].toArray())
-                groups[key.toObject()["id"].toString()] = names.size();
-        names << p["name"].toString();
+                groups[key.toObject()["id"].toString()] = keyboards.size();
+        keyboards.append(KeyboardGroup{p["name"].toString()});
     }
-    QMap<int,int> positions;
-    for (bool disconnected : {false, true}) {
+    for (int priority : {0, 1, 2}) {
         for (auto item : data["devices"].toArray()) {
             auto d = item.toObject();
             auto id = d["id"].toString();
             auto availability = d["availability"].toString();
-            if (d["role"] == "manager_output" || id.startsWith("scope:") ||
-                (availability == "disconnected") != disconnected)
+            auto order = availability == "connected" ? 0 : availability == "disconnected" ? 2 : 1;
+            if (d["role"] == "manager_output" || id.startsWith("scope:") || order != priority)
                 continue;
             auto status = title(availability);
             if (!online)
                 status += ", mapping unknown";
             else if (availability == "connected" &&
                      (mappings.contains(id) || (!mappings.contains("scope:all") &&
-                      !mappings.contains("scope:product:" + d["product"].toString()))))
+                      !mappings.contains(productScope + d["display_name"].toString()))))
                 status.clear();
             append({d["display_name"].toString(id), status, d["reason"].toString()}, mappings.take(id));
             if (groups.contains(id)) {
-                int group = groups[id];
-                if (!positions.contains(group)) {
-                    positions[group] = view.rows.size()-1;
+                auto &group = keyboards[groups[id]];
+                if (group.position < 0) {
+                    group.position = view.rows.size()-1;
                     continue;
                 }
                 auto next = view.rows.takeLast();
-                auto &row = view.rows[positions[group]];
-                if (row.name != names[group]) {
+                auto &row = view.rows[group.position];
+                if (row.name != group.name) {
                     row.details.prepend(row.name + ": ");
-                    row.name = names[group];
+                    row.name = group.name;
                 }
                 row.details += "\n" + next.name + " · " + next.status + "\n" + next.details;
                 if (row.status != next.status)
@@ -141,8 +173,8 @@ inline View present(QJsonObject data, bool online) {
         QString name = it.key();
         if (name == "scope:all")
             name = "All keyboards (experimental)";
-        else if (name.startsWith("scope:product:"))
-            name = "Product: " + name.mid(14) + " (experimental)";
+        else if (name.startsWith(productScope))
+            name = "Product: " + name.mid(productScope.size()) + " (experimental)";
         else if (name.isEmpty())
             name = "Unresolved target";
         append({name, {}, {}}, it.value());
@@ -150,6 +182,11 @@ inline View present(QJsonObject data, bool online) {
     if (online)
         for (auto value : data["diagnostics"].toArray()) {
             auto diag = value.toObject();
+            if (diag["severity"] == "error") {
+                auto id = diag["resource"].toObject()["id"].toString();
+                if (!view.problems.contains(id))
+                    view.problems[id] = diag["summary"].toString();
+            }
             if (diag["severity"] != "ok")
                 view.summary += "\n" + diag["summary"].toString() + " " + diag["remediation"].toString();
         }

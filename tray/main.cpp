@@ -55,8 +55,7 @@ class Tray : public QObject {
         box.setDefaultButton(QMessageBox::Cancel);
         if (box.exec() != QMessageBox::Yes)
             return;
-        if (!std::any_of(current.actions.begin(), current.actions.end(),
-                         [&](auto a) { return a.command == action.command && a.label == action.label; })) {
+        if (!current.actions.contains(action)) {
             QMessageBox::warning(nullptr, "Mapping changed", "Refresh and select the mapping again.");
             client.refresh();
             return;
@@ -72,7 +71,7 @@ class Tray : public QObject {
                 box.setTextFormat(Qt::PlainText);
                 box.exec();
             }
-        });
+        }, 60000);
     }
 
     void notify() {
@@ -84,10 +83,14 @@ class Tray : public QObject {
     void render(View view) {
         current = view;
         bool offline = view.problems.contains("offline");
-        auto status = offline ? "Unavailable" : view.problems.isEmpty() ? "Healthy" : "Needs attention";
-        icon.setIcon(keyboard(offline ? "#94a3b8" : view.problems.isEmpty() ? "#34d399" : "#fbbf24"));
+        struct Indicator { QString label; QColor color; };
+        auto [status, color] = offline ? Indicator{"Unavailable", "#94a3b8"}
+            : view.problems.isEmpty() ? Indicator{"Healthy", "#34d399"}
+                                      : Indicator{"Needs attention", "#fbbf24"};
+        icon.setIcon(keyboard(color));
         QStringList tooltip{QString("KMonad · ") + status};
-        diagnostics.setPlainText(view.summary);
+        if (diagnostics.toPlainText() != view.summary && !diagnostics.textCursor().hasSelection())
+            diagnostics.setPlainText(view.summary);
         popup.setHeaderLabels({"KMonad Device Manager", status});
         QSet<QString> expanded;
         for (int i = 0; i < popup.topLevelItemCount(); ++i)
@@ -135,6 +138,10 @@ public:
                 item->setExpanded(!item->isExpanded());
         });
         diagnostics.setReadOnly(true);
+        connect(&diagnostics, &QPlainTextEdit::selectionChanged, this, [this] {
+            if (!diagnostics.textCursor().hasSelection() && diagnostics.toPlainText() != current.summary)
+                diagnostics.setPlainText(current.summary);
+        });
         diagnostics.setWindowTitle("KMonad diagnostics · Select text to copy");
         diagnostics.resize(550, 400);
         menu.addAction("Show keyboards", this, &Tray::showPopup);

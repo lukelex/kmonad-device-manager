@@ -7,7 +7,7 @@
 class Client : public QObject {
     QProcess events;
     QTimer retry;
-    bool reading = false, pending = false;
+    bool reading = false, pending = false, unavailable = false;
     using Reply = std::function<void(QJsonObject, QString)>;
 
     void inventory(QJsonObject data, bool online, QString error) {
@@ -30,13 +30,17 @@ class Client : public QObject {
     void readSnapshot() {
         reading = true;
         run({"snapshot", "--json"}, [this](auto data, QString error) {
-            if (!error.isEmpty() || data["event_cursor"].toObject()["cursor"].toString().isEmpty()
+            if (!error.isEmpty() || cursorOf(data).isEmpty()
                 || !data["health"].isObject()) {
+                if (!unavailable)
+                    publish(present({}, false));
+                unavailable = true;
                 run({"devices", "--json"}, [this, error](auto devices, QString problem) {
                     inventory(devices, false, error + "\n" + problem);
                 });
                 return;
             }
+            unavailable = false;
             inventory(data, true, {});
         });
     }
@@ -79,7 +83,7 @@ public:
             readSnapshot();
     }
 
-    void run(QStringList args, Reply reply) {
+    void run(QStringList args, Reply reply, int timeoutMs = 5000) {
         auto path = managerPath();
         if (path.isEmpty()) {
             reply({}, "Cannot find kmonad-device-manager");
@@ -106,7 +110,7 @@ public:
             if (e == QProcess::FailedToStart)
                 done(false);
         });
-        QTimer::singleShot(args.first() == "config" ? 60000 : 5000, p, &QProcess::kill);
+        QTimer::singleShot(timeoutMs, p, &QProcess::kill);
         p->start(path, args);
     }
 };

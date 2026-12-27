@@ -18,7 +18,9 @@ a mapping change updates the saved revision immediately. External files
 are read-only. Shared supervision on macOS and Windows is experimental.
 
 Amber indicates a problem, gray means the service is unavailable. Alerts
-wait ten seconds; recovery notifications follow reported incidents.
+wait ten seconds. Failures starting within two seconds of each other
+share a notification once each has lasted ten seconds. Recovery
+notifications follow reported incidents.
 Offline inventory comes from local discovery. The tray reconnects on
 its own. Notification delivery depends on desktop permissions.
 

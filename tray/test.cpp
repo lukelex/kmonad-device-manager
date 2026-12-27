@@ -4,6 +4,20 @@
 class TrayTest : public QObject {
     Q_OBJECT
 private slots:
+    void nearbyFailures() {
+        Alerts alerts;
+        QMap<QString,QString> failures{{"a","Desk"}};
+        alerts.update(failures, 0);
+        failures["b"] = "Laptop";
+        alerts.update(failures, 1000);
+        QVERIFY(alerts.update(failures, 10000).isEmpty());
+        QCOMPARE(alerts.update(failures, 11000), "Desk\nLaptop");
+    }
+    void connectedBeforeConflicts() {
+        auto data = QJsonDocument::fromJson(R"({"devices":[
+            {"id":"1","availability":"conflicting"},{"id":"2","availability":"connected"}]})").object();
+        QCOMPARE(present(data,true).rows.first().name, "2");
+    }
     void resyncAndOutage() {
         qputenv("KMONAD_MANAGER_BIN", QCoreApplication::applicationFilePath().toUtf8());
         Client client;
@@ -13,8 +27,10 @@ private slots:
             qputenv("TRAY_TEST_OFFLINE", "1");
         };
         client.refresh();
-        QTRY_VERIFY_WITH_TIMEOUT(views.size() >= 2, 2500);
+        QTRY_VERIFY_WITH_TIMEOUT(views.size() >= 3, 2500);
         QCOMPARE(views.first().rows.first().status, "Connected, unmapped");
+        QVERIFY(views[1].problems.contains("offline"));
+        QVERIFY(views[1].actions.isEmpty());
         QCOMPARE(views.last().rows.first().status, "Connected, mapping unknown");
         qunsetenv("TRAY_TEST_OFFLINE");
     }
