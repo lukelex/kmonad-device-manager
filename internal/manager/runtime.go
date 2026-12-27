@@ -80,7 +80,8 @@ func (m *manager) relevantBatch(first fsnotify.Event, events <-chan fsnotify.Eve
 	// Keep device and directory events, including moves of the watched
 	// directory itself. An editor's temporary file isn't a configuration.
 	relevant := func(event fsnotify.Event) bool {
-		return !m.configOnly || filepath.Dir(event.Name) != m.configDir || strings.HasSuffix(event.Name, ".kbd")
+		return !m.configOnly || event.Name == m.configDir ||
+			filepath.Dir(event.Name) != m.configDir || strings.HasSuffix(event.Name, ".kbd")
 	}
 	scan := relevant(first)
 	// Bound the drain so a continuous writer can't starve the owner.

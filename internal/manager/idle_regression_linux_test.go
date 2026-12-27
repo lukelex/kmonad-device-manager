@@ -101,6 +101,11 @@ func TestIdleQueuedBatch(t *testing.T) {
 }
 
 func TestIdleLinkedInputsAndSharedWatchDirectory(t *testing.T) {
+	// With a relative "." config directory its parent is also ".".
+	relative := &manager{configDir: ".", configOnly: true}
+	if !relative.relevantBatch(fsnotify.Event{Name: ".", Op: fsnotify.Chmod}, nil) {
+		t.Fatal("ignored permission change on the configuration directory")
+	}
 	f := newIdleFixture(t, 1, false)
 	w, err := newWatcher()
 	if err != nil {
