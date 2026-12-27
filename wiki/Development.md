@@ -62,11 +62,13 @@ date the corresponding changelog entry, and add `docs/releases/vMAJOR.MINOR.PATC
 The tag workflow tests the archives on amd64 and arm64 and the native packages
 on x86-64 Arch and Debian stable before publishing.
 
-The Debian KMonad companion has its own version in `packaging/debian/companion.env`.
-When updating upstream, verify the upstream tag, record its source archive
-SHA-256, and reset `revision` to 1. Increment `revision` whenever packaging or
-build changes require a new companion binary. A manager-only release reuses
-the attested companion with the same upstream version and revision.
+`packaging/engine.lock` pins the full commit in `lukelex/kmonad`. Linux
+release jobs run `packaging/build-engine.sh` in Debian stable on each native
+architecture. The archive, Debian and Arch packages share the same binaries.
+Desktop CI builds the same commit with Cabal. The manager embeds the SHA-256
+of its engine at link time and resolves `../lib/kmonad-device-manager/engines/<sha256>/`
+relative to its own executable. Never strip or sign the engine after hashing it.
+To roll back, reinstall the previous complete package and restart the service.
 
 ## Interactive Docker environment
 

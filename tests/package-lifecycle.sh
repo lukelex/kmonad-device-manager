@@ -17,10 +17,8 @@ if command -v pacman >/dev/null; then
 else
   apt-get update
   candidate=(/out/"${name}_"*.deb)
-  companion=(/out/"$name"-kmonad_*.deb)
   install_pkg() { apt-get install -y --no-install-recommends "$@"; }
-  candidate+=("${companion[@]}")
-  remove_pkg() { apt-get purge -y "$name" "$name-kmonad"; }
+  remove_pkg() { apt-get purge -y "$name"; }
   if ! compgen -G "/previous/${name}_*.deb" >/dev/null; then
     dpkg-deb -R "${candidate[0]}" /tmp/fixture
     sed -i "s/^Version:.*/Version: $version-0.1/" /tmp/fixture/DEBIAN/control
@@ -29,8 +27,6 @@ else
   previous=(/previous/"${name}_"*.deb)
   if compgen -G "/previous/$name-kmonad_*.deb" >/dev/null; then
     previous+=(/previous/"$name"-kmonad_*.deb)
-  else
-    previous+=("${companion[@]}")
   fi
 fi
 install_pkg "${candidate[@]}"
@@ -42,7 +38,7 @@ check_install() {
     test "$group" != input && test "$group" != uinput || return 1
   done
   test "$(systemctl --global is-enabled "$name.service" || true)" = disabled
-  kmonad --dry-run "$HOME/.config/kmonad/example.kbd"
+  /usr/lib/kmonad-device-manager/engines/*/kmonad --dry-run "$HOME/.config/kmonad/example.kbd"
 }
 mkdir -p "$HOME/.config/kmonad"
 config="$HOME/.config/kmonad/example.kbd"

@@ -16,7 +16,7 @@ Run one [KMonad](https://github.com/kmonad/kmonad) process for every configured 
 
 KMonad Device Manager scans a directory of `.kbd` files, reads each configuration's `device-file`, and starts KMonad only when that device is available. It stops the matching process when the device disappears, restarts a failed process while its device remains available, and runs all matching configurations concurrently.
 
-This is a companion service, not a KMonad replacement. All remapping behavior and configuration syntax belong to [KMonad](https://github.com/kmonad/kmonad).
+Release packages include a private, pinned [KMonad engine](https://github.com/lukelex/kmonad). They leave an existing `kmonad` on `PATH` alone. New bundled installs use `kmonad-device-manager/configs` under your configuration home. Standalone Go builds use the system engine. All remapping behavior and configuration syntax belong to [KMonad](https://github.com/kmonad/kmonad).
 
 ## OS support
 

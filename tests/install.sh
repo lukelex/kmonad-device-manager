@@ -30,7 +30,7 @@ case "$(basename "$0")" in
   systemctl) [[ $* != *enable* && $* != *start* ]] || exit 1 ;;
   getent|modprobe|udevadm) exit 0 ;;
   id) printf '%s\n' 'input uinput' ;;
-  kmonad) exit 0 ;;
+  kmonad) touch "$HOME/system-engine-used"; exit 1 ;;
 esac
 EOF
   chmod +x "$bin_dir/$command"
@@ -65,3 +65,30 @@ done
 grep -Fxq 'ExecStart=/usr/bin/env %h/.local/bin/kmonad-device-manager' \
   "$home_dir/.config/systemd/user/kmonad-device-manager.service"
 printf '%s\n' 'PASS: manager installation survives removal of its source directory'
+
+if [ "$#" -gt 0 ]; then
+  export HOME="$home_dir" XDG_CONFIG_HOME="$home_dir/.config" PATH="$bin_dir:$PATH"
+  unset KMONAD_COMMAND KMONAD_CONFIG_DIR
+  private=("$HOME"/.local/lib/kmonad-device-manager/engines/*/kmonad)
+  test -x "${private[0]}"
+  mkdir -p "$HOME/.config/kmonad"
+  echo preserved > "$HOME/.config/kmonad/keep.kbd"
+  "$manager" --doctor --json > "$tmp_dir/report" || true
+  grep -Fq 'System KMonad: found on PATH, not selected' "$tmp_dir/report"
+  grep -Fq 'KMonad: available (bundled)' "$tmp_dir/report"
+  grep -Fq 'kmonad-device-manager/configs' "$HOME/.config/kmonad-device-manager/env"
+  printf '#!/bin/sh\nexit 0\n' > "$tmp_dir/damaged"
+  chmod +x "$tmp_dir/damaged"
+  mv "$tmp_dir/damaged" "${private[0]}"
+  for state in damaged missing; do
+    if [[ $state == missing ]]; then rm "${private[0]}"; fi
+    result=0
+    timeout 5 "$manager" --json > "$tmp_dir/error" 2>&1 || result=$?
+    test "$result" = 127
+    grep -q engine_unavailable "$tmp_dir/error"
+  done
+  "$tmp_dir/discarded/uninstall.sh"
+  test ! -e "$HOME/system-engine-used"
+  test -x "$bin_dir/kmonad"
+  test "$(cat "$HOME/.config/kmonad/keep.kbd")" = preserved
+fi

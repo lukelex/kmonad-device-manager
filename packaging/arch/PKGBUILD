@@ -5,18 +5,11 @@ pkgdesc='Run one KMonad process for every connected configured keyboard'
 arch=('x86_64' 'aarch64')
 url='https://github.com/lukelex/kmonad-device-manager'
 license=('MIT')
-depends=('kmonad')
-makedepends=('go')
-source=("$pkgname-$pkgver.tar.gz::https://github.com/lukelex/kmonad-device-manager/archive/refs/tags/v$pkgver.tar.gz")
+depends=('glibc' 'gmp' 'libffi' 'numactl')
+options=('!strip')
+source=("$pkgname-$pkgver.tar.gz")
 sha256sums=('SKIP')
 
-build() {
-  cd "$pkgname-$pkgver"
-  CGO_ENABLED=0 go build -trimpath -ldflags="-s -w -X main.version=$pkgver" -o kmonad-device-manager ./cmd/kmonad-device-manager
-}
-
 package() {
-  cd "$pkgname-$pkgver"
-
-  DESTDIR="$pkgdir" ./packaging/stage.sh "$PWD/kmonad-device-manager"
+  cp -a "$pkgname-$pkgver/usr" "$pkgdir/"
 }

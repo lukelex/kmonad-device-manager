@@ -55,10 +55,16 @@ jobs:
           GOARCH: ${{ matrix.arch }}
         run: |
           VERSION="${VERSION#v}"
-          mkdir -p dist/package dist/binary
+          mkdir -p dist/package dist/binary dist/engine
+          docker run --rm -v "$PWD/packaging:/packaging:ro" -v "$PWD/dist/engine:/out" debian:stable-slim bash /packaging/build-engine.sh /out
+          digest=$(sha256sum dist/engine/kmonad | cut -d' ' -f1)
+          engine="dist/package/usr/lib/kmonad-device-manager/engines/$digest"
+          install -Dm755 dist/engine/kmonad "$engine/kmonad"
+          install -m644 dist/engine/LICENSE packaging/engine.lock "$engine/"
           docker buildx build \
             --platform "linux/$GOARCH" \
             --target release \
+            --build-arg ENGINE_SHA256="$digest" \
             --build-arg VERSION="$VERSION" \
             --output "type=local,dest=$GITHUB_WORKSPACE/dist/binary" \
             .
@@ -130,21 +136,14 @@ jobs:
           }
           download "$PACKAGE_PATTERN" previous
           run=(docker run --rm -v "$PWD:/repo:ro" -v "$PWD/out:/out" -v "$PWD/previous:/previous" "$IMAGE")
+          tar -xf archive/*.tar.gz -C archive
           if [[ "$DISTRO" = arch ]]; then
             "${run[@]}" bash /repo/packaging/arch/release.sh "$version"
           else
             if [[ -n "$downloaded_tag" ]]; then
               download '^kmonad-device-manager-kmonad_.*_amd64\.deb$' previous "$downloaded_tag"
-              test -n "$downloaded_tag"
             fi
-            tar -xf archive/*.tar.gz -C archive
             "${run[@]}" bash /repo/packaging/debian/manager.sh "$version" /repo/archive/usr/bin/kmonad-device-manager /out
-            source packaging/debian/companion.env
-            companion="kmonad-device-manager-kmonad_${upstream}-${revision}_amd64.deb"
-            download "^${companion//./\\.}$" out
-            if [[ ! -f "out/$companion" ]]; then
-              "${run[@]}" bash /repo/packaging/debian/companion.sh /out
-            fi
           fi
           "${run[@]}" bash /repo/tests/package-lifecycle.sh "$version"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

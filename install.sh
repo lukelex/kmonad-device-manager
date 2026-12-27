@@ -3,7 +3,8 @@
 set -Eeuo pipefail
 
 repo_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-config_dir="${XDG_CONFIG_HOME:-$HOME/.config}/kmonad"
+config_dir=''
+environment_file="$HOME/.config/kmonad-device-manager/env"
 force=0
 install_kmonad=0
 binary_path=''
@@ -69,7 +70,26 @@ if [ -z "$binary_path" ]; then
   require_command go
 fi
 
-if ! command -v kmonad >/dev/null 2>&1; then
+bundle="$repo_dir/usr/lib/kmonad-device-manager/engines"
+if [ -d "$bundle" ]; then
+  engines=("$bundle"/*/kmonad)
+  [[ ${#engines[@]} -eq 1 && -x ${engines[0]} ]] || die 'Missing or ambiguous bundled KMonad'
+  engine=${engines[0]}
+  digest=$(sha256sum "$engine" | cut -d' ' -f1)
+  [ "$engine" = "$bundle/$digest/kmonad" ] || die 'Bundled KMonad failed integrity verification'
+  target_dir="$HOME/.local/lib/kmonad-device-manager/engines/$digest"
+  install -d "$target_dir"
+  install -m644 "$bundle/$digest/"{engine.lock,LICENSE} "$target_dir/"
+  install -m755 "$engine" "$target_dir/kmonad.new"
+  mv -f "$target_dir/kmonad.new" "$target_dir/kmonad"
+  default_dir="${XDG_CONFIG_HOME:-$HOME/.config}/kmonad-device-manager/configs"
+  mkdir -p "$default_dir"
+elif [ -f "$repo_dir/usr/bin/kmonad-device-manager" ]; then
+  die 'Release archive missing bundled KMonad'
+else
+  default_dir="${XDG_CONFIG_HOME:-$HOME/.config}/kmonad"
+fi
+if [ ! -d "$bundle" ] && ! command -v kmonad >/dev/null 2>&1; then
   if [ "$install_kmonad" -eq 1 ] && command -v pacman >/dev/null 2>&1; then
     sudo pacman -S --needed kmonad
   else
@@ -174,7 +194,10 @@ install -Dm644 "$vendor/share/man/man1/kmonad-device-manager.1" \
   "${XDG_DATA_HOME:-$HOME/.local/share}/man/man1/kmonad-device-manager.1"
 
 mkdir -p "$HOME/.config/kmonad-device-manager"
-environment_file="$HOME/.config/kmonad-device-manager/env"
+if [ -z "$config_dir" ] && [ -r "$environment_file" ]; then
+  config_dir=$(sed -n 's/^KMONAD_CONFIG_DIR=//p' "$environment_file" | tail -1)
+fi
+config_dir=${config_dir:-$default_dir}
 if [ -r "$environment_file" ]; then
   preserved_environment="$(sed '/^[[:space:]]*KMONAD_CONFIG_DIR[[:space:]]*=.*$/d' "$environment_file" || true)"
   printf '%s\n%s\n' "$preserved_environment" "KMONAD_CONFIG_DIR=$config_dir" > "$environment_file"
@@ -184,5 +207,5 @@ fi
 
 systemctl --user daemon-reload
 printf '%s\n' "To grant device access: sudo usermod -aG input,uinput \"\$USER\"" \
-  'After logging out and back in, stop any standalone KMonad processes, then run:' \
+  'After logging out and back in, stop any other mapping of the same keyboard, then run:' \
   'systemctl --user enable --now kmonad-device-manager.service'

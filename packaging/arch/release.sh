@@ -8,8 +8,7 @@ dir=/home/builder/build
 mkdir "$dir"
 name=kmonad-device-manager
 archive="$name-$version.tar.gz"
-git -c safe.directory=/repo -C /repo archive --prefix="$name-$version/" \
-  --format=tar.gz -o "$dir/$archive" HEAD
+tar -czf "$dir/$archive" --transform="s,^usr,$name-$version/usr," -C /repo/archive usr
 cp /repo/packaging/arch/PKGBUILD "$dir/"
 cd "$dir"
 hash=$(sha256sum "$archive")
