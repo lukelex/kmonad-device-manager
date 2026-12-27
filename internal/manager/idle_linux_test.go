@@ -39,6 +39,9 @@ func newIdleFixture(t testing.TB, boards int, discovery bool) *idleFixture {
 		t.Fatal("expected 0 to 2 boards")
 	}
 	work := t.TempDir()
+	if err := os.Chmod(work, 0700); err != nil {
+		t.Fatal(err)
+	}
 	t.Setenv("XDG_RUNTIME_DIR", work)
 	t.Setenv("KMONAD_LOG_FORMAT", "")
 	// A blocking FIFO reader costs no periodic subprocesses or timers.
