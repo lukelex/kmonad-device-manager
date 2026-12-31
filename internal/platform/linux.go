@@ -64,13 +64,44 @@ func (defaultSystem) KMonadVersion(ctx context.Context, command string) (string,
 }
 
 func (system defaultSystem) StartKMonad(command string, arguments []string, stdout, stderr io.Writer) (ChildProcess, error) {
+	return system.startEngine(command, arguments, nil, stdout, stderr)
+}
+
+func (system defaultSystem) StartControlled(command, config string, stdin *os.File, stdout, stderr io.Writer) (ChildProcess, error) {
+	return system.startEngine(command, []string{"--control", config}, stdin, stdout, stderr)
+}
+
+func (defaultSystem) ReportContext(ctx context.Context, args []string, send func(string)) error {
+	cmd := exec.CommandContext(ctx, args[0], args[1:]...)
+	output, err := cmd.StdoutPipe()
+	if err != nil {
+		return err
+	}
+	if err := cmd.Start(); err != nil {
+		return err
+	}
+	lines := bufio.NewScanner(output)
+	for lines.Scan() {
+		send(lines.Text())
+	}
+	_ = output.Close()
+	if lines.Err() != nil {
+		_ = cmd.Process.Kill()
+	}
+	return errors.Join(lines.Err(), cmd.Wait())
+}
+
+func (system defaultSystem) startEngine(command string, arguments []string, input *os.File, stdout, stderr io.Writer) (ChildProcess, error) {
 	if err := verifyEngine(command); err != nil {
 		return nil, err
 	}
 	child := exec.Command(command, arguments...)
+	if input != nil {
+		child.Stdin = input
+	}
 	child.Stdout, child.Stderr = stdout, stderr
 	var capture *grabDiagnostic
-	if len(arguments) == 1 && arguments[0] != "--version" && engineSHA256 != "" {
+	if (input != nil || len(arguments) == 1 && arguments[0] != "--version") && engineSHA256 != "" {
 		capture = &grabDiagnostic{}
 		if stderr != nil {
 			child.Stderr = io.MultiWriter(capture, stderr)
@@ -823,6 +854,9 @@ func (defaultSystem) ProcessMatchesCommand(pid int, command, config string) bool
 	}
 	argumentMatches := func(actual string) bool {
 		return actual == command || actual == resolvedCommand || samePath(actual, resolvedCommand)
+	}
+	if n := len(arguments); n >= 3 && arguments[n-2] == "--control" && arguments[n-1] == config {
+		arguments = append(arguments[:n-2], config)
 	}
 	if len(arguments) == 2 && arguments[1] == config && argumentMatches(arguments[0]) {
 		return actualExecutable == resolvedCommand

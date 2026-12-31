@@ -142,13 +142,14 @@ type ManagerHealth struct {
 // goroutine. StateRevision advances only when a public state transition is
 // published as an event; unchanged reads and reconciliation keep it stable.
 type Snapshot struct {
-	StateRevision  uint64          `json:"state_revision"`
-	EventCursor    EventCursor     `json:"event_cursor"`
-	Devices        []Device        `json:"devices"`
-	Configurations []Configuration `json:"configurations"`
-	Operations     []Operation     `json:"operations"`
-	Diagnostics    []Diagnostic    `json:"diagnostics"`
-	Health         ManagerHealth   `json:"health"`
+	Typing         map[string]*TypingSummary `json:"typing,omitempty"`
+	StateRevision  uint64                    `json:"state_revision"`
+	EventCursor    EventCursor               `json:"event_cursor"`
+	Devices        []Device                  `json:"devices"`
+	Configurations []Configuration           `json:"configurations"`
+	Operations     []Operation               `json:"operations"`
+	Diagnostics    []Diagnostic              `json:"diagnostics"`
+	Health         ManagerHealth             `json:"health"`
 }
 
 // EventCursor is the resumable point emitted by a snapshot. ServerID changes

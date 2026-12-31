@@ -41,6 +41,7 @@ type settings struct {
 }
 
 type processState struct {
+	typing           atomic.Pointer[TypingSummary]
 	child            platform.ChildProcess
 	pid              int
 	info             platform.ProcessInfo

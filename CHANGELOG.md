@@ -4,6 +4,11 @@ All notable changes to KMonad Device Manager are documented here.
 
 ## [Unreleased]
 
+### Added
+
+- On Linux, opt into automatic focus and mouse layers and a typing speedometer
+  with per-layout history in `snapshot`. See `docs/typing.md`.
+
 ### Changed
 
 - Reduce Linux reconciliation work by sharing device and process observations with status reporting, reading small sysfs attributes with smaller buffers, and filtering unrelated configuration-directory events.

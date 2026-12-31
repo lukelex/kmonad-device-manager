@@ -252,6 +252,10 @@ external configurations, retained operations, public diagnostics, manager health
 state revision, and a resumable event cursor. It does not expose process IDs, filesystem paths, or device
 nodes, and API/CLI failure does not affect reconciliation.
 
+With `KDM_ENGINE_SETTINGS` statistics enabled, `watch -n 1 kmonad-device-manager snapshot`
+shows a rolling speedometer, best WPM, daily activity and layer use. JSON
+includes the optional `typing` object keyed by configuration name.
+
 ### Options
 
 | Option | Description |

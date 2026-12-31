@@ -138,6 +138,10 @@ Read public manager metadata, limits, and capabilities.
 .TP
 .B snapshot
 Read one authoritative public manager-state snapshot.
+With statistics enabled through KDM_ENGINE_SETTINGS on Linux, the optional
+typing object reports rolling WPM, best speed, daily presses and active layer
+seconds per configuration. Run watch -n 1 kmonad-device-manager snapshot
+to refresh the speedometer.
 .TP
 .B events
 Stream ordered public manager state-transition events.

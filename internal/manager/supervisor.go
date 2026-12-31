@@ -366,7 +366,7 @@ func (m *manager) startConfig(config string, state *configState, now time.Time, 
 	}
 
 	stdout, stderr := childOutputWriters(config)
-	child, err := host.StartKMonad(m.kmonadCommand, []string{validation.launchPath}, stdout, stderr)
+	child, control, err := startWithPreferences(m.kmonadCommand, config, validation.launchPath, stdout, stderr)
 	if err != nil {
 		m.failures.Add(1)
 		logConfigEvent("process_start_failed", config, "failed to start KMonad", map[string]any{"error": err.Error()})
@@ -380,6 +380,9 @@ func (m *manager) startConfig(config string, state *configState, now time.Time, 
 			logConfigEvent("resource_attach_failed", config, "failed to isolate KMonad process", map[string]any{"error": err.Error()})
 			signalProcess(process, platform.SignalKill)
 			_ = child.Wait()
+			if control != nil {
+				control.close()
+			}
 			closeProcessHandle(process)
 			m.failures.Add(1)
 			m.scheduleRetry(config, state, now, "resource isolation failed: "+err.Error())
@@ -398,8 +401,25 @@ func (m *manager) startConfig(config string, state *configState, now time.Time, 
 	m.starts.Add(1)
 	transitionPhase(state, phaseRunning)
 	logConfigEvent("process_started", config, "KMonad process started", map[string]any{"pid": process.pid})
+	var flushed chan struct{}
+	var stopping chan struct{}
+	if control != nil {
+		flushed = make(chan struct{})
+		stopping = make(chan struct{})
+		go func() {
+			defer close(flushed)
+			control.run(process, stopping)
+		}()
+	}
 	go func() {
 		process.exitResult <- child.Wait()
+		if control != nil {
+			close(stopping)
+			select {
+			case <-flushed:
+			case <-time.After(100 * time.Millisecond):
+			}
+		}
 		close(process.done)
 	}()
 }

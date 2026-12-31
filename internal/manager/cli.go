@@ -132,7 +132,7 @@ var commandHelp = buildCatalog([]cliCommandHelp{
 		Summary:     "Read one authoritative public manager-state snapshot.",
 		Description: "Ask the running manager for one coherent state view. The snapshot includes connected and known-disconnected devices, managed and read-only external configurations, retained operations, public diagnostics, manager health, and a monotonic state revision. It does not require or trigger an API client for reconciliation.",
 		Options:     []cliOptionHelp{jsonOptionHelp},
-		JSONOutput:  "Returns state_revision, devices, configurations, operations, diagnostics, and health. Errors are JSON objects on standard error.",
+		JSONOutput:  "Returns state_revision, devices, configurations, operations, diagnostics, health and optional typing statistics. Errors are JSON objects on standard error.",
 		Examples: []string{
 			"kmonad-device-manager snapshot",
 			"kmonad-device-manager snapshot --json",

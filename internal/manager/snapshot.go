@@ -25,7 +25,17 @@ func (m *manager) snapshot() Snapshot {
 		configurations = append(configurations, configuration)
 	}
 	sort.Slice(configurations, func(i, j int) bool { return configurations[i].ID < configurations[j].ID })
+	typing := make(map[string]*TypingSummary)
+	names := m.claimNames()
+	for path, state := range m.states {
+		if state.process != nil {
+			if summary := state.process.typing.Load(); summary != nil {
+				typing[names.name(path)] = summary
+			}
+		}
+	}
 	return Snapshot{
+		Typing:         typing,
 		StateRevision:  m.stateRevision,
 		EventCursor:    EventCursor{EventID: m.nextEventID, StateRevision: m.stateRevision},
 		Devices:        devices,
