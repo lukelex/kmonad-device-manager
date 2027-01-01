@@ -12,9 +12,11 @@ work=$(mktemp -d)
 manager=$work/manager
 service=''
 keyboard=''
+second=''
 cleanup() {
   code=$?
   if [[ -n $service ]]; then kill "$service" 2>/dev/null || true; wait "$service" || true; fi
+  if [[ -n $second ]]; then kill "$second" 2>/dev/null || true; wait "$second" || true; fi
   if [[ -n $keyboard ]]; then kill "$keyboard" 2>/dev/null || true; wait "$keyboard" || true; fi
   if [[ $code != 0 && -f $work/log ]]; then tail -40 "$work/log" >&2; fi
   rm -rf "$work"
@@ -36,7 +38,10 @@ device=/dev/input/${node[0]##*/}
 config=$KMONAD_CONFIG_DIR/demo.kbd
 digest=$(printf %s "$config" | sha256sum)
 id=cfg_${digest:0:32}
-export KDM_ENGINE_SETTINGS="{\"$id\":{\"persist\":true,\"statistics\":true}}"
+other=$KMONAD_CONFIG_DIR/second.kbd
+second_digest=$(printf %s "$other" | sha256sum)
+second_id=cfg_${second_digest:0:32}
+export KDM_ENGINE_SETTINGS="{\"$id\":{\"persist\":true,\"statistics\":true},\"$second_id\":{\"control\":true}}"
 wait_for() {
   for _ in {1..100}; do
     if "$@" 2>/dev/null; then return 0; fi
@@ -53,6 +58,28 @@ cat > "$config" <<KBD
 (deflayer base a)
 (deflayer nav b)
 KBD
+# Keep the second virtual input alive with a private FIFO. Only select the
+# node returned by UI_GET_SYSNAME, even if event numbers change on reconnect.
+mkfifo "$work/lifetime"
+exec 7<>"$work/lifetime"
+connect_second() {
+  : > "$work/sysname"
+  "$work/keyboard" <&7 > "$work/sysname" &
+  second=$!
+  wait_for test -s "$work/sysname"
+  local name path
+  read -r name < "$work/sysname"
+  [[ $name =~ ^input[0-9]+$ && $name != "$sysname" ]]
+  local nodes=(/sys/devices/virtual/input/"$name"/event*)
+  [[ ${#nodes[@]} == 1 && -d ${nodes[0]} ]]
+  path=/dev/input/${nodes[0]##*/}
+  wait_for test -r "$path"
+  [[ $(cat "/sys/class/input/${path##*/}/device/name") == 'KDM isolated acceptance input' ]]
+  sed -e "s|$device|$path|" -e 's/isolated acceptance output/second output/' "$config" > "$work/second"
+  mv "$work/second" "$other"
+}
+second_ready() { "$manager" runtime status "$second_id" --json | jq -e '.termOffset == 0' >/dev/null; }
+second_gone() { ! "$manager" runtime status "$second_id" --json >/dev/null; }
 start() {
   "$manager" >> "$work/log" 2>&1 &
   service=$!
@@ -62,12 +89,24 @@ start() {
 streamed() { "$manager" snapshot --json | jq -e --arg id "$id" '.runtime[$id].base != null' >/dev/null; }
 ready() { "$manager" runtime status "$id" --json | jq -e '.keyLock == "off"' >/dev/null; }
 live() { "$manager" snapshot --json | jq -e --arg id "$id" '.runtime[$id].termOffset == -15 and .runtime[$id].base == "nav" and (.typing|length)>0' >/dev/null; }
+connect_second
 start
+wait_for second_ready
 "$manager" runtime base "$id" nav --json | jq -e '.base == "nav"'
 "$manager" runtime toggle-lock "$id" base --json | jq -e '.lockedLayers == ["base"]'
 "$manager" runtime term "$id" -15 --json | jq -e '.termOffset == -15'
 wait_for live
-sed -i 's/(deflayer nav b)/(deflayer nav c)/' "$config"
+# Disconnect one keyboard during a burst of edits to its peer.
+kill "$second"
+wait "$second" || true
+second=''
+for binding in c d e f g; do
+  sed -i "s/(deflayer nav .)/(deflayer nav $binding)/" "$config"
+done
+wait_for second_gone
+live
+connect_second
+wait_for second_ready
 wait_for grep -q 'reloaded validated bindings' "$work/log"
 "$manager" runtime status "$id" --json | jq -e '.lockedLayers == ["base"]'
 printf '\n(broken\n' >> "$config"
@@ -80,4 +119,5 @@ service=''
 start
 wait_for live
 "$manager" runtime status "$id" --json | jq -e '.lockedLayers == []'
-echo 'PASS: pinned engine control, status, statistics, reload, validation and persistence'
+second_ready
+echo 'PASS: two virtual keyboards, hotplug, pinned engine control, status, statistics, reload, validation and persistence'

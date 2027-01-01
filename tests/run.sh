@@ -239,6 +239,11 @@ fi
 trap 'rm -f "$KMONAD_TEST_PID_DIR/$name.pid"; exit 0' TERM INT
 if "$controlled"; then
   while IFS= read -r line; do
+    if [[ -f "$KMONAD_TEST_PID_DIR/break-control" ]]; then
+      rm -f "$KMONAD_TEST_PID_DIR/break-control"
+      exec 1>&-
+      while true; do sleep 0.1; done
+    fi
     if [ "$line" = reload ]; then
       if grep -q '^; restart' "$config"; then
         echo '{"ok":false}'
@@ -281,6 +286,7 @@ printf '; input (device-file "%s")\n' "$device_one" > "$config_comment"
 export KMONAD_CONFIG_DIR="$config_dir"
 export KMONAD_COMMAND="$tmp_dir/bin/kmonad-test"
 export KMONAD_POLL_INTERVAL=1
+export KMONAD_WATCHDOG_TIMEOUT=1
 export KMONAD_TEST_LOG="$log_file"
 export KMONAD_TEST_PID_DIR="$pid_dir"
 export XDG_RUNTIME_DIR="$tmp_dir/run"
@@ -382,6 +388,17 @@ mv "$pid_dir/reloaded" "$config_three"
 wait_for_stopped "$controlled_pid"
 wait_for_file "$pid_dir/three.kbd.pid"
 assert_running "$(pid_for "$config_three")"
+# The child remains alive after losing stdout. The watchdog must recover
+# this mapping without touching the keyboard beside it.
+broken=$(pid_for "$config_three")
+touch "$pid_dir/break-control"
+if "$manager" runtime status "$id" --json > "$tmp_dir/broken" 2>&1; then
+  fail 'closed control pipe unexpectedly succeeded'
+fi
+wait_for_stopped "$broken"
+wait_for_file "$pid_dir/three.kbd.pid"
+"$manager" runtime status "$id" --json | grep -q '"base":"typing"'
+assert_running "$pid_two"
 
 rm "$config_two"
 wait_for_file "$pid_dir/z-duplicate.kbd.pid"
