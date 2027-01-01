@@ -670,6 +670,9 @@ func (m *manager) ownsProcess(config string, process *processState) bool {
 }
 
 func (m *manager) processHealthy(config string, process *processState) bool {
+	if process.control != nil && process.control.failed.Load() {
+		return false
+	}
 	if !m.ownsProcess(config, process) {
 		return false
 	}

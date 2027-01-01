@@ -200,7 +200,14 @@ const (
 
 // KMonadInfo is the manager's bounded version probe and current executable
 // availability. It intentionally excludes the executable path and raw output.
+type EngineCapabilities struct {
+	Control    bool `json:"control"`
+	StateFile  bool `json:"state_file"`
+	StatusJSON bool `json:"status_json"`
+}
+
 type KMonadInfo struct {
+	Features      *EngineCapabilities `json:"features,omitempty"`
 	Source        string              `json:"source,omitempty"`
 	Available     bool                `json:"available"`
 	Version       string              `json:"version,omitempty"`

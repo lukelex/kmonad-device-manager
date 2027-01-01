@@ -1,6 +1,7 @@
 package manager
 
 import (
+	"os"
 	"testing"
 	"time"
 )
@@ -90,5 +91,28 @@ func TestRuntimeSocket(t *testing.T) {
 	r := readAPIResponse(t, reader)
 	if r.Error != nil || r.ID != "runtime" || r.Result.(map[string]any)["keyLock"] != "armed" {
 		t.Fatal(r)
+	}
+}
+
+func TestControlCapabilitiesAndEOF(t *testing.T) {
+	f := engineCapabilities("[--control] [--status-json] [--state-file PATH]")
+	if !f.Control || !f.StateFile || !f.StatusJSON || engineCapabilities("--controlled").Control {
+		t.Fatal(f)
+	}
+	input, output, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := &controller{input: output, output: input}
+	output.Close()
+	done := make(chan struct{})
+	go func() { c.run(&processState{}, nil); close(done) }()
+	select {
+	case <-done:
+		if !c.failed.Load() {
+			t.Fatal("closed pipe was healthy")
+		}
+	case <-time.After(time.Second):
+		t.Fatal("idle EOF was ignored")
 	}
 }

@@ -186,6 +186,25 @@
       ],
       "type": "object"
     },
+    "EngineCapabilities": {
+      "properties": {
+        "control": {
+          "type": "boolean"
+        },
+        "state_file": {
+          "type": "boolean"
+        },
+        "status_json": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "control",
+        "state_file",
+        "status_json"
+      ],
+      "type": "object"
+    },
     "Event": {
       "properties": {
         "cursor": {
@@ -322,6 +341,9 @@
         },
         "compatibility": {
           "type": "string"
+        },
+        "features": {
+          "$ref": "#/$defs/EngineCapabilities"
         },
         "reason": {
           "type": "string"

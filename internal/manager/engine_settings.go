@@ -132,6 +132,12 @@ func (m *manager) configureEngine(raw json.RawMessage) commandResult {
 	if path == "" || !validConfigurationID(id) {
 		return failure("not_found", "unknown configuration")
 	}
+	if f := m.kmonad.Features; f != nil && p.Settings != nil {
+		s := p.Settings
+		if (!f.Control && (s.Control || s.Persist || s.Statistics || len(s.Apps) > 0 || s.MouseLayer != "")) || s.Persist && !f.StateFile {
+			return failure("unsupported_capability", "engine lacks requested control or persistence option")
+		}
+	}
 	env := environmentPreferences(path, id)
 	result := settingsResult{Settings: env.engineSettings, ReporterConfigured: len(env.Reporter) > 0}
 	unavailable := failure("unavailable", "cannot access engine settings storage")

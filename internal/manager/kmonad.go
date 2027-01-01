@@ -4,6 +4,7 @@ import (
 	"context"
 	"regexp"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -15,7 +16,31 @@ var kmonadVersionPattern = regexp.MustCompile(`\b([0-9]+)\.([0-9]+)(?:\.([0-9]+)
 func (m *manager) probeKMonadVersion(parent context.Context) {
 	m.kmonad = probeKMonadInfo(parent, m.kmonadCommand)
 	_, m.kmonad.Source = host.Engine()
+	if prober, ok := host.(interface {
+		KMonadHelp(context.Context, string) (string, error)
+	}); ok && m.kmonad.Available {
+		ctx, cancel := context.WithTimeout(parent, time.Second)
+		defer cancel()
+		if help, err := prober.KMonadHelp(ctx, m.kmonadCommand); err == nil {
+			m.kmonad.Features = engineCapabilities(help)
+		}
+	}
 	m.nextKMonadCheck = time.Now().Add(kmonadAvailabilityCheckInterval)
+}
+
+func engineCapabilities(help string) *EngineCapabilities {
+	var f EngineCapabilities
+	for _, word := range strings.Fields(help) {
+		switch strings.Trim(word, "[],") {
+		case "--control":
+			f.Control = true
+		case "--status-json":
+			f.StatusJSON = true
+		case "--state-file":
+			f.StateFile = true
+		}
+	}
+	return &f
 }
 
 func probeKMonadInfo(parent context.Context, command string) KMonadInfo {

@@ -9,6 +9,7 @@ All notable changes to KMonad Device Manager are documented here.
 - Inspect Linux keyboard state, switch base layers, toggle locks and adjust tapping-term offsets with `runtime` or `runtime.control`.
 - Opt into per-configuration base layer and tapping-term persistence with `persist` in `KDM_ENGINE_SETTINGS`.
 - Use `settings` or `runtime.settings` to save automatic layer mappings, statistics and persistence preferences for one Linux keyboard.
+- Probe engine control, status and persistence flags at startup; recover failed control pipes through the keyboard watchdog.
 
 ### Changed
 

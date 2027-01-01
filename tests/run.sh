@@ -191,6 +191,10 @@ CGO_ENABLED=0 go build -buildvcs=false -trimpath -o "$manager" "$repo_dir/cmd/km
 
 cat > "$tmp_dir/bin/kmonad-test" <<'EOF'
 #!/usr/bin/env bash
+if [ "${1:-}" = --help ]; then
+  echo "--control --state-file"
+  exit 0
+fi
 if [ "${1:-}" = --dry-run ]; then
   if grep -q '^; reject-validation' "$2"; then
     touch "$KMONAD_TEST_PID_DIR/rejected"

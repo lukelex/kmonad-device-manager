@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/lukelex/kmonad-device-manager/internal/platform"
@@ -28,6 +29,7 @@ type preferences struct {
 }
 
 type controller struct {
+	failed atomic.Bool
 	engineHost
 	preferences
 	config        string
@@ -81,6 +83,11 @@ func (m *manager) startWithPreferences(command, config, launch string, stdout, s
 		pref.engineSettings = *saved
 		pref.override = true
 	}
+	if f := m.kmonad.Features; f != nil && (!f.Control || (pref.Persist && !f.StateFile)) {
+		logConfigEvent("control_unavailable", config, "KMonad lacks requested runtime options; using standard supervision", nil)
+		child, err := host.StartKMonad(command, []string{launch}, stdout, stderr)
+		return child, nil, err
+	}
 	var stateFile string
 	if pref.Persist {
 		dir := m.engineStateDir()
@@ -108,7 +115,7 @@ func (m *manager) startWithPreferences(command, config, launch string, stdout, s
 		return nil, nil, err
 	}
 	defer writer.Close()
-	c := &controller{backend, pref, config, input, output, make(chan engineCall)}
+	c := &controller{engineHost: backend, preferences: pref, config: config, input: input, output: output, calls: make(chan engineCall)}
 	child, err := backend.StartControlled(command, launch, stateFile, reader, writer, stderr)
 	if err != nil {
 		c.close()
@@ -159,6 +166,7 @@ func (c *controller) report(ctx context.Context, commands chan<- string) {
 
 func (c *controller) run(process *processState, stopping <-chan struct{}) {
 	defer c.close()
+	defer c.failed.Store(true)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	go func() {
@@ -168,13 +176,31 @@ func (c *controller) run(process *processState, stopping <-chan struct{}) {
 		case <-ctx.Done():
 		}
 	}()
-	lines := bufio.NewScanner(c.output)
-	request := func(line string) (engineReply, bool) {
-		var reply engineReply
-		if _, err := fmt.Fprintln(c.input, line); err != nil || !lines.Scan() {
-			return reply, false
+	replies := make(chan engineReply)
+	go func() {
+		defer close(replies)
+		lines := bufio.NewScanner(c.output)
+		lines.Buffer(nil, 1<<20)
+		for lines.Scan() {
+			var r engineReply
+			if json.Unmarshal(lines.Bytes(), &r) != nil {
+				return
+			}
+			select {
+			case replies <- r:
+			case <-ctx.Done():
+				return
+			}
 		}
-		return reply, json.Unmarshal(lines.Bytes(), &reply) == nil
+	}()
+	request := func(line string) (engineReply, bool) {
+		timer := time.AfterFunc(3*time.Second, c.close)
+		defer timer.Stop()
+		if _, err := fmt.Fprintln(c.input, line); err != nil {
+			return engineReply{}, false
+		}
+		reply, ok := <-replies
+		return reply, ok
 	}
 	commands := make(chan string)
 	if len(c.Reporter) > 0 {
@@ -205,6 +231,8 @@ func (c *controller) run(process *processState, stopping <-chan struct{}) {
 		select {
 		case <-stopping:
 			return
+		case <-replies: // EOF or unsolicited reply: stream is no longer synchronized.
+			return
 		case call := <-c.calls:
 			reply, ok := request(call.line)
 			if !ok {
@@ -225,8 +253,12 @@ func (c *controller) run(process *processState, stopping <-chan struct{}) {
 			}
 		case <-ticks:
 			reply, ok := request("stats")
-			if !ok || !reply.OK {
+			if !ok {
 				return
+			}
+			if !reply.OK {
+				ticks = nil
+				continue
 			}
 			layer := reply.Status.Base
 			if len(reply.Status.Layers) > 0 {
