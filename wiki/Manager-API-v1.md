@@ -269,7 +269,9 @@ They return direct results without an operation or idempotency key.
 - `runtime.settings`: `action` is `get`, `reset` or `set`. Only `set` takes
   `settings`, a replacement object with optional booleans `control`,
   `persist`, `statistics`, an `apps` object mapping app IDs or title aliases
-  to layers, and a `mouse_layer` string. Missing fields are false or empty.
+  to layers, a `mouse_layer` string, and (built-in Linux sources only) `mouse_timeout_ms`
+  (1–60000, 0 defaults to 800) and `titles` (ordered `app`, `pattern`, `alias`
+  objects; first matching title glob selects an alias in `apps`). Missing fields are false or empty.
   Layer mappings require a service-configured reporter. Returns `settings`,
   `override` and `reporter_configured`. Running keyboards restart with activation checks and rollback on failure.
   The owner keeps processing other requests during the control handshake.

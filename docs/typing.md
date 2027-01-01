@@ -31,7 +31,18 @@ kmonad-device-manager settings set cfg_0123 '{"apps":{"firefox":"browser"},"mous
 Use just `apps` for focus or `mouse_layer` for movement alone. Define the
 layers in your layout. A configured external reporter takes precedence.
 
-## Optional trusted reporter for title rules
+Set `mouse_timeout_ms` to 1–60000 (default 800). Continuing movement can
+restore a dismissed mouse overlay. Each source reconnects independently.
+For title matching, supply `titles` in priority order. Each entry selects
+an exact `app`, a case-sensitive Go `path.Match` glob `pattern` and an
+`alias` defined in `apps`. The first match wins; without a match, the app ID
+is used directly. Window titles stay inside the reporter.
+
+```sh
+kmonad-device-manager settings set cfg_0123 '{"apps":{"docs":"reading"},"titles":[{"app":"firefox","pattern":"*Docs*","alias":"docs"}],"mouse_layer":"pointer","mouse_timeout_ms":1200}'
+```
+
+## Optional trusted external reporter
 
 Use a KMonad build with `--control`, `context`, `mouse` and `stats` support.
 Set `KDM_ENGINE_SETTINGS` in the **manager service** environment to a JSON

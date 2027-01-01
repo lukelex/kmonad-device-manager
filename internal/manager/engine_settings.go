@@ -5,8 +5,10 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/lukelex/kmonad-device-manager/internal/platform"
 	"io"
 	"os"
+	"path"
 	"path/filepath"
 	"reflect"
 	"strings"
@@ -16,11 +18,13 @@ import (
 // Only expose data to clients. The reporter executable, its arguments and
 // filesystem paths always come from the service environment.
 type engineSettings struct {
-	Control    bool              `json:"control"`
-	Persist    bool              `json:"persist"`
-	Statistics bool              `json:"statistics"`
-	Apps       map[string]string `json:"apps"`
-	MouseLayer string            `json:"mouse_layer"`
+	Control      bool                 `json:"control"`
+	Persist      bool                 `json:"persist"`
+	Statistics   bool                 `json:"statistics"`
+	Apps         map[string]string    `json:"apps"`
+	Titles       []platform.TitleRule `json:"titles,omitempty"`
+	MouseTimeout int                  `json:"mouse_timeout_ms,omitempty"`
+	MouseLayer   string               `json:"mouse_layer"`
 }
 
 type settingsParams struct {
@@ -49,6 +53,17 @@ func (s engineSettings) valid() bool {
 	}
 	for k, v := range s.Apps {
 		if !valid(k) || !valid(v) {
+			return false
+		}
+	}
+	if s.MouseTimeout < 0 || s.MouseTimeout > 60000 || s.MouseTimeout != 0 && s.MouseLayer == "" {
+		return false
+	}
+	for _, rule := range s.Titles {
+		if !valid(rule.App) || !valid(rule.Alias) || !valid(rule.Pattern) || s.Apps[rule.Alias] == "" {
+			return false
+		}
+		if _, err := path.Match(rule.Pattern, ""); err != nil {
 			return false
 		}
 	}
@@ -96,6 +111,12 @@ func settingsCLI(args []string, jsonOutput bool) int {
 	}
 	s := r.Settings
 	fmt.Printf("Override: %t\nReporter configured: %t\nControl requested: %t\nPersistence: %t\nStatistics: %t\nApplications: %v\nMouse layer: %s\n", r.Override, r.ReporterConfigured, s.Control, s.Persist, s.Statistics, s.Apps, s.MouseLayer)
+	if s.MouseTimeout != 0 {
+		fmt.Printf("Mouse idle: %d ms\n", s.MouseTimeout)
+	}
+	for _, rule := range s.Titles {
+		fmt.Printf("Title: %s %q → %s\n", rule.App, rule.Pattern, rule.Alias)
+	}
 	return 0
 }
 
@@ -147,6 +168,9 @@ func (m *manager) configureEngine(raw json.RawMessage) commandResult {
 	}
 	env := environmentPreferences(path, id)
 	result := settingsResult{Settings: env.engineSettings, ReporterConfigured: len(env.Reporter) > 0}
+	if s := p.Settings; result.ReporterConfigured && s != nil && (s.MouseTimeout != 0 || len(s.Titles) > 0) {
+		return failure("invalid_request", "configure title rules and idle timeout on your external reporter")
+	}
 	focus, mouse := result.ReporterConfigured, result.ReporterConfigured
 	if !focus {
 		focus, mouse = host.ReporterSources()
@@ -251,6 +275,9 @@ func (a *settingsActivation) observe(m *manager, now time.Time) (ready, finished
 	}
 	if c != nil && (c.failed.Load() || c.statsFailed.Load() || c.reporterStopped.Load() || c.persistence != nil && c.persistence.failed.Load()) {
 		return false, true
+	}
+	if c != nil && !c.sourcesReady() {
+		return false, false
 	}
 	if a.probe != nil {
 		select {

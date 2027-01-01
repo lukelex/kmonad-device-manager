@@ -710,6 +710,25 @@
       ],
       "type": "object"
     },
+    "TitleRule": {
+      "properties": {
+        "alias": {
+          "type": "string"
+        },
+        "app": {
+          "type": "string"
+        },
+        "pattern": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "app",
+        "pattern",
+        "alias"
+      ],
+      "type": "object"
+    },
     "ValidationResult": {
       "properties": {
         "candidate_digest": {
@@ -1329,11 +1348,23 @@
         "mouse_layer": {
           "type": "string"
         },
+        "mouse_timeout_ms": {
+          "type": "integer"
+        },
         "persist": {
           "type": "boolean"
         },
         "statistics": {
           "type": "boolean"
+        },
+        "titles": {
+          "items": {
+            "$ref": "#/$defs/TitleRule"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
         }
       },
       "required": [
@@ -2820,11 +2851,41 @@
             "mouse_layer": {
               "type": "string"
             },
+            "mouse_timeout_ms": {
+              "maximum": 60000,
+              "minimum": 0,
+              "type": "integer"
+            },
             "persist": {
               "type": "boolean"
             },
             "statistics": {
               "type": "boolean"
+            },
+            "titles": {
+              "items": {
+                "properties": {
+                  "alias": {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "app": {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "pattern": {
+                    "minLength": 1,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "app",
+                  "pattern",
+                  "alias"
+                ],
+                "type": "object"
+              },
+              "type": "array"
             }
           },
           "type": "object"

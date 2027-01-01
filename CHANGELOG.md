@@ -23,6 +23,8 @@ All notable changes to KMonad Device Manager are documented here.
 
 - Support runtime control, streaming, statistics and persistence in direct macOS and Windows desktop kits. Privileged macOS broker launches remain snapshot-only.
 
+- Set mouse overlay timeout and match window title patterns with the built-in Linux reporter. Focus and mouse sources recover independently.
+
 ### Changed
 
 - Reload compatible managed revisions without changing the keyboard process or the prior immutable revision.

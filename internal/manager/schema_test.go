@@ -87,6 +87,9 @@ func wireSchema(t *testing.T) schema {
 	cursor["oneOf"] = []schema{{"maxProperties": 0}, {"required": []string{"cursor"}, "maxProperties": 1}, {"required": []string{"after_event_id", "after_server_id"}, "maxProperties": 2}}
 	settingsInput := object(schema{"control": schema{"type": "boolean"}, "persist": schema{"type": "boolean"}, "statistics": schema{"type": "boolean"}, "apps": schema{"type": []string{"object", "null"}, "additionalProperties": text}, "mouse_layer": schema{"type": "string"}})
 	settingsInput["additionalProperties"] = false
+	fields := settingsInput["properties"].(schema)
+	fields["mouse_timeout_ms"] = schema{"type": "integer", "minimum": 0, "maximum": 60000}
+	fields["titles"] = schema{"type": "array", "items": object(schema{"app": text, "pattern": text, "alias": text}, "app", "pattern", "alias")}
 	methods := map[string]struct{ params, result schema }{
 		"session.hello":    {single("supported_versions", schema{"type": "array", "contains": schema{"const": 1}}), object(schema{"selected_version": schema{"const": 1}, "server_id": text, "manager_version": text, "state_revision": number}, "selected_version", "server_id", "manager_version", "state_revision")},
 		"runtime.settings": {object(schema{"action": schema{"enum": []string{"get", "set", "reset"}}, "configuration_id": text, "settings": settingsInput}, "action", "configuration_id"), shape(settingsResult{})},

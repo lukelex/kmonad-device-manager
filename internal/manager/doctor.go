@@ -289,7 +289,7 @@ func (s *configState) engineHealth() engineHealth {
 	}
 	if c.reporting() {
 		h.Reporter = "running"
-		if c.reporterStopped.Load() || c.failed.Load() {
+		if !c.sourcesReady() || c.reporterStopped.Load() || c.failed.Load() {
 			h.Reporter = "failed"
 		}
 	}

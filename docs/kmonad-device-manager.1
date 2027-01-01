@@ -926,7 +926,7 @@ get reads preferences, set replaces them, reset removes the override and restore
 Opaque ID from config list.
 .TP
 .B JSON
-Required only for set. JSON object with optional booleans control (request a compatible control pipe), persist (remember base and tapping-term offset), statistics (collect typing activity), apps (app ID or title alias to layer object) and mouse_layer (movement layer name). Omitted values are false or empty; bundled control is always available.
+Required only for set. JSON object with optional booleans control (request a compatible control pipe), persist (remember base and tapping-term offset), statistics (collect typing activity), apps (app ID or title alias to layer object) mouse_layer (movement layer name), mouse_timeout_ms (1–60000, 0 uses 800 ms) and titles (ordered app, pattern, alias objects; first matching title glob selects an apps alias). Timeout and title options require the built-in reporter. Omitted values are false or empty; bundled control is always available.
 .TP
 .B --json
 Emit machine-readable JSON. Service mode emits one JSON object per log line; all one-shot commands emit one JSON document.
@@ -936,6 +936,7 @@ Returns settings, override and reporter_configured. JSON errors go to stderr.
 kmonad-device-manager settings get cfg_0123 --json
 kmonad-device-manager settings set cfg_0123 '{"statistics":true,"persist":true}'
 kmonad-device-manager settings set cfg_0123 '{"apps":{"firefox":"browser"},"mouse_layer":"pointer"}'
+kmonad-device-manager settings set cfg_0123 '{"apps":{"docs":"reading"},"titles":[{"app":"firefox","pattern":"*Docs*","alias":"docs"}],"mouse_layer":"pointer","mouse_timeout_ms":1200}'
 kmonad-device-manager settings reset cfg_0123
 .EE
 .SS RUNTIME

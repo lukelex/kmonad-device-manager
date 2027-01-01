@@ -193,7 +193,8 @@ type System interface {
 	StartControlled(string, []string, *os.File, io.Writer, io.Writer) (ChildProcess, error)
 	ReportContext(context.Context, []string, func(string)) error
 	ReporterSources() (bool, bool)
-	ReportLayers(context.Context, bool, string, func(string)) error
+	ReportFocus(context.Context, []TitleRule, func(string)) error
+	ReportMouse(context.Context, string, time.Duration, func(string)) error
 	KMonadVersion(ctx context.Context, command string) (string, error)
 	RuntimeDir() (string, error)
 	ConfigHome() string
@@ -247,4 +248,11 @@ type System interface {
 
 func Default() System {
 	return defaultSystem{}
+}
+
+// TitleRule selects a configured alias without forwarding window titles.
+type TitleRule struct {
+	App     string `json:"app"`
+	Pattern string `json:"pattern"`
+	Alias   string `json:"alias"`
 }

@@ -8,6 +8,7 @@ import (
 	"io"
 	"net"
 	"os"
+	"path"
 	"time"
 
 	"golang.org/x/sys/unix"
@@ -19,12 +20,14 @@ func focusSocket() string {
 	}
 	return os.Getenv("I3SOCK")
 }
+
 func (defaultSystem) ReporterSources() (bool, bool) {
 	return focusSocket() != "", os.Getenv("KDM_MOUSE_DEVICE") != ""
 }
 
-// Read only the app identifier. Window titles and input data never leave the backend.
+// Match titles locally. Window titles and input data never leave the backend.
 type focusNode struct {
+	Title   string `json:"name"`
 	Focused bool   `json:"focused"`
 	App     string `json:"app_id"`
 	Props   struct {
@@ -34,22 +37,31 @@ type focusNode struct {
 	Floating []focusNode `json:"floating_nodes"`
 }
 
-func (n focusNode) active() (string, bool) {
+func (n focusNode) active(rules []TitleRule) (string, bool) {
 	if n.Focused {
-		if n.App != "" {
-			return n.App, true
+		id := n.App
+		if id == "" {
+			id = n.Props.Class
 		}
-		return n.Props.Class, true
+		for _, rule := range rules {
+			if id == rule.App {
+				if match, _ := path.Match(rule.Pattern, n.Title); match {
+					return rule.Alias, true
+				}
+			}
+		}
+		return id, true
 	}
 	for _, children := range [][]focusNode{n.Nodes, n.Floating} {
 		for _, c := range children {
-			if id, ok := c.active(); ok {
+			if id, ok := c.active(rules); ok {
 				return id, true
 			}
 		}
 	}
 	return "", false
 }
+
 func ipcSend(w io.Writer, kind uint32, payload string) error {
 	b := make([]byte, 14+len(payload))
 	copy(b, "i3-ipc")
@@ -59,6 +71,7 @@ func ipcSend(w io.Writer, kind uint32, payload string) error {
 	_, err := w.Write(b)
 	return err
 }
+
 func ipcRead(r io.Reader) (uint32, []byte, error) {
 	var h [14]byte
 	if _, err := io.ReadFull(r, h[:]); err != nil {
@@ -72,7 +85,8 @@ func ipcRead(r io.Reader) (uint32, []byte, error) {
 	_, err := io.ReadFull(r, b)
 	return binary.NativeEndian.Uint32(h[10:]), b, err
 }
-func watchFocus(ctx context.Context, send func(string)) error {
+
+func (defaultSystem) ReportFocus(ctx context.Context, rules []TitleRule, send func(string)) error {
 	conn, err := new(net.Dialer).DialContext(ctx, "unix", focusSocket())
 	if err != nil {
 		return err
@@ -90,6 +104,7 @@ func watchFocus(ctx context.Context, send func(string)) error {
 	if err != nil || kind != 2 || json.Unmarshal(data, &ack) != nil || !ack.Success {
 		return errors.New("focus subscription failed")
 	}
+	first := true
 	last := ""
 	pending := false
 	for {
@@ -110,8 +125,9 @@ func watchFocus(ctx context.Context, send func(string)) error {
 		if err := json.Unmarshal(data, &tree); err != nil {
 			return err
 		}
-		id, _ := tree.active()
-		if id != last {
+		id, _ := tree.active(rules)
+		if first || id != last {
+			first = false
 			send("focus " + id)
 			last = id
 		}
@@ -122,6 +138,7 @@ func watchFocus(ctx context.Context, send func(string)) error {
 		pending = false
 	}
 }
+
 func relativeMotion(b []byte, offset int) bool {
 	for len(b) >= offset+8 {
 		ev := b[offset:]
@@ -132,36 +149,37 @@ func relativeMotion(b []byte, offset int) bool {
 	}
 	return false
 }
-func (defaultSystem) ReportLayers(parent context.Context, focus bool, mouse string, send func(string)) error {
+
+func (defaultSystem) ReportMouse(parent context.Context, mouse string, timeout time.Duration, send func(string)) error {
 	ctx, cancel := context.WithCancel(parent)
 	defer cancel()
-	failures := make(chan error, 2)
+	failures := make(chan error, 1)
 	motion := make(chan struct{}, 1)
-	if focus {
-		go func() { failures <- watchFocus(ctx, send) }()
+	f, err := os.OpenFile(os.Getenv("KDM_MOUSE_DEVICE"), os.O_RDONLY|unix.O_NONBLOCK, 0)
+	if err != nil {
+		return err
 	}
-	if mouse != "" {
-		f, err := os.OpenFile(os.Getenv("KDM_MOUSE_DEVICE"), os.O_RDONLY|unix.O_NONBLOCK, 0)
-		if err != nil {
-			return err
-		}
-		observer := &linuxKeypressObserver{file: f}
-		go func() {
-			failures <- observer.wait(ctx, func(data []byte, offset int) bool {
-				if relativeMotion(data, offset) {
-					select {
-					case motion <- struct{}{}:
-					default:
-					}
+	observer := &linuxKeypressObserver{file: f}
+	go func() {
+		failures <- observer.wait(ctx, func(data []byte, offset int) bool {
+			if relativeMotion(data, offset) {
+				select {
+				case motion <- struct{}{}:
+				default:
 				}
-				return false
-			})
-		}()
+			}
+			return false
+		})
+	}()
+	send("mouse")
+	if timeout <= 0 {
+		timeout = 800 * time.Millisecond
 	}
+	var last time.Time
 	timer := time.NewTimer(time.Hour)
 	timer.Stop()
 	defer timer.Stop()
-	active := false
+
 	for {
 		select {
 		case <-ctx.Done():
@@ -169,14 +187,14 @@ func (defaultSystem) ReportLayers(parent context.Context, focus bool, mouse stri
 		case err := <-failures:
 			return err
 		case <-motion:
-			if !active {
+			if time.Since(last) >= min(50*time.Millisecond, timeout/2) {
 				send("mouse " + mouse)
-				active = true
+				last = time.Now()
 			}
-			timer.Reset(800 * time.Millisecond)
+			timer.Reset(timeout)
 		case <-timer.C:
 			send("mouse")
-			active = false
+			last = time.Time{}
 		}
 	}
 }

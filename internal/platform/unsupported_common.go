@@ -32,7 +32,10 @@ func (unsupportedSystem) ReportContext(context.Context, []string, func(string)) 
 	return unsupported()
 }
 func (unsupportedSystem) ReporterSources() (bool, bool) { return false, false }
-func (unsupportedSystem) ReportLayers(context.Context, bool, string, func(string)) error {
+func (unsupportedSystem) ReportFocus(context.Context, []TitleRule, func(string)) error {
+	return unsupported()
+}
+func (unsupportedSystem) ReportMouse(context.Context, string, time.Duration, func(string)) error {
 	return unsupported()
 }
 func (unsupportedSystem) KMonadVersion(context.Context, string) (string, error) {

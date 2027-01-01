@@ -48,6 +48,8 @@ func (w *persistenceLog) Write(data []byte) (int, error) {
 
 type controller struct {
 	statsFailed     atomic.Bool
+	focusReady      atomic.Bool
+	mouseReady      atomic.Bool
 	reporterStopped atomic.Bool
 	persistence     *persistenceLog
 	updates         chan<- struct{}
@@ -180,6 +182,28 @@ type engineReply struct {
 	Status  runtimeStatus  `json:"status"`
 }
 
+func (c *controller) sourcesReady() bool {
+	return len(c.Reporter) > 0 || (len(c.Apps) == 0 || c.focusReady.Load()) && (c.MouseLayer == "" || c.mouseReady.Load())
+}
+
+// Retry the failing source independently; a missing mouse must not clear focus.
+func (c *controller) retrySource(ctx context.Context, ready *atomic.Bool, clear string, run func(func(string)) error, send func(string)) {
+	for ctx.Err() == nil {
+		err := run(func(line string) { ready.Store(true); send(line) })
+		ready.Store(false)
+		if ctx.Err() != nil {
+			return
+		}
+		send(clear)
+		logConfigEvent("reporter_retry", c.config, "automatic layer source disconnected", map[string]any{"source": clear, "error": fmt.Sprint(err)})
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(2 * time.Second):
+		}
+	}
+}
+
 func (c *controller) report(ctx context.Context, commands chan<- string) {
 	send := func(line string) {
 		select {
@@ -202,12 +226,18 @@ func (c *controller) report(ctx context.Context, commands chan<- string) {
 			send(line)
 		}
 	}
-	var err error
-	if len(c.Reporter) > 0 {
-		err = c.backend.ReportContext(ctx, c.Reporter, handle)
-	} else {
-		err = c.backend.ReportLayers(ctx, len(c.Apps) > 0, c.MouseLayer, handle)
+	if len(c.Reporter) == 0 {
+		if len(c.Apps) > 0 {
+			go c.retrySource(ctx, &c.focusReady, "focus", func(cb func(string)) error { return c.backend.ReportFocus(ctx, c.Titles, cb) }, handle)
+		}
+		if c.MouseLayer != "" {
+			go c.retrySource(ctx, &c.mouseReady, "mouse", func(cb func(string)) error {
+				return c.backend.ReportMouse(ctx, c.MouseLayer, time.Duration(c.MouseTimeout)*time.Millisecond, cb)
+			}, handle)
+		}
+		return
 	}
+	err := c.backend.ReportContext(ctx, c.Reporter, handle)
 	if ctx.Err() == nil {
 		c.reporterStopped.Store(true)
 	}

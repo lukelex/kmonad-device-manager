@@ -38,7 +38,7 @@ func TestEngineSettings(t *testing.T) {
 	request := func(fields string) commandResult {
 		return m.configureEngine([]byte(`{"configuration_id":"` + id + `",` + fields + `}`))
 	}
-	for _, bad := range []string{`{"reporter":["untrusted"]}`, `{"history_dir":"/tmp"}`, `{"mouse_layer":"nav\nreload"}`, `{"apps":{"bad":""}}`} {
+	for _, bad := range []string{`{"reporter":["untrusted"]}`, `{"history_dir":"/tmp"}`, `{"mouse_layer":"nav\nreload"}`, `{"apps":{"bad":""}}`, `{"mouse_timeout_ms":60001}`, `{"titles":[{"app":"browser","pattern":"[","alias":"bad"}]}`} {
 		if r := request(`"action":"set","settings":` + bad); r.err == nil || s.preferencesChanged {
 			t.Fatal(r)
 		}
