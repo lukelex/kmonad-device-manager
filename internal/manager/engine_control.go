@@ -17,7 +17,7 @@ import (
 )
 
 type engineHost interface {
-	StartControlled(string, string, string, *os.File, io.Writer, io.Writer) (platform.ChildProcess, error)
+	StartControlled(string, []string, *os.File, io.Writer, io.Writer) (platform.ChildProcess, error)
 	ReportContext(context.Context, []string, func(string)) error
 }
 
@@ -29,7 +29,9 @@ type preferences struct {
 }
 
 type controller struct {
-	failed atomic.Bool
+	updates chan<- struct{}
+	latest  atomic.Pointer[runtimeStatus]
+	failed  atomic.Bool
 	engineHost
 	preferences
 	config        string
@@ -116,7 +118,15 @@ func (m *manager) startWithPreferences(command, config, launch string, stdout, s
 	}
 	defer writer.Close()
 	c := &controller{engineHost: backend, preferences: pref, config: config, input: input, output: output, calls: make(chan engineCall)}
-	child, err := backend.StartControlled(command, launch, stateFile, reader, writer, stderr)
+	c.updates = m.runtimeUpdates
+	args := []string{"--control"}
+	if m.kmonad.Features != nil && m.kmonad.Features.StatusJSON {
+		args = append([]string{"--status-json"}, args...)
+	}
+	if stateFile != "" {
+		args = append(args, "--state-file", stateFile)
+	}
+	child, err := backend.StartControlled(command, append(args, launch), reader, writer, stderr)
 	if err != nil {
 		c.close()
 		return nil, nil, err
@@ -182,9 +192,26 @@ func (c *controller) run(process *processState, stopping <-chan struct{}) {
 		lines := bufio.NewScanner(c.output)
 		lines.Buffer(nil, 1<<20)
 		for lines.Scan() {
+			var frame struct {
+				OK *bool `json:"ok"`
+				runtimeStatus
+			}
+			if json.Unmarshal(lines.Bytes(), &frame) != nil {
+				return
+			}
+			if frame.OK == nil {
+				if frame.Base == "" {
+					return
+				}
+				c.updateStatus(frame.runtimeStatus)
+				continue
+			}
 			var r engineReply
 			if json.Unmarshal(lines.Bytes(), &r) != nil {
 				return
+			}
+			if r.OK && r.Status.Base != "" {
+				c.updateStatus(r.Status)
 			}
 			select {
 			case replies <- r:

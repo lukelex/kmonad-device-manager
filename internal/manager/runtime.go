@@ -47,6 +47,9 @@ func (m *manager) run(ctx context.Context, interval time.Duration) {
 			}
 			return
 		case <-ticker.C:
+		case <-m.runtimeUpdates:
+			m.publishRuntime()
+			reconcile = false
 		case command := <-m.commands:
 			next := m.executeCommand(command)
 			reconcile = next == reconcileAfterCommand

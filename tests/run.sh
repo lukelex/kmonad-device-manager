@@ -192,7 +192,7 @@ CGO_ENABLED=0 go build -buildvcs=false -trimpath -o "$manager" "$repo_dir/cmd/km
 cat > "$tmp_dir/bin/kmonad-test" <<'EOF'
 #!/usr/bin/env bash
 if [ "${1:-}" = --help ]; then
-  echo "--control --state-file"
+  echo "--control --state-file --status-json"
   exit 0
 fi
 if [ "${1:-}" = --dry-run ]; then
@@ -208,6 +208,10 @@ fi
 if [ "${1:-}" = --version ]; then
   printf '%s\n' 'KMonad 0.4.1'
   exit 0
+fi
+if [ "$1" = --status-json ]; then
+  echo '{"base":"typing","layers":["nav"],"keyLock":"armed"}'
+  shift
 fi
 controlled=false
 if [ "$1" = --control ]; then
@@ -364,6 +368,7 @@ wait_for_file "$pid_dir/state-path"
 assert_equals "$STATE_DIRECTORY/engine/$id.state" "$(cat "$pid_dir/state-path")"
 wait_for_file "$pid_dir/three.kbd.pid"
 controlled_pid="$(pid_for "$config_three")"
+"$manager" snapshot --json | grep -q '"keyLock":"armed"'
 "$manager" runtime term "$id" -15 --json | grep -q '"termOffset":-15'
 printf '; compatible\n' >> "$config_three"
 wait_for_file "$pid_dir/reloaded"

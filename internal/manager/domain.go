@@ -142,6 +142,7 @@ type ManagerHealth struct {
 // goroutine. StateRevision advances only when a public state transition is
 // published as an event; unchanged reads and reconciliation keep it stable.
 type Snapshot struct {
+	Runtime        map[string]*runtimeStatus `json:"runtime,omitempty"`
 	Typing         map[string]*TypingSummary `json:"typing,omitempty"`
 	StateRevision  uint64                    `json:"state_revision"`
 	EventCursor    EventCursor               `json:"event_cursor"`

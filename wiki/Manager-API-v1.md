@@ -1001,3 +1001,12 @@ Errors include `retryable` and may supply `remediation`. A `stale_revision` erro
 - Capabilities, not client OS checks, govern feature availability.
 - No client can use the API to access another user's manager, arbitrary paths,
   arbitrary commands, or a network listener.
+
+### Live keyboard state
+
+`snapshot.get` includes an optional `runtime` object keyed by configuration ID.
+Each value has the same fields as `runtime.control` status. Subscribe after the
+snapshot cursor. On `configuration.runtime_changed` replace the entry with
+`data.runtime` when present; null removes it. Events without that field describe
+supervision changes. Status streams sample changes, so brief transitions can be
+missed. Without `--status-json` only command replies refresh the sample.

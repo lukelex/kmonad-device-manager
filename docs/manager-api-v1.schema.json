@@ -683,6 +683,12 @@
             "null"
           ]
         },
+        "runtime": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
         "state_revision": {
           "type": "integer"
         },

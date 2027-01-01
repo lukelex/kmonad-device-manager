@@ -13,6 +13,8 @@ All notable changes to KMonad Device Manager are documented here.
 
 - Restore previous preferences after failed live settings activation and remove saved engine state with deleted managed configurations.
 
+- Stream layers, locks, recording and tapping-term changes through snapshots, watch and configuration runtime events.
+
 ### Changed
 
 - Reload compatible external binding edits in place on controlled Linux engines. Invalid edits retain the last good bindings; incompatible edits restart from the validated snapshot.

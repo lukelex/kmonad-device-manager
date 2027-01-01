@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"reflect"
 	"strconv"
 	"strings"
 	"time"
@@ -117,4 +118,49 @@ func (t runtimeTarget) execute(parent context.Context) commandResult {
 	case <-ctx.Done():
 	}
 	return commandResult{err: &apiError{Code: "deadline_exceeded", Message: "check runtime status before retrying; command outcome unknown"}}
+}
+
+// Only immutable samples cross the control/owner boundary. Coalesce wakeups
+// when reconciliation is busy so the engine's output pipe keeps draining.
+func (c *controller) updateStatus(s runtimeStatus) {
+	if reflect.DeepEqual(c.latest.Load(), &s) {
+		return
+	}
+	c.latest.Store(&s)
+	select {
+	case c.updates <- struct{}{}:
+	default:
+	}
+}
+
+func (m *manager) publishRuntime() {
+	var next map[string]*runtimeStatus
+	for path, state := range m.states {
+		if state.process == nil || state.process.control == nil || state.process.control.failed.Load() {
+			continue
+		}
+		sample := state.process.control.latest.Load()
+		if sample == nil {
+			continue
+		}
+		if next == nil {
+			next = map[string]*runtimeStatus{}
+		}
+		id := m.engineID(path)
+		next[id] = sample
+		if m.live[id] != sample {
+			m.publishEvent(EventConfigurationRuntimeChanged, ResourceRef{Kind: ResourceConfiguration, ID: id}, ReasonRuntimeRunning, map[string]any{"runtime": sample})
+		}
+	}
+	for id := range m.live {
+		if next[id] == nil {
+			m.publishEvent(EventConfigurationRuntimeChanged, ResourceRef{Kind: ResourceConfiguration, ID: id}, ReasonRuntimeProcessExited, map[string]any{"runtime": nil})
+		}
+	}
+	m.live = next
+}
+func printRuntime(samples map[string]*runtimeStatus) {
+	for id, s := range samples {
+		fmt.Printf("%s base=%q layers=%q locks=%q keyLock=%s recording=%t offset=%dms\n", id, s.Base, s.Layers, s.LockedLayers, s.KeyLock, s.Recording, s.TermOffset)
+	}
 }

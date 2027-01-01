@@ -62,6 +62,7 @@ func snapshotCLI(arguments []string, jsonOutput bool) int {
 		return 0
 	}
 	fmt.Printf("REVISION: %d\nHEALTHY: %t\nDEVICES: %d\nCONFIGURATIONS: %d\nOPERATIONS: %d\n", snapshot.StateRevision, snapshot.Health.Healthy, len(snapshot.Devices), len(snapshot.Configurations), len(snapshot.Operations))
+	printRuntime(snapshot.Runtime)
 	for name, summary := range snapshot.Typing {
 		fmt.Printf("%q %s\n", name, summary.dashboard())
 	}

@@ -116,3 +116,20 @@ func TestControlCapabilitiesAndEOF(t *testing.T) {
 		t.Fatal("idle EOF was ignored")
 	}
 }
+
+func TestRuntimeEventsCoalesceAndClear(t *testing.T) {
+	c := &controller{}
+	m := manager{states: map[string]*configState{"layout": {process: &processState{control: c}}}}
+	c.updateStatus(runtimeStatus{Base: "typing"})
+	m.publishRuntime()
+	c.updateStatus(runtimeStatus{Base: "typing"})
+	m.publishRuntime()
+	if len(m.events) != 1 || m.live[opaqueExternalConfigurationID("layout")].Base != "typing" {
+		t.Fatal(m.events)
+	}
+	delete(m.states, "layout")
+	m.publishRuntime()
+	if len(m.events) != 2 || m.events[1].Data["runtime"] != nil {
+		t.Fatal(m.events)
+	}
+}

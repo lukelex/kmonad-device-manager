@@ -67,11 +67,7 @@ func (system defaultSystem) StartKMonad(command string, arguments []string, stdo
 	return system.startEngine(command, arguments, nil, stdout, stderr)
 }
 
-func (system defaultSystem) StartControlled(command, config, stateFile string, stdin *os.File, stdout, stderr io.Writer) (ChildProcess, error) {
-	args := []string{"--control", config}
-	if stateFile != "" {
-		args = []string{"--control", "--state-file", stateFile, config}
-	}
+func (system defaultSystem) StartControlled(command string, args []string, stdin *os.File, stdout, stderr io.Writer) (ChildProcess, error) {
 	return system.startEngine(command, args, stdin, stdout, stderr)
 }
 
@@ -862,6 +858,9 @@ func (defaultSystem) ProcessMatchesCommand(pid int, command, config string) bool
 	if n := len(arguments); n >= 5 && arguments[n-4] == "--control" && arguments[n-3] == "--state-file" && filepath.IsAbs(arguments[n-2]) && arguments[n-1] == config {
 		arguments = append(arguments[:n-4], config)
 	} else if n >= 3 && arguments[n-2] == "--control" && arguments[n-1] == config {
+		arguments = append(arguments[:n-2], config)
+	}
+	if n := len(arguments); n >= 3 && arguments[n-2] == "--status-json" && arguments[n-1] == config {
 		arguments = append(arguments[:n-2], config)
 	}
 	if len(arguments) == 2 && arguments[1] == config && argumentMatches(arguments[0]) {

@@ -1,6 +1,7 @@
 package manager
 
 import (
+	"maps"
 	"sort"
 	"time"
 )
@@ -35,6 +36,7 @@ func (m *manager) snapshot() Snapshot {
 		}
 	}
 	return Snapshot{
+		Runtime:        maps.Clone(m.live),
 		Typing:         typing,
 		StateRevision:  m.stateRevision,
 		EventCursor:    EventCursor{EventID: m.nextEventID, StateRevision: m.stateRevision},

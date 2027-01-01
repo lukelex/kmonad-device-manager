@@ -21,11 +21,16 @@ func watchCLI(ctx context.Context, jsonOutput bool) int {
 				return false, encoder.Encode(map[string]Snapshot{"snapshot": s})
 			}
 			_, err := fmt.Printf("SNAPSHOT %d\tdevices=%d\tconfigurations=%d\thealthy=%t\n", s.StateRevision, len(s.Devices), len(s.Configurations), s.Health.Healthy)
+			printRuntime(s.Runtime)
 			return false, err
 		},
 		event: func(e Event) (bool, error) {
 			if jsonOutput {
 				return false, encoder.Encode(map[string]Event{"event": e})
+			}
+			if value, ok := e.Data["runtime"]; ok {
+				b, _ := json.Marshal(value)
+				fmt.Printf("%s runtime %s\n", e.Resource.ID, b)
 			}
 			_, err := fmt.Printf("%d\t%s\t%s\t%s\n", e.EventID, e.Type, e.Resource.ID, e.ReasonCode)
 			return false, err

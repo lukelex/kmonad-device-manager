@@ -174,6 +174,7 @@ func (m *manager) capturePublicState() publicState {
 // Only the owner holds these two sets of maps. Snapshot responses copy their
 // contents into slices before the next owner command can reuse either set.
 func (m *manager) refreshPublicState() publicState {
+	m.publishRuntime()
 	before := m.lastPublicState
 	after := m.populatePublicState(m.sparePublicState)
 	m.lastPublicState, m.sparePublicState = after, before
