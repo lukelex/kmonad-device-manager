@@ -72,6 +72,18 @@ of its engine at link time and resolves `../lib/kmonad-device-manager/engines/<s
 relative to its own executable. Never strip or sign the engine after hashing it.
 To roll back, reinstall the previous complete package and restart the service.
 
+## Pinned Linux runtime acceptance
+
+Run `KMONAD_TEST_RUNTIME=1 tests/acceptance/runtime-engine.sh /absolute/path/to/kmonad`
+with the Linux executable from the release kit. The script checks its commit
+against `packaging/engine.lock`. It requires Go, a C compiler, Linux uinput
+headers, `jq`, access to `/dev/uinput`, and read permission for new evdev nodes.
+
+The test launches an isolated manager with a temporary virtual keyboard.
+It sends no keypresses. It checks streamed state, runtime commands, typing
+statistics, compatible reload, invalid candidate handling and saved preferences
+after restart. It leaves the installed service and physical keyboards alone.
+
 ## Interactive Docker environment
 
 Build the development image and open an interactive shell:
