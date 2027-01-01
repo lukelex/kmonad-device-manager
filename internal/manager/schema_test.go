@@ -85,10 +85,13 @@ func wireSchema(t *testing.T) schema {
 	create["not"] = schema{"anyOf": []schema{{"required": []string{"configuration_id"}}, {"required": []string{"expected_revision"}}}}
 	cursor := object(schema{"cursor": text, "after_event_id": number, "after_server_id": text})
 	cursor["oneOf"] = []schema{{"maxProperties": 0}, {"required": []string{"cursor"}, "maxProperties": 1}, {"required": []string{"after_event_id", "after_server_id"}, "maxProperties": 2}}
+	settingsInput := object(schema{"control": schema{"type": "boolean"}, "persist": schema{"type": "boolean"}, "statistics": schema{"type": "boolean"}, "apps": schema{"type": []string{"object", "null"}, "additionalProperties": text}, "mouse_layer": schema{"type": "string"}})
+	settingsInput["additionalProperties"] = false
 	methods := map[string]struct{ params, result schema }{
-		"session.hello":   {single("supported_versions", schema{"type": "array", "contains": schema{"const": 1}}), object(schema{"selected_version": schema{"const": 1}, "server_id": text, "manager_version": text, "state_revision": number}, "selected_version", "server_id", "manager_version", "state_revision")},
-		"runtime.control": {shape(runtimeParams{}), shape(runtimeStatus{})},
-		"manager.get":     {empty, shape(ManagerInfo{})}, "snapshot.get": {empty, shape(Snapshot{})}, "events.subscribe": {cursor, shape(eventSubscriptionResult{})},
+		"session.hello":    {single("supported_versions", schema{"type": "array", "contains": schema{"const": 1}}), object(schema{"selected_version": schema{"const": 1}, "server_id": text, "manager_version": text, "state_revision": number}, "selected_version", "server_id", "manager_version", "state_revision")},
+		"runtime.settings": {object(schema{"action": schema{"enum": []string{"get", "set", "reset"}}, "configuration_id": text, "settings": settingsInput}, "action", "configuration_id"), shape(settingsResult{})},
+		"runtime.control":  {shape(runtimeParams{}), shape(runtimeStatus{})},
+		"manager.get":      {empty, shape(ManagerInfo{})}, "snapshot.get": {empty, shape(Snapshot{})}, "events.subscribe": {cursor, shape(eventSubscriptionResult{})},
 		"device.list": {empty, shape(deviceListResult{})}, "device.get": {single("device_id", text), single("device", shape(Device{}))},
 		"device.identify.start": {shape(identifyStartParams{}), op}, "device.identify.cancel": {shape(identifyCancelParams{}), op},
 		"device.inputscan.get": {shape(inputScanParams{}), single("inputscan", shape(InputScan{}))}, "device.inputscan.probe": {shape(probeStartParams{}), op}, "device.inputscan.cancel": {shape(identifyCancelParams{}), op},

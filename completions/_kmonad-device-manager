@@ -6,6 +6,7 @@ case "$words[2]" in
   ps) candidates=(--help --json) ;;
   devices) candidates=(--help --json --tree) ;;
   manager) candidates=(--help --json get) ;;
+  settings) candidates=(--help --json get reset set) ;;
   runtime) candidates=(--help --json base status term toggle-lock) ;;
   snapshot) candidates=(--help --json) ;;
   events) candidates=(--after --cursor --help --json --server subscribe) ;;
@@ -25,6 +26,6 @@ case "$words[2]" in
   device) candidates=(--help --json --timeout --tree --wait get identify list probe scan) ;;
   operation) candidates=(--help --json --timeout cancel get list wait) ;;
   watch) candidates=(--help --json) ;;
-  *) candidates=(--completion --doctor --help --json --status --version -h apply completion config device devices doctor events help identify inputscan manager operation ps runtime snapshot status validate version watch) ;;
+  *) candidates=(--completion --doctor --help --json --status --version -h apply completion config device devices doctor events help identify inputscan manager operation ps runtime settings snapshot status validate version watch) ;;
 esac
 compadd -- $candidates || _files

@@ -1287,6 +1287,36 @@
       ],
       "type": "object"
     },
+    "engineSettings": {
+      "properties": {
+        "apps": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "control": {
+          "type": "boolean"
+        },
+        "mouse_layer": {
+          "type": "string"
+        },
+        "persist": {
+          "type": "boolean"
+        },
+        "statistics": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "control",
+        "persist",
+        "statistics",
+        "apps",
+        "mouse_layer"
+      ],
+      "type": "object"
+    },
     "event": {
       "allOf": [
         {
@@ -2405,6 +2435,40 @@
               "type": "string"
             },
             "method": {
+              "const": "runtime.settings"
+            },
+            "params": {
+              "$ref": "#/$defs/runtime.settings.params"
+            },
+            "type": {
+              "const": "request"
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "method",
+            "params"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "deadline_ms": {
+              "maximum": 30000,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "id": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "idempotency_key": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            },
+            "method": {
               "const": "session.hello"
             },
             "params": {
@@ -2593,6 +2657,9 @@
               "$ref": "#/$defs/runtime.control.result"
             },
             {
+              "$ref": "#/$defs/runtime.settings.result"
+            },
+            {
               "$ref": "#/$defs/session.hello.result"
             },
             {
@@ -2693,6 +2760,57 @@
     "runtime.control.result": {
       "$ref": "#/$defs/runtimeStatus"
     },
+    "runtime.settings.params": {
+      "properties": {
+        "action": {
+          "enum": [
+            "get",
+            "set",
+            "reset"
+          ]
+        },
+        "configuration_id": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "settings": {
+          "additionalProperties": false,
+          "properties": {
+            "apps": {
+              "additionalProperties": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "type": [
+                "object",
+                "null"
+              ]
+            },
+            "control": {
+              "type": "boolean"
+            },
+            "mouse_layer": {
+              "type": "string"
+            },
+            "persist": {
+              "type": "boolean"
+            },
+            "statistics": {
+              "type": "boolean"
+            }
+          },
+          "type": "object"
+        }
+      },
+      "required": [
+        "action",
+        "configuration_id"
+      ],
+      "type": "object"
+    },
+    "runtime.settings.result": {
+      "$ref": "#/$defs/settingsResult"
+    },
     "runtimeParams": {
       "properties": {
         "action": {
@@ -2791,6 +2909,25 @@
         "server_id",
         "manager_version",
         "state_revision"
+      ],
+      "type": "object"
+    },
+    "settingsResult": {
+      "properties": {
+        "override": {
+          "type": "boolean"
+        },
+        "reporter_configured": {
+          "type": "boolean"
+        },
+        "settings": {
+          "$ref": "#/$defs/engineSettings"
+        }
+      },
+      "required": [
+        "settings",
+        "override",
+        "reporter_configured"
       ],
       "type": "object"
     },

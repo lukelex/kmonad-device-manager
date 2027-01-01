@@ -21,12 +21,10 @@ type engineHost interface {
 }
 
 type preferences struct {
-	Persist    bool              `json:"persist"`
-	Control    bool              `json:"control"`
-	Statistics bool              `json:"statistics"`
-	HistoryDir string            `json:"history_dir"`
-	Reporter   []string          `json:"reporter"`
-	Apps       map[string]string `json:"apps"`
+	engineSettings
+	HistoryDir string   `json:"history_dir"`
+	Reporter   []string `json:"reporter"`
+	override   bool
 }
 
 type controller struct {
@@ -53,19 +51,35 @@ func (m *manager) engineStateDir() string {
 	return filepath.Join(filepath.Dir(m.managedConfigDir), "engine")
 }
 
-func (m *manager) startWithPreferences(command, config, launch string, stdout, stderr io.Writer) (platform.ChildProcess, *controller, error) {
-	backend, supported := host.(engineHost)
+func environmentPreferences(config, id string) preferences {
 	var settings map[string]preferences
-	if raw := os.Getenv("KDM_ENGINE_SETTINGS"); supported && raw != "" {
+	if raw := os.Getenv("KDM_ENGINE_SETTINGS"); raw != "" {
 		if err := json.Unmarshal([]byte(raw), &settings); err != nil {
 			logConfigEvent("invalid_engine_settings", config, "ignoring invalid KDM_ENGINE_SETTINGS", nil)
 			settings = nil
 		}
 	}
-	id := m.engineID(config)
+
 	pref, found := settings[id]
 	if !found {
 		pref = settings[config]
+	}
+	return pref
+}
+
+func (m *manager) startWithPreferences(command, config, launch string, stdout, stderr io.Writer) (platform.ChildProcess, *controller, error) {
+	backend, supported := host.(engineHost)
+	if !supported {
+		child, err := host.StartKMonad(command, []string{launch}, stdout, stderr)
+		return child, nil, err
+	}
+	id := m.engineID(config)
+	pref := environmentPreferences(config, id)
+	if saved, err := m.readSettings(id); err != nil {
+		logConfigEvent("invalid_engine_settings", config, "cannot load saved engine preferences; using service defaults", nil)
+	} else if saved != nil {
+		pref.engineSettings = *saved
+		pref.override = true
 	}
 	var stateFile string
 	if pref.Persist {
@@ -79,7 +93,7 @@ func (m *manager) startWithPreferences(command, config, launch string, stdout, s
 		stateFile = filepath.Join(dir, id+".state")
 	}
 	_, source := host.Engine()
-	if !supported || (source != "bundled" && !pref.Persist && !pref.Control && !pref.Statistics && len(pref.Reporter) == 0) {
+	if source != "bundled" && !pref.Persist && !pref.Control && !pref.Statistics && len(pref.Reporter) == 0 {
 		child, err := host.StartKMonad(command, []string{launch}, stdout, stderr)
 		return child, nil, err
 	}
@@ -130,6 +144,9 @@ func (c *controller) report(ctx context.Context, commands chan<- string) {
 				send("context " + layer)
 			}
 		case "mouse":
+			if c.override && arg != "" {
+				line = "mouse " + c.MouseLayer
+			}
 			send(line)
 		}
 	})

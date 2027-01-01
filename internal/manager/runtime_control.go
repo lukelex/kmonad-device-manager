@@ -17,6 +17,7 @@ type runtimeStatus struct {
 	Recording    bool     `json:"recording"`
 	TermOffset   int      `json:"termOffset"`
 }
+
 type runtimeParams struct {
 	ConfigurationID string `json:"configuration_id"`
 	Action          string `json:"action"`
@@ -43,7 +44,8 @@ func (p runtimeParams) line() string {
 	}
 	return ""
 }
-func runtimeCLI(args []string, j bool) int {
+
+func runtimeCLI(args []string, jsonOutput bool) int {
 	if len(args) >= 2 && len(args) <= 3 {
 		p := runtimeParams{Action: args[0], ConfigurationID: args[1]}
 		if len(args) == 3 {
@@ -51,21 +53,21 @@ func runtimeCLI(args []string, j bool) int {
 		}
 		if p.line() != "" && (len(args) == 2) == (p.Action == "status") {
 			data, failure, err := requestManagerAPI("runtime.control", p)
-			if clientFailed(j, failure, err) {
+			if clientFailed(jsonOutput, failure, err) {
 				return 1
 			}
-			if j {
+			if jsonOutput {
 				return printJSON(data)
 			}
 			var s runtimeStatus
 			if err := json.Unmarshal(data, &s); err != nil {
-				return invalidResponse(j, err)
+				return invalidResponse(jsonOutput, err)
 			}
 			fmt.Printf("Base: %s\nLayers: %v\nLocked layers: %v\nKey lock: %s\nRecording: %t\nTapping-term offset: %d ms\n", s.Base, s.Layers, s.LockedLayers, s.KeyLock, s.Recording, s.TermOffset)
 			return 0
 		}
 	}
-	return usageFailure(j, "expected runtime status ID, base ID LAYER, toggle-lock ID LAYER or term ID OFFSET (-60000 to 60000)")
+	return usageFailure(jsonOutput, "expected runtime status ID, base ID LAYER, toggle-lock ID LAYER or term ID OFFSET (-60000 to 60000)")
 }
 
 type engineCall struct {
@@ -79,6 +81,7 @@ func (m *manager) runtimePath(id string) string {
 	}
 	return m.externalConfigs[id].Path
 }
+
 func (m *manager) runtimeTarget(raw json.RawMessage) commandResult {
 	var p runtimeParams
 	if json.Unmarshal(raw, &p) != nil || p.line() == "" {

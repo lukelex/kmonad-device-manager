@@ -192,6 +192,10 @@ CGO_ENABLED=0 go build -buildvcs=false -trimpath -o "$manager" "$repo_dir/cmd/km
 cat > "$tmp_dir/bin/kmonad-test" <<'EOF'
 #!/usr/bin/env bash
 if [ "${1:-}" = --dry-run ]; then
+  if grep -q '^; reject-validation' "$2"; then
+    touch "$KMONAD_TEST_PID_DIR/rejected"
+    exit 1
+  fi
   case "$(basename "$2")" in
     *invalid.kbd*) exit 1 ;;
   esac
@@ -200,6 +204,15 @@ fi
 if [ "${1:-}" = --version ]; then
   printf '%s\n' 'KMonad 0.4.1'
   exit 0
+fi
+controlled=false
+if [ "$1" = --control ]; then
+  controlled=true
+  shift
+  if [ "$1" = --state-file ]; then
+    printf '%s\n' "$2" > "$KMONAD_TEST_PID_DIR/state-path"
+    shift 2
+  fi
 fi
 config="$1"
 name="$(basename "$config")"
@@ -215,6 +228,20 @@ if [[ "$name" = crash.kbd ]]; then
   exit 1
 fi
 trap 'rm -f "$KMONAD_TEST_PID_DIR/$name.pid"; exit 0' TERM INT
+if "$controlled"; then
+  while IFS= read -r line; do
+    if [ "$line" = reload ]; then
+      if grep -q '^; restart' "$config"; then
+        echo '{"ok":false}'
+        continue
+      fi
+      cat "$config" > "$KMONAD_TEST_PID_DIR/reloading"
+      mv "$KMONAD_TEST_PID_DIR/reloading" "$KMONAD_TEST_PID_DIR/reloaded"
+    fi
+    echo '{"ok":true,"status":{"base":"typing","termOffset":-15}}'
+  done
+  exit 0
+fi
 while true; do sleep 0.1; done
 EOF
 chmod +x "$tmp_dir/bin/kmonad-test"
@@ -248,6 +275,8 @@ export KMONAD_POLL_INTERVAL=1
 export KMONAD_TEST_LOG="$log_file"
 export KMONAD_TEST_PID_DIR="$pid_dir"
 export XDG_RUNTIME_DIR="$tmp_dir/run"
+export STATE_DIRECTORY="$tmp_dir/state"
+mkdir -m 700 "$STATE_DIRECTORY"
 
 "$manager" > "$tmp_dir/manager.out" 2>&1 &
 manager_pid=$!
@@ -313,6 +342,29 @@ assert_running "$new_pid_three"
 if [ "${KMONAD_SOAK:-0}" = 1 ]; then
   run_soak
 fi
+
+# Exercise the CLI, service, process ownership checks and private control pipe.
+digest="$(printf %s "$config_three" | sha256sum)"
+id="cfg_${digest:0:32}"
+"$manager" settings set "$id" '{"persist":true}' --json > "$tmp_dir/preferences"
+wait_for_stopped "$new_pid_three"
+wait_for_file "$pid_dir/state-path"
+assert_equals "$STATE_DIRECTORY/engine/$id.state" "$(cat "$pid_dir/state-path")"
+wait_for_file "$pid_dir/three.kbd.pid"
+controlled_pid="$(pid_for "$config_three")"
+"$manager" runtime term "$id" -15 --json | grep -q '"termOffset":-15'
+printf '; compatible\n' >> "$config_three"
+wait_for_file "$pid_dir/reloaded"
+cmp "$config_three" "$pid_dir/reloaded"
+assert_running "$controlled_pid"
+printf '; reject-validation\n' >> "$config_three"
+wait_for_file "$pid_dir/rejected"
+assert_running "$controlled_pid"
+printf '; restart\n' >> "$pid_dir/reloaded"
+mv "$pid_dir/reloaded" "$config_three"
+wait_for_stopped "$controlled_pid"
+wait_for_file "$pid_dir/three.kbd.pid"
+assert_running "$(pid_for "$config_three")"
 
 rm "$config_two"
 wait_for_file "$pid_dir/z-duplicate.kbd.pid"

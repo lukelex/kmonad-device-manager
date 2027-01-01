@@ -290,6 +290,7 @@ const (
 	CapabilityAutomaticHotplugRecovery      CapabilityName = "automatic_hotplug_recovery"
 	CapabilityPerDeviceMapping              CapabilityName = "per_device_mapping"
 	CapabilityInputTargetDeviceFile         CapabilityName = "input_target_device_file"
+	CapabilityRuntimeControl                CapabilityName = "runtime_control"
 	CapabilityConfigurationContentRead      CapabilityName = "configuration_content_read"
 	CapabilityConfigurationExport           CapabilityName = "configuration_export"
 	CapabilityDeviceInputScan               CapabilityName = "device_input_scan"

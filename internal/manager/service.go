@@ -56,6 +56,7 @@ type processState struct {
 }
 
 type configState struct {
+	preferencesChanged     bool
 	phase                  configPhase
 	signature              string
 	deviceID               string

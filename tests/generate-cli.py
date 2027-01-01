@@ -66,6 +66,7 @@ for key in ('--completion', 'completion'):
     if key in choices:
         choices[key].update(['bash', 'zsh', 'fish'])
 choices['runtime'].update(['status', 'base', 'toggle-lock', 'term'])
+choices['settings'].update(['get', 'set', 'reset'])
 roots = ' '.join(sorted(set(choices) | {'--json', '-h'}))
 bash = ['_kmonad_device_manager() {', '  local words', '  case "${COMP_WORDS[1]}" in']
 zsh = ['#compdef kmonad-device-manager', 'local -a candidates', 'case "$words[2]" in']

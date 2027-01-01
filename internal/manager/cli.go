@@ -128,6 +128,26 @@ var commandHelp = buildCatalog([]cliCommandHelp{
 	},
 	{
 		Generated:   true,
+		Name:        "settings",
+		Invocation:  "kmonad-device-manager settings ACTION CONFIGURATION_ID [JSON] [--json]",
+		Summary:     "Manage per-keyboard Linux engine preferences.",
+		Description: "A change saves preferences and schedules a validated restart of this keyboard only. Configure a trusted reporter in KDM_ENGINE_SETTINGS before assigning automatic layers. Exit 0 for a successful read or save, 1 on request failure, 2 for invalid arguments.",
+		Arguments: []cliArgumentHelp{
+			{Name: "ACTION", Description: "get reads preferences, set replaces them, reset removes the override and restores service defaults."},
+			{Name: "CONFIGURATION_ID", Description: "Opaque ID from config list."},
+			{Name: "JSON", Description: "Required only for set. JSON object with optional booleans control (request a compatible control pipe), persist (remember base and tapping-term offset), statistics (collect typing activity), apps (app ID or title alias to layer object) and mouse_layer (movement layer name). Omitted values are false or empty; bundled control is always available."},
+		},
+		Options:    []cliOptionHelp{jsonOptionHelp},
+		JSONOutput: "Returns settings, override and reporter_configured. JSON errors go to stderr.",
+		Examples: []string{
+			"kmonad-device-manager settings get cfg_0123 --json",
+			`kmonad-device-manager settings set cfg_0123 '{"statistics":true,"persist":true}'`,
+			`kmonad-device-manager settings set cfg_0123 '{"apps":{"firefox":"browser"},"mouse_layer":"pointer"}'`,
+			"kmonad-device-manager settings reset cfg_0123",
+		},
+	},
+	{
+		Generated:   true,
 		Name:        "runtime",
 		Invocation:  "kmonad-device-manager runtime ACTION CONFIGURATION_ID [VALUE] [--json]",
 		Summary:     "Inspect or control a running Linux keyboard.",

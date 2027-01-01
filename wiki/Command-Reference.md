@@ -21,6 +21,7 @@ it occurs. Errors requested as JSON are objects with `error.code` and
 | [ps](#ps) | `kmonad-device-manager ps [--json]` | Show manager status using a process-list-style alias. |
 | [devices](#devices) | `kmonad-device-manager devices [--tree] [--json]` | List known physical keyboard interfaces. |
 | [manager](#manager) | `kmonad-device-manager manager get [--json]` | Read public manager metadata, limits, and capabilities. |
+| [settings](#settings) | `kmonad-device-manager settings ACTION CONFIGURATION_ID [JSON] [--json]` | Manage per-keyboard Linux engine preferences. |
 | [runtime](#runtime) | `kmonad-device-manager runtime ACTION CONFIGURATION_ID [VALUE] [--json]` | Inspect or control a running Linux keyboard. |
 | [snapshot](#snapshot) | `kmonad-device-manager snapshot [--json]` | Read one authoritative public manager-state snapshot. |
 | [events](#events) | `kmonad-device-manager events subscribe [--after EVENT_ID --server SERVER_ID] [--json]` | Stream ordered public manager state-transition events. |
@@ -670,6 +671,26 @@ kmonad-device-manager --help --json
 ```
 
 <!-- Generated commands -->
+## Settings
+
+`kmonad-device-manager settings ACTION CONFIGURATION_ID [JSON] [--json]`
+
+A change saves preferences and schedules a validated restart of this keyboard only. Configure a trusted reporter in KDM_ENGINE_SETTINGS before assigning automatic layers. Exit 0 for a successful read or save, 1 on request failure, 2 for invalid arguments.
+
+- `ACTION`: get reads preferences, set replaces them, reset removes the override and restores service defaults.
+- `CONFIGURATION_ID`: Opaque ID from config list.
+- `JSON`: Required only for set. JSON object with optional booleans control (request a compatible control pipe), persist (remember base and tapping-term offset), statistics (collect typing activity), apps (app ID or title alias to layer object) and mouse_layer (movement layer name). Omitted values are false or empty; bundled control is always available.
+- `--json`: Emit machine-readable JSON. Service mode emits one JSON object per log line; all one-shot commands emit one JSON document.
+
+Returns settings, override and reporter_configured. JSON errors go to stderr.
+
+```sh
+kmonad-device-manager settings get cfg_0123 --json
+kmonad-device-manager settings set cfg_0123 '{"statistics":true,"persist":true}'
+kmonad-device-manager settings set cfg_0123 '{"apps":{"firefox":"browser"},"mouse_layer":"pointer"}'
+kmonad-device-manager settings reset cfg_0123
+```
+
 ## Runtime
 
 `kmonad-device-manager runtime ACTION CONFIGURATION_ID [VALUE] [--json]`

@@ -169,7 +169,7 @@ func (m *manager) reconcile(now time.Time) []statusConfig {
 			m.states[config] = state
 		}
 		signature := configurationDigest(data)
-		changed := state.deviceID != identity || state.signature != signature
+		changed := state.preferencesChanged || state.deviceID != identity || state.signature != signature
 		if shared && !changed && state.process != nil {
 			if state.pendingSignature != "" {
 				state.pendingSignature = ""
@@ -199,7 +199,7 @@ func (m *manager) reconcile(now time.Time) []statusConfig {
 				continue
 			}
 			p := state.process
-			if p.control != nil && reloadBudget > 0 && state.deviceID == identity &&
+			if !state.preferencesChanged && p.control != nil && reloadBudget > 0 && state.deviceID == identity &&
 				p.inputTarget == device && m.processHealthy(config, p) {
 				start := time.Now()
 				ok := p.reloadValidated(validation, reloadBudget)
@@ -219,6 +219,7 @@ func (m *manager) reconcile(now time.Time) []statusConfig {
 			m.stopProcess(config, state, stopDeadline)
 			state.failures = 0
 			state.retryAfter = time.Time{}
+			state.preferencesChanged = false
 			state.deviceID = identity
 			state.signature = signature
 			state.pendingSignature = ""

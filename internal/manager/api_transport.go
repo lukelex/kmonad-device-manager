@@ -385,6 +385,8 @@ func serveAPIClient(serverContext context.Context, connection platform.APIConnec
 				switch request.Method {
 				case "manager.get":
 					return commandResult{result: m.managerInfo(), followUp: noFollowUp}
+				case "runtime.settings":
+					return m.configureEngine(request.Params)
 				case "runtime.control":
 					return m.runtimeTarget(request.Params)
 				case "snapshot.get":
@@ -629,7 +631,9 @@ var apiMethods = func() map[string]apiMethod {
 	identify := func(f platform.Features) bool { return f.Identification }
 	scan := func(f platform.Features) bool { return f.InputScan }
 	return map[string]apiMethod{
-		"runtime.control": {available: func(platform.Features) bool { return false }}, "manager.get": {}, "snapshot.get": {}, "events.subscribe": {}, "operation.get": {}, "operation.list": {}, "operation.cancel": {},
+		"runtime.settings": {available: func(f platform.Features) bool { return f.DeviceFile }},
+		"runtime.control":  {available: func(f platform.Features) bool { return f.DeviceFile }},
+		"manager.get":      {}, "snapshot.get": {}, "events.subscribe": {}, "operation.get": {}, "operation.list": {}, "operation.cancel": {},
 		"device.get": {}, "configuration.get": {}, "device.list": {}, "configuration.list": {}, "configuration.content.get": {},
 		"configuration.rollback": {render, OperationRollback}, "configuration.history": {available: render}, "configuration.model.get": {available: render}, "configuration.export": {available: render},
 		"configuration.apply": {render, OperationApply}, "configuration.create": {render, OperationApply}, "configuration.update": {render, OperationApply},

@@ -55,6 +55,7 @@ func managerCapabilitiesFor(supported bool, f platform.Features) []Capability {
 		capability(CapabilityPerDeviceMapping, f.PerDevice),
 		capability(CapabilityInputTargetDeviceFile, f.DeviceFile),
 		capability(CapabilityConfigurationContentRead, true),
+		capability(CapabilityRuntimeControl, f.DeviceFile),
 		capability(CapabilityConfigurationExport, f.Rendering),
 		capability(CapabilityDeviceInputScan, f.Discovery && f.InputScan),
 	}

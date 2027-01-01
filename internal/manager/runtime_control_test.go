@@ -1,6 +1,9 @@
 package manager
 
-import "testing"
+import (
+	"testing"
+	"time"
+)
 
 func TestRuntimeControl(t *testing.T) {
 	for _, p := range []runtimeParams{{"id", "base", "nav\nreload"}, {"id", "status", "x"}, {"id", "term", "60001"}, {"id", "reload", ""}} {
@@ -20,6 +23,72 @@ func TestRuntimeControl(t *testing.T) {
 	}()
 	r := target.result.(runtimeTarget).execute(t.Context())
 	if r.err != nil || r.result.(runtimeStatus).TermOffset != -15 {
+		t.Fatal(r)
+	}
+}
+
+func TestEngineSettings(t *testing.T) {
+	const path = "/layout.kbd"
+	id := opaqueExternalConfigurationID(path)
+	s := &configState{process: &processState{}}
+	m := manager{managedConfigDir: t.TempDir() + "/configurations", states: map[string]*configState{path: s}, externalConfigs: map[string]externalConfiguration{id: {Path: path}}}
+	t.Setenv("KDM_ENGINE_SETTINGS", `{"/layout.kbd":{"reporter":["trusted"],"statistics":true}}`)
+	request := func(fields string) commandResult {
+		return m.configureEngine([]byte(`{"configuration_id":"` + id + `",` + fields + `}`))
+	}
+	for _, bad := range []string{`{"reporter":["untrusted"]}`, `{"history_dir":"/tmp"}`, `{"mouse_layer":"nav\nreload"}`, `{"apps":{"bad":""}}`} {
+		if r := request(`"action":"set","settings":` + bad); r.err == nil || s.preferencesChanged {
+			t.Fatal(r)
+		}
+	}
+	set := `"action":"set","settings":{"apps":{"app":"layer"},"mouse_layer":"mouse","persist":true}`
+	if r := request(set); r.err != nil || !s.preferencesChanged {
+		t.Fatal(r.err)
+	}
+	s.preferencesChanged = false
+	if r := request(set); r.err != nil || s.preferencesChanged {
+		t.Fatal("repeated save scheduled restart", r.err)
+	}
+	got := request(`"action":"get"`).result.(settingsResult)
+	if !got.Override || !got.ReporterConfigured || !got.Settings.Persist || got.Settings.Statistics || got.Settings.Apps["app"] != "layer" {
+		t.Fatal(got)
+	}
+	reset := request(`"action":"reset"`).result.(settingsResult)
+	if reset.Override || !reset.Settings.Statistics || !s.preferencesChanged {
+		t.Fatal(reset)
+	}
+	if settingsCLI([]string{"set", id, `{"reporter":[]}`}, true) != 2 {
+		t.Fatal("accepted executable")
+	}
+}
+
+func TestRuntimeSocket(t *testing.T) {
+	path, server := startTestAPIServer(t)
+	const layout = "/example.kbd"
+	id := opaqueExternalConfigurationID(layout)
+	c := &controller{calls: make(chan engineCall)}
+	server.owner.externalConfigs = map[string]externalConfiguration{id: {Path: layout}}
+	server.owner.states = map[string]*configState{layout: {process: &processState{control: c}}}
+	reader, conn := dialAPI(t, path)
+	writeAPIRequest(t, conn, `{"type":"request","id":"hello","method":"session.hello","params":{"supported_versions":[1]}}`)
+	_ = readAPIResponse(t, reader)
+	writeAPIRequest(t, conn, `{"type":"request","id":"runtime","method":"runtime.control","params":{"action":"toggle-lock","configuration_id":"`+id+`","value":"nav"}}`)
+	select {
+	case call := <-c.calls:
+		if call.line != "toggle-lock nav" {
+			t.Fatal(call.line)
+		}
+		// The owner must still answer a settings request while KMonad is busy.
+		writeAPIRequest(t, conn, `{"type":"request","id":"settings","method":"runtime.settings","params":{"action":"get","configuration_id":"`+id+`"}}`)
+		if r := readAPIResponse(t, reader); r.ID != "settings" || r.Error != nil {
+			t.Fatal(r)
+		}
+		call.response <- engineReply{OK: true, Status: runtimeStatus{KeyLock: "armed", Recording: true}}
+	case <-time.After(time.Second):
+		t.Fatal("runtime request did not reach engine")
+	}
+	r := readAPIResponse(t, reader)
+	if r.Error != nil || r.ID != "runtime" || r.Result.(map[string]any)["keyLock"] != "armed" {
 		t.Fatal(r)
 	}
 }

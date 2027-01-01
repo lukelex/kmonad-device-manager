@@ -73,7 +73,7 @@ func TestContextCommands(t *testing.T) {
 	if !ok {
 		t.Skip("Linux context reporter")
 	}
-	c := controller{engineHost: backend, preferences: preferences{Reporter: []string{"/bin/echo", "focus code"}, Apps: map[string]string{"code": "editor"}}}
+	c := controller{engineHost: backend, preferences: preferences{Reporter: []string{"/bin/echo", "focus code"}, engineSettings: engineSettings{Apps: map[string]string{"code": "editor"}}}}
 	commands := make(chan string, 3)
 	c.report(t.Context(), commands)
 	close(commands)

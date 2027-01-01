@@ -1095,7 +1095,7 @@ func TestCLIValidationAndManagedCreateReachTheManagerAPI(t *testing.T) {
 		t.Fatalf("snapshot CLI did not return authoritative manager state: %#v, %v", snapshot, err)
 	}
 	var info ManagerInfo
-	if err := json.Unmarshal([]byte(lines[4]), &info); err != nil || info.ManagerVersion != "test" || info.ServerID == "" || len(info.Capabilities) != 13 || len(info.Limitations) != 4 || info.PlatformVersion == "" || info.BackendVersion != "evdev" || info.EventCursor.ServerID != info.ServerID {
+	if err := json.Unmarshal([]byte(lines[4]), &info); err != nil || info.ManagerVersion != "test" || info.ServerID == "" || len(info.Capabilities) != 14 || len(info.Limitations) != 4 || info.PlatformVersion == "" || info.BackendVersion != "evdev" || info.EventCursor.ServerID != info.ServerID {
 		t.Fatalf("manager get CLI did not return public manager metadata: %#v, %v", info, err)
 	}
 }
@@ -2049,7 +2049,7 @@ func TestKMonadVersionCompatibilityAndRuntimeAvailability(t *testing.T) {
 
 func TestManagerCapabilitiesAndLimitationsAreCompleteAndTruthful(t *testing.T) {
 	capabilities := managerCapabilities()
-	if len(capabilities) != 13 {
+	if len(capabilities) != 14 {
 		t.Fatalf("unexpected capability count: %#v", capabilities)
 	}
 	for _, capability := range capabilities {

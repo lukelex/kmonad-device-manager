@@ -1,5 +1,23 @@
 # Automatic layers and typing activity (Linux)
 
+Find the configuration ID with `kmonad-device-manager config list`. With the
+bundled Linux engine you can use statistics and persistence immediately:
+
+```sh
+kmonad-device-manager settings set cfg_0123 '{"statistics":true,"persist":true}'
+kmonad-device-manager settings get cfg_0123 --json
+kmonad-device-manager runtime status cfg_0123 --json
+```
+
+`settings set` replaces the override and schedules a validated restart for
+this keyboard. `settings reset cfg_0123` restores the service defaults.
+For a compatible system engine, `{"control":true}` enables runtime commands
+without statistics. When editing an external layout, compatible binding
+changes reload in place. Invalid edits leave the current bindings active.
+Incompatible edits or a slow reload trigger a validated restart.
+
+## Configure a trusted reporter
+
 Use a KMonad build with `--control`, `context`, `mouse` and `stats` support.
 Set `KDM_ENGINE_SETTINGS` in the **manager service** environment to a JSON
 object keyed by the absolute path of each original configuration. For example,
@@ -22,6 +40,17 @@ for mouse only. Define the target layers in the layout. Transparent
 positions exit the mouse layer; movement restores it for 800 ms by default.
 `apps` maps app IDs and title aliases to layers. The manager accepts only
 `focus` and `mouse` lines and clears overlays when the reporter exits.
+
+Once the reporter is configured, change its layer assignments without editing
+the service environment:
+
+```sh
+kmonad-device-manager settings set cfg_0123 '{"apps":{"firefox":"browser","docs":"reading"},"mouse_layer":"pointer","statistics":true}'
+```
+
+With an override, an empty or omitted `mouse_layer` disables the movement
+overlay. Reporter arguments, title rules, device paths and `history_dir`
+remain service settings. The API cannot supply executables or paths.
 
 ```sh
 watch -n 1 kmonad-device-manager snapshot

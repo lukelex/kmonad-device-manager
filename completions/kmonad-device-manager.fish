@@ -12,6 +12,11 @@ complete -c kmonad-device-manager -n '__fish_seen_subcommand_from devices' -l tr
 complete -c kmonad-device-manager -n '__fish_seen_subcommand_from manager' -l help
 complete -c kmonad-device-manager -n '__fish_seen_subcommand_from manager' -l json
 complete -c kmonad-device-manager -n '__fish_seen_subcommand_from manager' -a get
+complete -c kmonad-device-manager -n '__fish_seen_subcommand_from settings' -l help
+complete -c kmonad-device-manager -n '__fish_seen_subcommand_from settings' -l json
+complete -c kmonad-device-manager -n '__fish_seen_subcommand_from settings' -a get
+complete -c kmonad-device-manager -n '__fish_seen_subcommand_from settings' -a reset
+complete -c kmonad-device-manager -n '__fish_seen_subcommand_from settings' -a set
 complete -c kmonad-device-manager -n '__fish_seen_subcommand_from runtime' -l help
 complete -c kmonad-device-manager -n '__fish_seen_subcommand_from runtime' -l json
 complete -c kmonad-device-manager -n '__fish_seen_subcommand_from runtime' -a base
@@ -138,6 +143,7 @@ complete -c kmonad-device-manager -n '__fish_use_subcommand' -a manager
 complete -c kmonad-device-manager -n '__fish_use_subcommand' -a operation
 complete -c kmonad-device-manager -n '__fish_use_subcommand' -a ps
 complete -c kmonad-device-manager -n '__fish_use_subcommand' -a runtime
+complete -c kmonad-device-manager -n '__fish_use_subcommand' -a settings
 complete -c kmonad-device-manager -n '__fish_use_subcommand' -a snapshot
 complete -c kmonad-device-manager -n '__fish_use_subcommand' -a status
 complete -c kmonad-device-manager -n '__fish_use_subcommand' -a validate

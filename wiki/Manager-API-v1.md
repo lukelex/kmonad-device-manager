@@ -222,6 +222,8 @@ initial `state_revision`. Any other first request receives
 | `session.hello` | no | Negotiate API version; first request only. | none |
 | `manager.get` | no | Read platform, backend, versions, limits, capabilities, and health. | none |
 | `snapshot.get` | no | Read authoritative devices, configurations, retained operations, diagnostics, health, and revision. | none |
+| `runtime.control` | depends on action | Inspect or change live Linux keyboard state. | `runtime_control` |
+| `runtime.settings` | depends on action | Read, replace or reset one keyboard's Linux preferences. | `runtime_control` |
 | `device.list` | no | List known keyboard-capable devices and detailed availability. | `device_discovery` |
 | `configuration.list` | no | Inventory managed and read-only external configurations. | `managed_configurations` |
 | `configuration.content.get` | no | Read bounded external UTF-8 source at an expected content revision. | `configuration_content_read` |
@@ -252,6 +254,23 @@ initial `state_revision`. Any other first request receives
 discovery, identification, input-scan, validation, managed lifecycle, event,
 and independent keyboard supervision features; clients still inspect each
 capability at runtime.
+
+Both runtime methods take a `configuration_id` from `configuration.list`.
+They return direct results without an operation or idempotency key.
+
+- `runtime.control`: `action` is `status` (omit `value`), `base` or
+  `toggle-lock` (layer name in `value`), or `term` (string offset in
+  milliseconds, `"-60000"` through `"60000"`). The result contains `base`,
+  `layers`, `lockedLayers`, `keyLock`, `recording` and `termOffset`. The
+  configuration must be running with a control pipe. After a timeout check
+  `status` before attempting a toggle again.
+- `runtime.settings`: `action` is `get`, `reset` or `set`. Only `set` takes
+  `settings`, a replacement object with optional booleans `control`,
+  `persist`, `statistics`, an `apps` object mapping app IDs or title aliases
+  to layers, and a `mouse_layer` string. Missing fields are false or empty.
+  Layer mappings require a service-configured reporter. Returns `settings`,
+  `override` and `reporter_configured`. A successful write confirms storage;
+  reconciliation validates and restarts the affected mapping separately.
 
 ```json
 {
