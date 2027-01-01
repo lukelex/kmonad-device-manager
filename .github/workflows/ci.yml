@@ -34,8 +34,9 @@ jobs:
         shell: bash
         run: |
           git init engine
-          git -C engine fetch --depth=1 https://github.com/lukelex/kmonad.git "$(cat packaging/engine.lock)"
-          git -C engine checkout --detach "$(cat packaging/engine.lock)"
+          revision=$(cat packaging/desktop-engine.lock)
+          git -C engine fetch --depth=1 https://github.com/lukelex/kmonad.git "$revision"
+          git -C engine checkout --detach "$revision"
           cd engine
           flags=()
           if [[ $RUNNER_OS == macOS ]]; then

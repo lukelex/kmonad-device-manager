@@ -31,7 +31,7 @@ def package(dest, version, engine):
         private.mkdir(parents=True)
         shutil.copy2(engine, private / ("kmonad" + suffix))
         shutil.copy2(engine.parent / "LICENSE", private)
-        shutil.copy2("packaging/engine.lock", private)
+        shutil.copy2("packaging/desktop-engine.lock", private / "engine.lock")
         subprocess.run(["go", "build", "-trimpath", "-buildvcs=false", "-ldflags",
                         f"-s -w -X main.version={version} -X github.com/lukelex/kmonad-device-manager/internal/platform.engineSHA256={digest}", "-o", binary,
                         "./cmd/kmonad-device-manager"], check=True)

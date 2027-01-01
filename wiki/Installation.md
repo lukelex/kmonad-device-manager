@@ -20,8 +20,8 @@ module, the systemd user service, shell completions, and the man page.
 
 ## Prerequisites
 
-Release archives and native packages include a private build of the
-[KMonad fork](https://github.com/lukelex/kmonad). No separate KMonad install
+Linux release archives and native packages include a private build of
+[KMonad 0.9.0](https://github.com/lukelex/kmonad/releases/tag/0.9.0). No separate KMonad install
 is needed. Linux archives require glibc 2.41 or newer, GMP, libffi and libnuma.
 Source builds use `kmonad` on `PATH` unless you set `KMONAD_COMMAND`.
 

@@ -11,6 +11,7 @@ All notable changes to KMonad Device Manager are documented here.
 
 ### Changed
 
+- Linux packages bundle [KMonad 0.9.0](https://github.com/lukelex/kmonad/releases/tag/0.9.0). Experimental macOS and Windows kits retain the device-isolation revision.
 - Reduce Linux reconciliation work by sharing device and process observations with status reporting, reading small sysfs attributes with smaller buffers, and filtering unrelated configuration-directory events.
 - Allocate API input buffers on demand and avoid full reconciliations on event subscription and disconnection.
 - Linux release packages and experimental desktop kits ship a private, verified KMonad fork. Bundled installs default to a separate configuration directory and never fall back to a system engine. `manager get` and `--doctor` report the engine source.

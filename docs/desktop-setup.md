@@ -27,7 +27,7 @@ against its `.sha256` file, and extract the entire directory. Keep `bin/` and `l
 next to the installer. Drivers are separate. The
 privileged macOS broker requires a separate source installation. To create a
 kit locally, run `python3 packaging/desktop.py dist dev PATH_TO_ENGINE` at the repository
-root (use `python` on Windows). Build the revision in `packaging/engine.lock`
+root (use `python` on Windows). Build the revision in `packaging/desktop-engine.lock`
 and place its `LICENSE` beside the engine executable.
 
 For a foreground macOS build via Homebrew, from the checkout:

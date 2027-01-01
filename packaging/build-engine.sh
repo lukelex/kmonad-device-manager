@@ -19,3 +19,12 @@ runghc Build.hs build -j2
 strip -o "$out/kmonad" dist/build/kmonad/kmonad
 cp LICENSE "$out/LICENSE"
 "$out/kmonad" --version
+# Exercise the manager's validation path without opening a keyboard.
+cat > smoke.kbd <<'EOF'
+(defcfg
+  input (device-file "/dev/input/event0")
+  output (uinput-sink "KDM smoke test"))
+(defsrc a)
+(deflayer base (auto-shift 175 a))
+EOF
+"$out/kmonad" --dry-run smoke.kbd
