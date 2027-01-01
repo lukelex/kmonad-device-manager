@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run only against a temporary uinput keyboard. No physical keyboard or keypresses.
+# Run only against a temporary uinput keyboard. Optional F24 activity stays on the grabbed virtual device.
 set -euo pipefail
 if [[ ${KMONAD_TEST_RUNTIME:-} != 1 || $# != 1 ]]; then
   echo 'Usage: KMONAD_TEST_RUNTIME=1 tests/acceptance/runtime-engine.sh /path/to/pinned/kmonad' >&2
@@ -13,8 +13,10 @@ manager=$work/manager
 service=''
 keyboard=''
 second=''
+subscriber=''
 cleanup() {
   code=$?
+  if [[ -n $subscriber ]]; then kill "$subscriber" 2>/dev/null || true; wait "$subscriber" || true; fi
   if [[ -n $service ]]; then kill "$service" 2>/dev/null || true; wait "$service" || true; fi
   if [[ -n $second ]]; then kill "$second" 2>/dev/null || true; wait "$second" || true; fi
   if [[ -n $keyboard ]]; then kill "$keyboard" 2>/dev/null || true; wait "$keyboard" || true; fi
@@ -54,9 +56,10 @@ wait_for test -r "$device"
 [[ $(cat "/sys/class/input/${device##*/}/device/name") == 'KDM isolated acceptance input' ]]
 cat > "$config" <<KBD
 (defcfg input (device-file "$device") output (uinput-sink "KDM isolated acceptance output"))
-(defsrc a)
-(deflayer base a)
-(deflayer nav b)
+(defsrc a f24)
+(deflayer base a (layer-toggle held))
+(deflayer nav b (layer-toggle held))
+(deflayer held _ _)
 KBD
 # Keep the second virtual input alive with a private FIFO. Only select the
 # node returned by UI_GET_SYSNAME, even if event numbers change on reconnect.
@@ -92,7 +95,7 @@ live() { "$manager" snapshot --json | jq -e --arg id "$id" '.runtime[$id].termOf
 connect_second
 start
 wait_for second_ready
-"$manager" runtime layers "$id" --json | jq -e '.available_layers == ["base","nav"]'
+"$manager" runtime layers "$id" --json | jq -e '.available_layers == ["base","nav","held"]'
 for action in lock lock unlock unlock; do
   "$manager" runtime "$action" "$id" nav --json | jq -e --arg action "$action" '(.lockedLayers | index("nav") != null) == ($action == "lock")'
 done
@@ -100,18 +103,36 @@ done
 "$manager" runtime toggle-lock "$id" base --json | jq -e '.lockedLayers == ["base"]'
 "$manager" runtime term "$id" -15 --json | jq -e '.termOffset == -15'
 wait_for live
+cursor=$("$manager" snapshot --json | jq -r .event_cursor.cursor)
+"$manager" events subscribe --cursor "$cursor" --json > "$work/events" &
+subscriber=$!
+held() { "$manager" snapshot --json | jq -e --arg id "$id" '.runtime[$id].layers[0]=="held" and (.typing["demo.kbd"].daily_presses | add) >= 1' >/dev/null; }
+released() { "$manager" snapshot --json | jq -e --arg id "$id" '(.runtime[$id].layers | index("held")) == null' >/dev/null; }
+if [[ ${KMONAD_TEST_HELD:-} == 1 ]]; then
+  printf '+ %s\n' "${device##*/}" >&"${INPUT[1]}"
+  wait_for held
+fi
 # Disconnect one keyboard during a burst of edits to its peer.
 kill "$second"
 wait "$second" || true
 second=''
 for binding in c d e f g; do
-  sed -i "s/(deflayer nav .)/(deflayer nav $binding)/" "$config"
+  sed -i "s/(deflayer nav . /(deflayer nav $binding /" "$config"
 done
 wait_for second_gone
+wait_for grep -q '"runtime":null' "$work/events"
+kill "$subscriber"
+wait "$subscriber" || true
+subscriber=''
 live
 connect_second
 wait_for second_ready
 wait_for grep -q 'reloaded validated bindings' "$work/log"
+if [[ ${KMONAD_TEST_HELD:-} == 1 ]]; then
+  held
+  printf -- '- %s\n' "${device##*/}" >&"${INPUT[1]}"
+  wait_for released
+fi
 "$manager" runtime status "$id" --json | jq -e '.lockedLayers == ["base"]'
 printf '\n(broken\n' >> "$config"
 wait_for grep -q 'keeping the last known-good process' "$work/log"

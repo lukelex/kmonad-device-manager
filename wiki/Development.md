@@ -79,10 +79,14 @@ with the Linux executable from the release kit. The script checks its commit
 against `packaging/engine.lock`. It requires Go, a C compiler, Linux uinput
 headers, `jq`, access to `/dev/uinput`, and read permission for new evdev nodes.
 
-The test launches an isolated manager with a temporary virtual keyboard.
-It sends no keypresses. It checks streamed state, runtime commands, typing
-statistics, compatible reload, invalid candidate handling and saved preferences
-after restart. It leaves the installed service and physical keyboards alone.
+The test launches an isolated manager with two temporary virtual keyboards.
+It checks hotplug during a burst of changes, cursor replay, runtime commands,
+statistics, compatible reload, invalid edits, preference round-trips and state
+reset. By default it sends no keypresses. Set `KMONAD_TEST_HELD=1` as well
+to hold F24 across edits. The helper checks that its virtual input is grabbed
+before sending F24. Both tested bindings use F24 only to hold a temporary
+layer. The test checks the press count and layer release, and never targets a
+physical keyboard.
 
 ## Interactive Docker environment
 
