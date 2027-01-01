@@ -193,6 +193,7 @@ func (m *manager) reconcile(now time.Time) []statusConfig {
 				validation, err = m.validateConfigSnapshot(config, device, signature, data)
 			}
 			if err != nil {
+				state.lastReload = "validation rejected"
 				state.pendingSignature = signature
 				m.scheduleRetry(config, state, now, err.Error())
 				logConfigEvent("rollback_last_good", config, "new configuration failed validation; keeping the last known-good process", map[string]any{"error": err.Error()})
@@ -204,7 +205,9 @@ func (m *manager) reconcile(now time.Time) []statusConfig {
 				start := time.Now()
 				ok := p.reloadValidated(validation, reloadBudget)
 				reloadBudget -= time.Since(start)
+				state.lastReload = "restart fallback"
 				if ok {
+					state.lastReload = "reloaded"
 					_ = removeConfigSnapshot(validation.launchPath)
 					state.signature, state.lastKnownGoodSignature = signature, signature
 					state.pendingSignature, state.failureReason = "", ""
@@ -251,6 +254,9 @@ func (m *manager) reconcile(now time.Time) []statusConfig {
 			select {
 			case <-state.process.done:
 				process := state.process
+				if c := process.control; c != nil && c.persistence != nil {
+					state.persistenceFailed = c.persistence.failed.Load()
+				}
 				var exitErr error
 				if process.exitResult != nil {
 					exitErr = <-process.exitResult
@@ -409,6 +415,7 @@ func (m *manager) startConfig(config string, state *configState, now time.Time, 
 		}
 	}
 	process.control = control
+	state.persistenceFailed = false
 	process.done = make(chan struct{})
 	process.exitResult = make(chan error, 1)
 	process.startedAt = now

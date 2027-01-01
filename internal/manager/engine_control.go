@@ -37,10 +37,29 @@ type preferences struct {
 	override   bool
 }
 
+type persistenceLog struct {
+	dest   io.Writer
+	failed atomic.Bool
+	tail   string
+}
+
+// KMonad reports asynchronous write failures only on stderr. Retain a
+// bounded suffix for split writes; never publish raw engine output.
+func (w *persistenceLog) Write(data []byte) (int, error) {
+	text := w.tail + string(data)
+	if strings.Contains(text, "Cannot save keyboard settings") || strings.Contains(text, "Invalid KMonad state file") || strings.Contains(text, ".state:") {
+		w.failed.Store(true)
+	}
+	w.tail = text[max(0, len(text)-32):]
+	return w.dest.Write(data)
+}
+
 type controller struct {
-	updates chan<- struct{}
-	latest  atomic.Pointer[runtimeStatus]
-	failed  atomic.Bool
+	reporterStopped atomic.Bool
+	persistence     *persistenceLog
+	updates         chan<- struct{}
+	latest          atomic.Pointer[runtimeStatus]
+	failed          atomic.Bool
 	engineHost
 	preferences
 	config        string
@@ -134,6 +153,8 @@ func (m *manager) startWithPreferences(command, config, launch string, stdout, s
 	}
 	if stateFile != "" {
 		args = append(args, "--state-file", stateFile)
+		c.persistence = &persistenceLog{dest: stderr}
+		stderr = c.persistence
 	}
 	child, err := backend.StartControlled(command, append(args, launch), reader, writer, stderr)
 	if err != nil {
@@ -181,6 +202,9 @@ func (c *controller) report(ctx context.Context, commands chan<- string) {
 		err = c.ReportContext(ctx, c.Reporter, handle)
 	} else if builtin, ok := c.engineHost.(layerReporter); ok {
 		err = builtin.ReportLayers(ctx, len(c.Apps) > 0, c.MouseLayer, handle)
+	}
+	if ctx.Err() == nil {
+		c.reporterStopped.Store(true)
 	}
 	send("mouse")
 	send("context")

@@ -1,6 +1,7 @@
 package manager
 
 import (
+	"io"
 	"os"
 	"testing"
 	"time"
@@ -131,5 +132,20 @@ func TestRuntimeEventsCoalesceAndClear(t *testing.T) {
 	m.publishRuntime()
 	if len(m.events) != 2 || m.events[1].Data["runtime"] != nil {
 		t.Fatal(m.events)
+	}
+}
+
+func TestDoctorEngineFailures(t *testing.T) {
+	c := &controller{persistence: &persistenceLog{dest: io.Discard}}
+	c.Statistics = true
+	c.Apps = map[string]string{"a": "b"}
+	c.reporterStopped.Store(true)
+	c.persistence.Write([]byte("Cannot save key"))
+	c.persistence.Write([]byte("board settings: private"))
+	s := configState{process: &processState{control: c}, lastReload: "reloaded"}
+	d := newDoctorOutput(true)
+	d.checkEngine(statusConfig{Name: "demo", Engine: s.engineHealth()})
+	if d.failures != 2 || len(d.checks) != 4 {
+		t.Fatal(d.checks)
 	}
 }

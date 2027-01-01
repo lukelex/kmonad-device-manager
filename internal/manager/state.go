@@ -76,6 +76,7 @@ func (m *manager) writeStatusWithNames(names claimNames) []statusConfig {
 			}
 		}
 		if state := m.states[config]; state != nil {
+			item.Engine = state.engineHealth()
 			item.Failures = state.failures
 			item.RetryAfter = state.retryAfter
 			item.FailureReason = state.failureReason

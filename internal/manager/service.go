@@ -56,6 +56,8 @@ type processState struct {
 }
 
 type configState struct {
+	lastReload             string
+	persistenceFailed      bool
 	preferencesChanged     bool
 	phase                  configPhase
 	signature              string
@@ -175,6 +177,7 @@ type statusFile struct {
 }
 
 type statusConfig struct {
+	Engine                 engineHealth       `json:"engine"`
 	Name                   string             `json:"name"`
 	State                  string             `json:"state"`
 	Device                 string             `json:"device,omitempty"`

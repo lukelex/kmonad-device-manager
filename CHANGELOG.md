@@ -19,6 +19,8 @@ All notable changes to KMonad Device Manager are documented here.
 
 - Include native Sway/i3 focus and relative mouse reporting on Linux.
 
+- Report runtime control, reporter and persistence failures and the last reload outcome in `--doctor`.
+
 ### Changed
 
 - Reload compatible managed revisions without changing the keyboard process or the prior immutable revision.

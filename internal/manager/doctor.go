@@ -177,6 +177,7 @@ func doctor(s settings, jsonOutput bool) int {
 	}
 	if live != nil && live.ProcessStart != 0 && processStartTime(live.PID) == live.ProcessStart {
 		for _, config := range live.Configurations {
+			d.checkEngine(config)
 			if config.FailureReason != "" {
 				d.bad(fmt.Sprintf("Live manager: %s: %s", config.Name, config.FailureReason))
 			}
@@ -257,4 +258,62 @@ func doctor(s settings, jsonOutput bool) int {
 		}
 	}
 	return d.finish(s.configDir)
+}
+
+type engineHealth struct {
+	Control     string `json:"control,omitempty"`
+	Reporter    string `json:"reporter,omitempty"`
+	Persistence string `json:"persistence,omitempty"`
+	Reload      string `json:"last_reload,omitempty"`
+}
+
+func (s *configState) engineHealth() engineHealth {
+	h := engineHealth{Reload: s.lastReload}
+	if s.persistenceFailed {
+		h.Persistence = "failed"
+	}
+	if s.process == nil {
+		return h
+	}
+	c := s.process.control
+	if c == nil {
+		h.Control = "inactive"
+		return h
+	}
+	h.Control = "connected"
+	if c.failed.Load() {
+		h.Control = "failed"
+	}
+	if c.reporting() {
+		h.Reporter = "running"
+		if c.reporterStopped.Load() || c.failed.Load() {
+			h.Reporter = "failed"
+		}
+	}
+	if c.persistence != nil {
+		h.Persistence = "enabled"
+		if c.persistence.failed.Load() {
+			h.Persistence = "failed"
+		}
+	}
+	return h
+}
+func (d *doctorOutput) checkEngine(config statusConfig) {
+	h := config.Engine
+	for _, item := range []struct{ name, value, fix string }{
+		{"control", h.Control, "Check engine --control support and the service journal."},
+		{"reporter", h.Reporter, "Check the compositor socket, mouse access or configured reporter."},
+		{"persistence", h.Persistence, "Check state directory permissions and the saved state file with the service stopped."},
+		{"reload", h.Reload, "Inspect the layout and KMonad validation log."},
+	} {
+		if item.value == "" {
+			continue
+		}
+		summary := fmt.Sprintf("%s: %s: %s", config.Name, item.name, item.value)
+		if item.value == "failed" || item.value == "validation rejected" {
+			d.add(Diagnostic{ID: doctorDiagnosticID(summary), Severity: DiagnosticError, ReasonCode: ReasonRuntimeProcessUnhealthy, Summary: summary, Remediation: item.fix})
+		} else {
+			d.ok(summary)
+		}
+	}
 }
