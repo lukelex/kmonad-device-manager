@@ -1,5 +1,5 @@
 pkgname=kmonad-device-manager
-pkgver=2.0.0
+pkgver=3.0.0
 pkgrel=1
 pkgdesc='Run one KMonad process for every connected configured keyboard'
 arch=('x86_64' 'aarch64')

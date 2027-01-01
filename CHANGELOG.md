@@ -4,8 +4,19 @@ All notable changes to KMonad Device Manager are documented here.
 
 ## [Unreleased]
 
+## [3.0.0] - 2027-01-01
+
+### Breaking changes
+
+See the [v2 to v3 migration guide](https://github.com/lukelex/kmonad-device-manager/wiki/Upgrading-to-v3). The local protocol remains API v1.
+
+- Release packages use a private, verified KMonad engine and never fall back to a system engine. Bundled installs default to a separate configuration directory.
+- Debian now needs only the manager package. Arch release packages no longer depend on system KMonad.
+
 ### Added
 
+- Optional desktop tray for Linux, macOS and Windows with keyboard status, mapping controls, diagnostics and failure notifications.
+- Linux reports a busy keyboard when the bundled engine reports an exclusive grab conflict and retries the affected mapping.
 - On Linux, opt into automatic focus and mouse layers and a typing speedometer
   with per-layout history in `snapshot`. See `docs/typing.md`.
 
@@ -14,17 +25,11 @@ All notable changes to KMonad Device Manager are documented here.
 - Linux packages bundle [KMonad 0.9.0](https://github.com/lukelex/kmonad/releases/tag/0.9.0). Experimental macOS and Windows kits retain the device-isolation revision.
 - Reduce Linux reconciliation work by sharing device and process observations with status reporting, reading small sysfs attributes with smaller buffers, and filtering unrelated configuration-directory events.
 - Allocate API input buffers on demand and avoid full reconciliations on event subscription and disconnection.
-- Linux release packages and experimental desktop kits ship a private, verified KMonad fork. Bundled installs default to a separate configuration directory and never fall back to a system engine. `manager get` and `--doctor` report the engine source.
-- Debian now needs only the manager package. Arch release packages no longer depend on system KMonad.
+- `manager get` and `--doctor` report the engine source.
 
 ### Fixed
 
 - Restore directory watches after watcher failure or automatic watch removal, including when a directory is replaced between polls.
-
-### Added
-
-- Optional desktop tray for Linux, macOS and Windows with keyboard status, mapping controls, diagnostics and failure notifications.
-- Linux reports a busy keyboard when the bundled engine reports an exclusive grab conflict and retries the affected mapping.
 
 ## [2.0.0] - 2026-12-19
 

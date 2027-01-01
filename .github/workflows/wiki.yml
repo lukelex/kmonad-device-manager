@@ -30,6 +30,7 @@ jobs:
           fi
           install -m644 wiki/Home.md wiki-published/Home.md
           install -m644 wiki/Upgrading-to-v2.md wiki-published/Upgrading-to-v2.md
+          install -m644 wiki/Upgrading-to-v3.md wiki-published/Upgrading-to-v3.md
           install -m644 wiki/Installation.md wiki-published/Installation.md
           install -m644 wiki/Keyboard-Configuration.md wiki-published/Keyboard-Configuration.md
           install -m644 wiki/Command-Reference.md wiki-published/Command-Reference.md
@@ -37,7 +38,7 @@ jobs:
           install -m644 wiki/Development.md wiki-published/Development.md
           install -m644 wiki/Manager-API-v1.md wiki-published/Manager-API-v1.md
           cd wiki-published
-          git add Home.md Upgrading-to-v2.md Installation.md Keyboard-Configuration.md Command-Reference.md Troubleshooting.md Development.md Manager-API-v1.md
+          git add Home.md Upgrading-to-v2.md Upgrading-to-v3.md Installation.md Keyboard-Configuration.md Command-Reference.md Troubleshooting.md Development.md Manager-API-v1.md
           if git diff --cached --quiet; then
             exit 0
           fi
