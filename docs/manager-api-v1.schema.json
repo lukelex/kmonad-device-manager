@@ -684,10 +684,10 @@
           ]
         },
         "runtime": {
-          "type": [
-            "object",
-            "null"
-          ]
+          "additionalProperties": {
+            "$ref": "#/$defs/runtimeStatus"
+          },
+          "type": "object"
         },
         "state_revision": {
           "type": "integer"
@@ -2814,12 +2814,76 @@
       "type": "object"
     },
     "runtime.control.params": {
-      "$ref": "#/$defs/runtimeParams"
+      "else": {
+        "required": [
+          "value"
+        ]
+      },
+      "if": {
+        "properties": {
+          "action": {
+            "enum": [
+              "status",
+              "layers"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "properties": {
+        "action": {
+          "enum": [
+            "status",
+            "layers",
+            "base",
+            "toggle-lock",
+            "lock",
+            "unlock",
+            "term"
+          ]
+        },
+        "configuration_id": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "value": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "configuration_id",
+        "action"
+      ],
+      "then": {
+        "not": {
+          "required": [
+            "value"
+          ]
+        }
+      },
+      "type": "object"
     },
     "runtime.control.result": {
       "$ref": "#/$defs/runtimeStatus"
     },
     "runtime.settings.params": {
+      "additionalProperties": false,
+      "else": {
+        "not": {
+          "required": [
+            "settings"
+          ]
+        }
+      },
+      "if": {
+        "properties": {
+          "action": {
+            "const": "set"
+          }
+        },
+        "type": "object"
+      },
       "properties": {
         "action": {
           "enum": [
@@ -2896,28 +2960,15 @@
         "action",
         "configuration_id"
       ],
+      "then": {
+        "required": [
+          "settings"
+        ]
+      },
       "type": "object"
     },
     "runtime.settings.result": {
       "$ref": "#/$defs/settingsResult"
-    },
-    "runtimeParams": {
-      "properties": {
-        "action": {
-          "type": "string"
-        },
-        "configuration_id": {
-          "type": "string"
-        },
-        "value": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "configuration_id",
-        "action"
-      ],
-      "type": "object"
     },
     "runtimeStatus": {
       "properties": {

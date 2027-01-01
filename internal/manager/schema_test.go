@@ -40,6 +40,9 @@ func (defs schema) shape(t reflect.Type) schema {
 	case reflect.Int, reflect.Int64, reflect.Uint64, reflect.Uint32, reflect.Uint16:
 		return schema{"type": "integer"}
 	case reflect.Map:
+		if t == reflect.TypeFor[map[string]*runtimeStatus]() {
+			return schema{"type": "object", "additionalProperties": defs.shape(t.Elem())}
+		}
 		return schema{"type": []string{"object", "null"}}
 	case reflect.Slice:
 		return schema{"type": []string{"array", "null"}, "items": defs.shape(t.Elem())}
@@ -90,10 +93,19 @@ func wireSchema(t *testing.T) schema {
 	fields := settingsInput["properties"].(schema)
 	fields["mouse_timeout_ms"] = schema{"type": "integer", "minimum": 0, "maximum": 60000}
 	fields["titles"] = schema{"type": "array", "items": object(schema{"app": text, "pattern": text, "alias": text}, "app", "pattern", "alias")}
+	settingsRequest := object(schema{"action": schema{"enum": []string{"get", "set", "reset", "reset-state"}}, "configuration_id": text, "settings": settingsInput}, "action", "configuration_id")
+	settingsRequest["additionalProperties"] = false
+	settingsRequest["if"] = object(schema{"action": schema{"const": "set"}})
+	settingsRequest["then"] = schema{"required": []string{"settings"}}
+	settingsRequest["else"] = schema{"not": schema{"required": []string{"settings"}}}
+	controlRequest := object(schema{"configuration_id": text, "action": schema{"enum": []string{"status", "layers", "base", "toggle-lock", "lock", "unlock", "term"}}, "value": text}, "configuration_id", "action")
+	controlRequest["if"] = object(schema{"action": schema{"enum": []string{"status", "layers"}}})
+	controlRequest["then"] = schema{"not": schema{"required": []string{"value"}}}
+	controlRequest["else"] = schema{"required": []string{"value"}}
 	methods := map[string]struct{ params, result schema }{
 		"session.hello":    {single("supported_versions", schema{"type": "array", "contains": schema{"const": 1}}), object(schema{"selected_version": schema{"const": 1}, "server_id": text, "manager_version": text, "state_revision": number}, "selected_version", "server_id", "manager_version", "state_revision")},
-		"runtime.settings": {object(schema{"action": schema{"enum": []string{"get", "set", "reset", "reset-state"}}, "configuration_id": text, "settings": settingsInput}, "action", "configuration_id"), shape(settingsResult{})},
-		"runtime.control":  {shape(runtimeParams{}), shape(runtimeStatus{})},
+		"runtime.settings": {settingsRequest, shape(settingsResult{})},
+		"runtime.control":  {controlRequest, shape(runtimeStatus{})},
 		"manager.get":      {empty, shape(ManagerInfo{})}, "snapshot.get": {empty, shape(Snapshot{})}, "events.subscribe": {cursor, shape(eventSubscriptionResult{})},
 		"device.list": {empty, shape(deviceListResult{})}, "device.get": {single("device_id", text), single("device", shape(Device{}))},
 		"device.identify.start": {shape(identifyStartParams{}), op}, "device.identify.cancel": {shape(identifyCancelParams{}), op},
