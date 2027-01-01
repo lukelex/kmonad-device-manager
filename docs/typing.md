@@ -9,8 +9,8 @@ kmonad-device-manager settings get cfg_0123 --json
 kmonad-device-manager runtime status cfg_0123 --json
 ```
 
-`settings set` replaces the override and schedules a validated restart for
-this keyboard. `settings reset cfg_0123` restores the service defaults.
+`settings set` replaces the override and checks activation after restarting a running
+keyboard. Failed activation restores the previous settings. `settings reset cfg_0123` restores the service defaults.
 For a compatible system engine, `{"control":true}` enables runtime commands
 without statistics. When editing an external layout, compatible binding
 changes reload in place. Invalid edits leave the current bindings active.

@@ -214,6 +214,7 @@ if [ "$1" = --control ]; then
   controlled=true
   shift
   if [ "$1" = --state-file ]; then
+    if [ -f "$KMONAD_TEST_PID_DIR/fail-state" ]; then exit 1; fi
     printf '%s\n' "$2" > "$KMONAD_TEST_PID_DIR/state-path"
     shift 2
   fi
@@ -350,6 +351,13 @@ fi
 # Exercise the CLI, service, process ownership checks and private control pipe.
 digest="$(printf %s "$config_three" | sha256sum)"
 id="cfg_${digest:0:32}"
+touch "$pid_dir/fail-state"
+if "$manager" settings set "$id" '{"persist":true}' --json 2> "$tmp_dir/rollback"; then
+  fail 'failed activation was accepted'
+fi
+grep -q activation_failed "$tmp_dir/rollback"
+"$manager" settings get "$id" --json | grep -q '"override":false'
+rm "$pid_dir/fail-state"
 "$manager" settings set "$id" '{"persist":true}' --json > "$tmp_dir/preferences"
 wait_for_stopped "$new_pid_three"
 wait_for_file "$pid_dir/state-path"

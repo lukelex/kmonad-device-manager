@@ -131,7 +131,7 @@ var commandHelp = buildCatalog([]cliCommandHelp{
 		Name:        "settings",
 		Invocation:  "kmonad-device-manager settings ACTION CONFIGURATION_ID [JSON] [--json]",
 		Summary:     "Manage per-keyboard Linux engine preferences.",
-		Description: "A change saves preferences and schedules a validated restart of this keyboard only. Configure a trusted reporter in KDM_ENGINE_SETTINGS before assigning automatic layers. Exit 0 for a successful read or save, 1 on request failure, 2 for invalid arguments.",
+		Description: "Changes to a running keyboard require a validated restart; failed activation restores previous preferences. Stopped keyboards use saved settings on next start. Configure a trusted reporter in KDM_ENGINE_SETTINGS before assigning automatic layers. Exit 0 for a successful read or save, 1 on request failure, 2 for invalid arguments.",
 		Arguments: []cliArgumentHelp{
 			{Name: "ACTION", Description: "get reads preferences, set replaces them, reset removes the override and restores service defaults."},
 			{Name: "CONFIGURATION_ID", Description: "Opaque ID from config list."},

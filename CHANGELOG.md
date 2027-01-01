@@ -11,6 +11,8 @@ All notable changes to KMonad Device Manager are documented here.
 - Use `settings` or `runtime.settings` to save automatic layer mappings, statistics and persistence preferences for one Linux keyboard.
 - Probe engine control, status and persistence flags at startup; recover failed control pipes through the keyboard watchdog.
 
+- Restore previous preferences after failed live settings activation and remove saved engine state with deleted managed configurations.
+
 ### Changed
 
 - Reload compatible external binding edits in place on controlled Linux engines. Invalid edits retain the last good bindings; incompatible edits restart from the validated snapshot.

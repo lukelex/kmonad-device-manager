@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"strings"
+	"time"
 )
 
 // Only expose data to clients. The reporter executable, its arguments and
@@ -166,6 +167,9 @@ func (m *manager) configureEngine(raw json.RawMessage) commandResult {
 		}
 		return commandResult{result: result, followUp: noFollowUp}
 	}
+	if s := m.states[path]; s != nil && s.process != nil && err != nil && p.Action != "reset" {
+		return unavailable
+	}
 	if p.Settings == nil {
 		err = host.RemoveState(m.settingsPath(id), false)
 	} else {
@@ -178,7 +182,29 @@ func (m *manager) configureEngine(raw json.RawMessage) commandResult {
 		return unavailable
 	}
 	if s := m.states[path]; s != nil && s.process != nil {
+		old := s.process
 		s.preferencesChanged = true
+		m.reconcile(time.Now())
+		current := m.states[path]
+		if current == nil || current.process == old || !m.waitForManagedActivation(path, 500*time.Millisecond) {
+			if saved == nil {
+				err = host.RemoveState(m.settingsPath(id), false)
+			} else {
+				data, _ := json.Marshal(saved)
+				err = writeAtomicPrivateFile(m.settingsPath(id), data, 0600)
+			}
+			if err != nil {
+				return failure("internal", "activation failed and previous settings could not be restored")
+			}
+			if current != nil {
+				current.preferencesChanged = current.process != old
+				current.retryAfter = time.Time{}
+				if current.preferencesChanged {
+					m.reconcile(time.Now())
+				}
+			}
+			return failure("activation_failed", "could not activate settings; restored previous preferences")
+		}
 	}
-	return commandResult{result: result}
+	return commandResult{result: result, followUp: noFollowUp}
 }

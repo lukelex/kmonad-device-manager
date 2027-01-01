@@ -3,6 +3,7 @@ package manager
 import (
 	"context"
 	"fmt"
+	"os"
 	"path/filepath"
 	"time"
 )
@@ -96,6 +97,11 @@ func (m *manager) deleteManagedConfiguration(ctx context.Context, params configu
 	// manager-owned revision directory for the requested configuration.
 	if err := host.RemoveState(filepath.Join(m.managedConfigDir, configuration.ID), true); err != nil {
 		return commandResult{err: &apiError{Code: "internal", Message: "configuration was stopped but its stored revisions could not be removed"}}
+	}
+	for _, suffix := range []string{".json", ".state"} {
+		if err := host.RemoveState(filepath.Join(m.engineStateDir(), configuration.ID+suffix), false); err != nil && !os.IsNotExist(err) {
+			return commandResult{err: &apiError{Code: "internal", Message: "configuration deleted but engine state cleanup failed"}}
+		}
 	}
 	operation := m.newLifecycleOperation(configuration, "configuration deleted and its KMonad process stopped")
 	if params.operationID != "" {

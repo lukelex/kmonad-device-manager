@@ -269,8 +269,7 @@ They return direct results without an operation or idempotency key.
   `persist`, `statistics`, an `apps` object mapping app IDs or title aliases
   to layers, and a `mouse_layer` string. Missing fields are false or empty.
   Layer mappings require a service-configured reporter. Returns `settings`,
-  `override` and `reporter_configured`. A successful write confirms storage;
-  reconciliation validates and restarts the affected mapping separately.
+  `override` and `reporter_configured`. Running keyboards restart with activation checks and rollback on failure. Stopped keyboards use saved settings on next start.
 
 ```json
 {

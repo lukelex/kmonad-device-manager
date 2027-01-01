@@ -675,7 +675,7 @@ kmonad-device-manager --help --json
 
 `kmonad-device-manager settings ACTION CONFIGURATION_ID [JSON] [--json]`
 
-A change saves preferences and schedules a validated restart of this keyboard only. Configure a trusted reporter in KDM_ENGINE_SETTINGS before assigning automatic layers. Exit 0 for a successful read or save, 1 on request failure, 2 for invalid arguments.
+Changes to a running keyboard require a validated restart; failed activation restores previous preferences. Stopped keyboards use saved settings on next start. Configure a trusted reporter in KDM_ENGINE_SETTINGS before assigning automatic layers. Exit 0 for a successful read or save, 1 on request failure, 2 for invalid arguments.
 
 - `ACTION`: get reads preferences, set replaces them, reset removes the override and restores service defaults.
 - `CONFIGURATION_ID`: Opaque ID from config list.

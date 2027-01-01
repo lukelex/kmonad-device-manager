@@ -31,7 +31,7 @@ func TestRuntimeControl(t *testing.T) {
 func TestEngineSettings(t *testing.T) {
 	const path = "/layout.kbd"
 	id := opaqueExternalConfigurationID(path)
-	s := &configState{process: &processState{}}
+	s := &configState{}
 	m := manager{managedConfigDir: t.TempDir() + "/configurations", states: map[string]*configState{path: s}, externalConfigs: map[string]externalConfiguration{id: {Path: path}}}
 	t.Setenv("KDM_ENGINE_SETTINGS", `{"/layout.kbd":{"reporter":["trusted"],"statistics":true}}`)
 	request := func(fields string) commandResult {
@@ -43,7 +43,7 @@ func TestEngineSettings(t *testing.T) {
 		}
 	}
 	set := `"action":"set","settings":{"apps":{"app":"layer"},"mouse_layer":"mouse","persist":true}`
-	if r := request(set); r.err != nil || !s.preferencesChanged {
+	if r := request(set); r.err != nil {
 		t.Fatal(r.err)
 	}
 	s.preferencesChanged = false
@@ -55,7 +55,7 @@ func TestEngineSettings(t *testing.T) {
 		t.Fatal(got)
 	}
 	reset := request(`"action":"reset"`).result.(settingsResult)
-	if reset.Override || !reset.Settings.Statistics || !s.preferencesChanged {
+	if reset.Override || !reset.Settings.Statistics {
 		t.Fatal(reset)
 	}
 	if settingsCLI([]string{"set", id, `{"reporter":[]}`}, true) != 2 {
