@@ -76,6 +76,8 @@ func (m *manager) reconcile(now time.Time) []statusConfig {
 	activeConfigs := resetStateMap(m.activeConfigs, len(configs))
 	activeDevices := resetStateMap(m.activeDevices, min(len(configs), m.maxConfigs))
 	m.activeConfigs, m.activeDevices = activeConfigs, activeDevices
+	// Bound the total wait for control replies across all keyboards in a pass.
+	reloadBudget := 200 * time.Millisecond
 	for _, config := range configs {
 		name := names.name(config)
 		activeConfigs[config] = struct{}{}
@@ -195,6 +197,22 @@ func (m *manager) reconcile(now time.Time) []statusConfig {
 				m.scheduleRetry(config, state, now, err.Error())
 				logConfigEvent("rollback_last_good", config, "new configuration failed validation; keeping the last known-good process", map[string]any{"error": err.Error()})
 				continue
+			}
+			p := state.process
+			if p.control != nil && reloadBudget > 0 && state.deviceID == identity &&
+				p.inputTarget == device && m.processHealthy(config, p) {
+				start := time.Now()
+				ok := p.reloadValidated(validation, reloadBudget)
+				reloadBudget -= time.Since(start)
+				if ok {
+					_ = removeConfigSnapshot(validation.launchPath)
+					state.signature, state.lastKnownGoodSignature = signature, signature
+					state.pendingSignature, state.failureReason = "", ""
+					state.failures, state.retryAfter = 0, time.Time{}
+					transitionPhase(state, phaseRunning)
+					logConfigEvent("process_reloaded", config, "KMonad reloaded validated bindings", map[string]any{"pid": p.pid})
+					continue
+				}
 			}
 		}
 		if changed {
@@ -440,6 +458,22 @@ func (m *manager) validateConfigSnapshot(config, device, signature string, data 
 		return nil, err
 	}
 	return validation, nil
+}
+
+// KMonad reads its original argv path. Keep the dry-run snapshot available
+// for a normal restart until the engine acknowledges the new bindings.
+func (p *processState) reloadValidated(candidate *validatedConfig, budget time.Duration) bool {
+	staging := candidate.launchPath + ".reload"
+	if err := os.Link(candidate.launchPath, staging); err != nil {
+		return false
+	}
+	if err := os.Rename(staging, p.launchPath); err != nil {
+		_ = removeConfigSnapshot(staging)
+		return false
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), budget)
+	defer cancel()
+	return (runtimeTarget{p.control, "reload"}).execute(ctx).err == nil
 }
 
 func releaseProcessResources(config string, process *processState) {

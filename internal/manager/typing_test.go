@@ -113,3 +113,39 @@ test "$1" = --control && test "$2" = --state-file && test "$3" = "$EXPECTED_STAT
 		c.close()
 	}
 }
+
+func TestReloadValidatedSnapshot(t *testing.T) {
+	dir := t.TempDir()
+	snapshot := func(s string) string {
+		path, err := createSnapshot(dir, configSnapshotPrefix, []byte(s))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return path
+	}
+	p := processState{launchPath: snapshot("original"), control: &controller{calls: make(chan engineCall)}}
+	for _, ok := range []bool{true, false} {
+		data := "compatible"
+		if !ok {
+			data = "requires restart"
+		}
+		candidate := validatedConfig{launchPath: snapshot(data)}
+		go func() {
+			call := <-p.control.calls
+			got, err := os.ReadFile(p.launchPath)
+			if err != nil || string(got) != data || call.line != "reload" {
+				t.Error("reload did not read candidate", err)
+			}
+			call.response <- engineReply{OK: ok}
+		}()
+		if p.reloadValidated(&candidate, time.Second) != ok {
+			t.Fatal("unexpected reload outcome")
+		}
+		if got, err := os.ReadFile(candidate.launchPath); err != nil || string(got) != data {
+			t.Fatal("lost restart snapshot", err)
+		}
+	}
+	if p.reloadValidated(&validatedConfig{launchPath: snapshot("timeout")}, time.Millisecond) {
+		t.Fatal("stalled engine acknowledged reload")
+	}
+}

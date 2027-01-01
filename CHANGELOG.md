@@ -9,6 +9,10 @@ All notable changes to KMonad Device Manager are documented here.
 - Inspect Linux keyboard state, switch base layers, toggle locks and adjust tapping-term offsets with `runtime` or `runtime.control`.
 - Opt into per-configuration base layer and tapping-term persistence with `persist` in `KDM_ENGINE_SETTINGS`.
 
+### Changed
+
+- Reload compatible external binding edits in place on controlled Linux engines. Invalid edits retain the last good bindings; incompatible edits restart from the validated snapshot.
+
 ## [3.0.0] - 2027-01-01
 
 ### Breaking changes
