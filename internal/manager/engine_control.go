@@ -21,6 +21,7 @@ type engineHost interface {
 }
 
 type preferences struct {
+	Control    bool              `json:"control"`
 	Statistics bool              `json:"statistics"`
 	HistoryDir string            `json:"history_dir"`
 	Reporter   []string          `json:"reporter"`
@@ -32,6 +33,7 @@ type controller struct {
 	preferences
 	config        string
 	input, output *os.File
+	calls         chan engineCall
 }
 
 func startWithPreferences(command, config, launch string, stdout, stderr io.Writer) (platform.ChildProcess, *controller, error) {
@@ -44,7 +46,8 @@ func startWithPreferences(command, config, launch string, stdout, stderr io.Writ
 		}
 	}
 	pref := settings[config]
-	if !pref.Statistics && len(pref.Reporter) == 0 {
+	_, source := host.Engine()
+	if !supported || (source != "bundled" && !pref.Control && !pref.Statistics && len(pref.Reporter) == 0) {
 		child, err := host.StartKMonad(command, []string{launch}, stdout, stderr)
 		return child, nil, err
 	}
@@ -59,7 +62,7 @@ func startWithPreferences(command, config, launch string, stdout, stderr io.Writ
 		return nil, nil, err
 	}
 	defer writer.Close()
-	c := &controller{backend, pref, config, input, output}
+	c := &controller{backend, pref, config, input, output, make(chan engineCall)}
 	child, err := backend.StartControlled(command, launch, reader, writer, stderr)
 	if err != nil {
 		c.close()
@@ -76,10 +79,7 @@ func (c *controller) close() {
 type engineReply struct {
 	OK      bool           `json:"ok"`
 	Presses map[string]int `json:"presses"`
-	Status  struct {
-		Base   string   `json:"base"`
-		Layers []string `json:"layers"`
-	} `json:"status"`
+	Status  runtimeStatus  `json:"status"`
 }
 
 func (c *controller) report(ctx context.Context, commands chan<- string) {
@@ -156,6 +156,13 @@ func (c *controller) run(process *processState, stopping <-chan struct{}) {
 		select {
 		case <-stopping:
 			return
+		case call := <-c.calls:
+			reply, ok := request(call.line)
+			if !ok {
+				call.response <- engineReply{}
+				return
+			}
+			call.response <- reply
 		case line := <-commands:
 			reply, ok := request(line)
 			if !ok {

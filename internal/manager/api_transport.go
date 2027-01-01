@@ -385,6 +385,8 @@ func serveAPIClient(serverContext context.Context, connection platform.APIConnec
 				switch request.Method {
 				case "manager.get":
 					return commandResult{result: m.managerInfo(), followUp: noFollowUp}
+				case "runtime.control":
+					return m.runtimeTarget(request.Params)
 				case "snapshot.get":
 					return commandResult{result: m.snapshot(), followUp: noFollowUp}
 				case "device.get", "configuration.get", "configuration.model.get", "configuration.history":
@@ -463,6 +465,12 @@ func serveAPIClient(serverContext context.Context, connection platform.APIConnec
 				return
 			}
 			switch request.Method {
+			case "runtime.control":
+				result = result.result.(runtimeTarget).execute(requestContext)
+				if result.err != nil {
+					_ = writer.error(request.ID, *result.err)
+					return
+				}
 			case "manager.get":
 				if info, ok := result.result.(ManagerInfo); ok {
 					info.ManagerVersion = managerVersion
@@ -621,7 +629,7 @@ var apiMethods = func() map[string]apiMethod {
 	identify := func(f platform.Features) bool { return f.Identification }
 	scan := func(f platform.Features) bool { return f.InputScan }
 	return map[string]apiMethod{
-		"manager.get": {}, "snapshot.get": {}, "events.subscribe": {}, "operation.get": {}, "operation.list": {}, "operation.cancel": {},
+		"runtime.control": {available: func(platform.Features) bool { return false }}, "manager.get": {}, "snapshot.get": {}, "events.subscribe": {}, "operation.get": {}, "operation.list": {}, "operation.cancel": {},
 		"device.get": {}, "configuration.get": {}, "device.list": {}, "configuration.list": {}, "configuration.content.get": {},
 		"configuration.rollback": {render, OperationRollback}, "configuration.history": {available: render}, "configuration.model.get": {available: render}, "configuration.export": {available: render},
 		"configuration.apply": {render, OperationApply}, "configuration.create": {render, OperationApply}, "configuration.update": {render, OperationApply},

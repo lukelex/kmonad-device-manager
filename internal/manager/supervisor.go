@@ -389,6 +389,7 @@ func (m *manager) startConfig(config string, state *configState, now time.Time, 
 			return
 		}
 	}
+	process.control = control
 	process.done = make(chan struct{})
 	process.exitResult = make(chan error, 1)
 	process.startedAt = now

@@ -15,6 +15,8 @@ kmonad-device-manager \- supervise one KMonad process per configured keyboard
 .PP
 .B kmonad-device-manager manager get [--json]
 .PP
+.B kmonad-device-manager runtime ACTION CONFIGURATION_ID [VALUE] [--json]
+.PP
 .B kmonad-device-manager snapshot [--json]
 .PP
 .B kmonad-device-manager events subscribe [--after EVENT_ID --server SERVER_ID] [--json]
@@ -136,12 +138,11 @@ List known physical keyboard interfaces.
 .B manager
 Read public manager metadata, limits, and capabilities.
 .TP
+.B runtime
+Inspect or control a running Linux keyboard.
+.TP
 .B snapshot
 Read one authoritative public manager-state snapshot.
-With statistics enabled through KDM_ENGINE_SETTINGS on Linux, the optional
-typing object reports rolling WPM, best speed, daily presses and active layer
-seconds per configuration. Run watch -n 1 kmonad-device-manager snapshot
-to refresh the speedometer.
 .TP
 .B events
 Stream ordered public manager state-transition events.
@@ -417,6 +418,10 @@ kmonad-device-manager manager get --json
 The command exits 0 after a successful manager response, 1 if the manager is
 unavailable or rejects the request, and 2 for invalid arguments.
 .SS SNAPSHOT
+With statistics enabled through KDM_ENGINE_SETTINGS on Linux, the optional
+typing object reports rolling WPM, best speed, daily presses and active layer
+seconds per configuration. Run watch -n 1 kmonad-device-manager snapshot
+to refresh the speedometer.
 .B kmonad-device-manager snapshot
 .RI [ --json ]
 .PP
@@ -904,6 +909,30 @@ kmonad-device-manager --help
 kmonad-device-manager --help --json
 .EE
 .\" Generated commands
+.SS RUNTIME
+.B kmonad-device-manager runtime ACTION CONFIGURATION_ID [VALUE] [--json]
+.PP
+Bundled Linux engines support runtime control. For compatible system engines set control:true in KDM_ENGINE_SETTINGS for the layout. Exit 0 on success, 1 on runtime failure, 2 for invalid arguments. Check status before retrying a timed-out toggle.
+.TP
+.B ACTION
+status reads state; base sets the fallback layer; toggle-lock toggles a layer lock; term sets a tapping-term offset.
+.TP
+.B CONFIGURATION_ID
+Opaque ID from config list.
+.TP
+.B VALUE
+Omit for status. Layer name for base or toggle-lock; integer milliseconds from -60000 to 60000 for term (0 resets).
+.TP
+.B --json
+Emit machine-readable JSON. Service mode emits one JSON object per log line; all one-shot commands emit one JSON document.
+.PP
+Returns base, layers, lockedLayers, keyLock, recording and termOffset. JSON errors go to stderr.
+.EX
+kmonad-device-manager runtime status cfg_0123 --json
+kmonad-device-manager runtime base cfg_0123 gaming
+kmonad-device-manager runtime toggle-lock cfg_0123 nav
+kmonad-device-manager runtime term cfg_0123 -15
+.EE
 .SS CONTEXTUAL HELP
 .B kmonad-device-manager help COMMAND [ACTION] [--json]
 .PP

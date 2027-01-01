@@ -60,6 +60,8 @@ func Run(ctx context.Context, arguments []string, buildVersion string) int {
 		return snapshotCLI(invocation.args[1:], invocation.jsonOutput)
 	case len(invocation.args) >= 1 && invocation.args[0] == "manager":
 		return managerCLI(invocation.args[1:], invocation.jsonOutput)
+	case len(args) > 0 && args[0] == "runtime":
+		return runtimeCLI(args[1:], invocation.jsonOutput)
 	case len(args) == 1 && args[0] == "watch":
 		return watchCLI(ctx, invocation.jsonOutput)
 	case len(invocation.args) >= 1 && invocation.args[0] == "events":

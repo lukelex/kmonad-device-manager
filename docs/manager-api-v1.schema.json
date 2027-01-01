@@ -2371,6 +2371,40 @@
               "type": "string"
             },
             "method": {
+              "const": "runtime.control"
+            },
+            "params": {
+              "$ref": "#/$defs/runtime.control.params"
+            },
+            "type": {
+              "const": "request"
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "method",
+            "params"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "deadline_ms": {
+              "maximum": 30000,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "id": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "idempotency_key": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            },
+            "method": {
               "const": "session.hello"
             },
             "params": {
@@ -2556,6 +2590,9 @@
               "$ref": "#/$defs/operation.list.result"
             },
             {
+              "$ref": "#/$defs/runtime.control.result"
+            },
+            {
               "$ref": "#/$defs/session.hello.result"
             },
             {
@@ -2647,6 +2684,73 @@
         "configuration_id",
         "expected_revision",
         "target_revision"
+      ],
+      "type": "object"
+    },
+    "runtime.control.params": {
+      "$ref": "#/$defs/runtimeParams"
+    },
+    "runtime.control.result": {
+      "$ref": "#/$defs/runtimeStatus"
+    },
+    "runtimeParams": {
+      "properties": {
+        "action": {
+          "type": "string"
+        },
+        "configuration_id": {
+          "type": "string"
+        },
+        "value": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "configuration_id",
+        "action"
+      ],
+      "type": "object"
+    },
+    "runtimeStatus": {
+      "properties": {
+        "base": {
+          "type": "string"
+        },
+        "keyLock": {
+          "type": "string"
+        },
+        "layers": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "lockedLayers": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "recording": {
+          "type": "boolean"
+        },
+        "termOffset": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "base",
+        "layers",
+        "lockedLayers",
+        "keyLock",
+        "recording",
+        "termOffset"
       ],
       "type": "object"
     },

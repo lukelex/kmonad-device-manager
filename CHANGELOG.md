@@ -4,6 +4,10 @@ All notable changes to KMonad Device Manager are documented here.
 
 ## [Unreleased]
 
+### Added
+
+- Inspect Linux keyboard state, switch base layers, toggle locks and adjust tapping-term offsets with `runtime` or `runtime.control`.
+
 ## [3.0.0] - 2027-01-01
 
 ### Breaking changes

@@ -6,6 +6,7 @@ _kmonad_device_manager() {
     ps) words="--help --json" ;;
     devices) words="--help --json --tree" ;;
     manager) words="--help --json get" ;;
+    runtime) words="--help --json base status term toggle-lock" ;;
     snapshot) words="--help --json" ;;
     events) words="--after --cursor --help --json --server subscribe" ;;
     identify) words="--help --json --timeout cancel start status" ;;
@@ -24,7 +25,7 @@ _kmonad_device_manager() {
     device) words="--help --json --timeout --tree --wait get identify list probe scan" ;;
     operation) words="--help --json --timeout cancel get list wait" ;;
     watch) words="--help --json" ;;
-    *) words="--completion --doctor --help --json --status --version -h apply completion config device devices doctor events help identify inputscan manager operation ps snapshot status validate version watch" ;;
+    *) words="--completion --doctor --help --json --status --version -h apply completion config device devices doctor events help identify inputscan manager operation ps runtime snapshot status validate version watch" ;;
   esac
   COMPREPLY=( $(compgen -W "$words" -- "${COMP_WORDS[COMP_CWORD]}") )
 }
