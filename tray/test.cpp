@@ -11,8 +11,10 @@ private slots:
           "runtime":{"cfg":{"base":"base","layers":["nav"],"lockedLayers":["nav"],"recording":true,"keyLock":"armed","termOffset":-5}}
         })").object();
         auto view = present(data, true);
-        QCOMPARE(view.actions.size(), 3);
-        QCOMPARE(view.actions[1].command[1], "toggle-lock");
+        QCOMPARE(view.actions.size(), 5);
+        QCOMPARE(view.actions.first().command, QStringList({"settings", "get", "cfg", "--json"}));
+        QCOMPARE(view.actions[2].command[1], "lock");
+        QCOMPARE(view.actions[3].command[1], "unlock");
         QVERIFY(view.rows.first().status.contains("locked: nav · Key Lock armed · REC"));
         QVERIFY(view.rows.first().details.contains("-5 ms"));
         QVERIFY(present(data, false).actions.isEmpty());

@@ -29,6 +29,8 @@ All notable changes to KMonad Device Manager are documented here.
 
 - Inspect detected and active features per keyboard, export or import preferences and clear saved state independently of the settings override.
 
+- Edit per-keyboard preferences and choose lock or unlock directly from the tray.
+
 ### Changed
 
 - Reload compatible managed revisions without changing the keyboard process or the prior immutable revision.

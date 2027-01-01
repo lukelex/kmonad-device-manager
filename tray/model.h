@@ -107,6 +107,9 @@ inline View present(QJsonObject data, bool online) {
                     {"config", verb, config["id"].toString(), QString::number(revision), "--json"}});
             }
             auto id = config["id"].toString();
+            if (!id.isEmpty() && phase == "running")
+                view.actions.append(Action{"Engine preferences… · " + name + " · " + row.name,
+                    {"settings", "get", id, "--json"}});
             auto live = data["runtime"].toObject()[id].toObject();
             QString indicator = title(phase);
             if (phase == "running" && runtime["healthy"].toBool(true) && !live.isEmpty()) {
@@ -124,7 +127,8 @@ inline View present(QJsonObject data, bool online) {
                         {"runtime", verb, id, "--json"}});
                 };
                 add("Set base layer…", "base");
-                add("Toggle layer lock…", "toggle-lock");
+                add("Lock layer…", "lock");
+                add("Unlock layer…", "unlock");
                 add("Set tapping-term offset…", "term");
             }
             phases << indicator;

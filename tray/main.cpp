@@ -47,7 +47,67 @@ class Tray : public QObject {
         popup.setFocus();
     }
 
+    void preferences(Action action) {
+        changing = true;
+        mappings.setEnabled(false);
+        client.run(action.command, [this, action](QJsonObject data, QString error) {
+            auto original = data["settings"].toObject();
+            if (!error.isEmpty() || original.isEmpty() || !current.actions.contains(action)) {
+                changing = false;
+                client.refresh();
+                QMessageBox::warning(nullptr, "Engine preferences", "Cannot read preferences for this mapping. Refresh and try again.");
+                return;
+            }
+            QDialog dialog;
+            dialog.setWindowTitle(action.label);
+            QFormLayout form(&dialog);
+            QCheckBox control("Request runtime control"), persist("Remember base layer and offset"), stats("Collect typing statistics");
+            control.setChecked(original["control"].toBool());
+            persist.setChecked(original["persist"].toBool());
+            stats.setChecked(original["statistics"].toBool());
+            form.addRow(&control);
+            form.addRow(&persist);
+            form.addRow(&stats);
+            auto advanced = original;
+            for (auto key : {"control", "persist", "statistics"}) advanced.remove(key);
+            QPlainTextEdit editor;
+            editor.setPlainText(QString::fromUtf8(QJsonDocument(advanced).toJson()));
+            form.addRow("Automatic layers (JSON)", &editor);
+            form.addRow(new QLabel("Saving restarts this keyboard. Use an empty object to clear automatic layers."));
+            QDialogButtonBox buttons(QDialogButtonBox::Save | QDialogButtonBox::Cancel);
+            form.addRow(&buttons);
+            connect(&buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+            connect(&buttons, &QDialogButtonBox::accepted, &dialog, [&] {
+                if (!QJsonDocument::fromJson(editor.toPlainText().toUtf8()).isObject()) {
+                    QMessageBox::warning(&dialog, "Automatic layers", "Enter a JSON object, for example {}.");
+                    return;
+                }
+                dialog.accept();
+            });
+            if (dialog.exec() != QDialog::Accepted) {
+                changing = false;
+                client.refresh();
+                return;
+            }
+            auto updated = QJsonDocument::fromJson(editor.toPlainText().toUtf8()).object();
+            updated["control"] = control.isChecked();
+            updated["persist"] = persist.isChecked();
+            updated["statistics"] = stats.isChecked();
+            if (updated == original) {
+                changing = false;
+                client.refresh();
+                return;
+            }
+            auto json = QString::fromUtf8(QJsonDocument(updated).toJson(QJsonDocument::Compact));
+            submit(action, {"settings", "set", action.command[2], json, "--json"});
+        });
+    }
+
     void change(Action action) {
+        if (action.command.first() == "settings") {
+            preferences(action);
+            return;
+        }
         auto command = action.command;
         if (command.first() == "runtime") {
             bool ok = false;
@@ -70,7 +130,12 @@ class Tray : public QObject {
             if (box.exec() != QMessageBox::Yes)
                 return;
         }
+        submit(action, command);
+    }
+
+    void submit(const Action &action, const QStringList &command) {
         if (!current.actions.contains(action)) {
+            changing = false;
             QMessageBox::warning(nullptr, "Mapping changed", "Refresh and select the mapping again.");
             client.refresh();
             return;

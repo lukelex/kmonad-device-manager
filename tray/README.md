@@ -42,5 +42,10 @@ cpack --config build/CPackConfig.cmake -C Release
 When the manager reports live keyboard state, the tray shows the active layer,
 locks and macro recording (`REC`). Expand a keyboard for its base, layer stack
 and tapping-term offset. Under **Mappings**, enter a layer name to set the base
-or toggle a lock, or enter a millisecond offset (0 resets). Persistence applies
+or lock or unlock a layer, or enter a millisecond offset (0 resets). Persistence applies
 to base and offset only when enabled in the manager.
+
+Use **Mappings → Engine preferences** to edit a running keyboard's settings.
+Saving replaces the override and restarts that keyboard. The automatic layers
+field accepts the JSON fields `apps`, `mouse_layer`, `mouse_timeout_ms` and
+`titles` described in [automatic layers](../docs/typing.md).
