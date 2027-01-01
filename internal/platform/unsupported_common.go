@@ -22,6 +22,19 @@ func (unsupportedSystem) Supported() bool             { return false }
 func (unsupportedSystem) PlatformVersion() string     { return "" }
 func (unsupportedSystem) BackendVersion() string      { return "" }
 func (unsupportedSystem) KMonadAvailable(string) bool { return false }
+func (unsupportedSystem) KMonadHelp(context.Context, string) (string, error) {
+	return "", unsupported()
+}
+func (unsupportedSystem) StartControlled(string, []string, *os.File, io.Writer, io.Writer) (ChildProcess, error) {
+	return nil, unsupported()
+}
+func (unsupportedSystem) ReportContext(context.Context, []string, func(string)) error {
+	return unsupported()
+}
+func (unsupportedSystem) ReporterSources() (bool, bool) { return false, false }
+func (unsupportedSystem) ReportLayers(context.Context, bool, string, func(string)) error {
+	return unsupported()
+}
 func (unsupportedSystem) KMonadVersion(context.Context, string) (string, error) {
 	return "", unsupported()
 }

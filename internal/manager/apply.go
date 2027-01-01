@@ -3,6 +3,7 @@ package manager
 import (
 	"context"
 	"errors"
+	"reflect"
 	"time"
 
 	"github.com/lukelex/kmonad-device-manager/internal/platform"
@@ -265,7 +266,7 @@ func (m *manager) finishManagedApply(ctx context.Context, preparation managedApp
 	// the process under the new key as well.
 	if prior := preparation.previous; prior != nil && prior.Model.DeviceID == preparation.configuration.Model.DeviceID && !host.Features().SharedSupervision {
 		old := m.managedConfigurationPath(*prior)
-		if state := m.states[old]; state != nil && state.process != nil && state.process.control != nil && state.process.inputTarget == device && m.states[path] == nil {
+		if state := m.states[old]; state != nil && state.process != nil && state.process.control != nil && state.process.inputTarget == device && m.states[path] == nil && reflect.DeepEqual(state.process.control.preferences, m.preferencesFor(path, prior.ID)) {
 			delete(m.states, old)
 			m.states[path] = state
 		}
@@ -369,7 +370,7 @@ func (m *manager) waitForManagedActivation(path string, timeout time.Duration) b
 		// briefly before recording the new revision as active; a later process
 		// identity check can transiently miss a still-running child.
 		if !firstHealthy.IsZero() && time.Since(firstHealthy) >= 100*time.Millisecond {
-			return processStillRunning(state.process) && processStartTime(state.process.pid) == state.process.info.StartTick
+			return processStillRunning(state.process) && m.processHealthy(path, state.process)
 		}
 		time.Sleep(5 * time.Millisecond)
 	}

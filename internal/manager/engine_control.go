@@ -16,14 +16,7 @@ import (
 	"github.com/lukelex/kmonad-device-manager/internal/platform"
 )
 
-type engineHost interface {
-	StartControlled(string, []string, *os.File, io.Writer, io.Writer) (platform.ChildProcess, error)
-}
-
-type layerReporter interface {
-	ReporterSources() (bool, bool)
-	ReportLayers(context.Context, bool, string, func(string)) error
-}
+func (p preferences) requested() bool { return p.Control || p.Statistics || p.Persist || p.reporting() }
 
 func (p preferences) reporting() bool {
 	return len(p.Reporter) > 0 || len(p.Apps) > 0 || p.MouseLayer != ""
@@ -59,7 +52,7 @@ type controller struct {
 	updates         chan<- struct{}
 	latest          atomic.Pointer[runtimeStatus]
 	failed          atomic.Bool
-	engineHost
+	backend         platform.System
 	preferences
 	config        string
 	input, output *os.File
@@ -98,27 +91,35 @@ func environmentPreferences(config, id string) preferences {
 	return pref
 }
 
-func (m *manager) startWithPreferences(command, config, launch string, stdout, stderr io.Writer) (platform.ChildProcess, *controller, error) {
-	backend, supported := host.(engineHost)
-	if !supported || (host.Features().SharedSupervision && (m.kmonad.Features == nil || !m.kmonad.Features.Control)) {
-		child, err := host.StartKMonad(command, []string{launch}, stdout, stderr)
-		return child, nil, err
-	}
-	id := m.engineID(config)
+func (m *manager) supportsControl() bool {
+	return m.kmonad.Features != nil && m.kmonad.Features.Control
+}
+
+func (m *manager) preferencesFor(config, id string) preferences {
 	pref := environmentPreferences(config, id)
-	if host.Features().SharedSupervision {
-		pref.Reporter = nil
-		pref.Apps = nil
-		pref.MouseLayer = ""
-	}
 	if saved, err := m.readSettings(id); err != nil {
 		logConfigEvent("invalid_engine_settings", config, "cannot load saved engine preferences; using service defaults", nil)
 	} else if saved != nil {
 		pref.engineSettings = *saved
 		pref.override = true
 	}
-	if f := m.kmonad.Features; f != nil && (!f.Control || (pref.Persist && !f.StateFile)) {
-		logConfigEvent("control_unavailable", config, "KMonad lacks requested runtime options; using standard supervision", nil)
+	if host.Features().SharedSupervision {
+		pref.Reporter = nil
+		pref.Apps = nil
+		pref.MouseLayer = ""
+	}
+	return pref
+}
+
+func (m *manager) startWithPreferences(command, config, launch string, stdout, stderr io.Writer) (platform.ChildProcess, *controller, error) {
+	id := m.engineID(config)
+	pref := m.preferencesFor(config, id)
+	_, source := host.Engine()
+	requested := source == "bundled" || pref.requested()
+	if !requested || !m.supportsControl() || pref.Persist && !m.kmonad.Features.StateFile {
+		if requested {
+			logConfigEvent("control_unavailable", config, "requested runtime features unavailable; using standard supervision", nil)
+		}
 		child, err := host.StartKMonad(command, []string{launch}, stdout, stderr)
 		return child, nil, err
 	}
@@ -133,11 +134,6 @@ func (m *manager) startWithPreferences(command, config, launch string, stdout, s
 		}
 		stateFile = filepath.Join(dir, id+".state")
 	}
-	_, source := host.Engine()
-	if source != "bundled" && !pref.Persist && !pref.Control && !pref.Statistics && !pref.reporting() {
-		child, err := host.StartKMonad(command, []string{launch}, stdout, stderr)
-		return child, nil, err
-	}
 	reader, input, err := os.Pipe()
 	if err != nil {
 		return nil, nil, err
@@ -149,7 +145,11 @@ func (m *manager) startWithPreferences(command, config, launch string, stdout, s
 		return nil, nil, err
 	}
 	defer writer.Close()
-	c := &controller{engineHost: backend, preferences: pref, config: config, input: input, output: output, calls: make(chan engineCall)}
+	historyKey := config
+	if _, ok := m.managedConfigs[id]; ok {
+		historyKey = id
+	}
+	c := &controller{backend: host, preferences: pref, config: historyKey, input: input, output: output, calls: make(chan engineCall)}
 	c.updates = m.runtimeUpdates
 	args := []string{"--control"}
 	if m.kmonad.Features != nil && m.kmonad.Features.StatusJSON {
@@ -160,7 +160,7 @@ func (m *manager) startWithPreferences(command, config, launch string, stdout, s
 		c.persistence = &persistenceLog{dest: stderr}
 		stderr = c.persistence
 	}
-	child, err := backend.StartControlled(command, append(args, launch), reader, writer, stderr)
+	child, err := host.StartControlled(command, append(args, launch), reader, writer, stderr)
 	if err != nil {
 		c.close()
 		return nil, nil, err
@@ -203,15 +203,9 @@ func (c *controller) report(ctx context.Context, commands chan<- string) {
 	}
 	var err error
 	if len(c.Reporter) > 0 {
-		if custom, ok := c.engineHost.(interface {
-			ReportContext(context.Context, []string, func(string)) error
-		}); ok {
-			err = custom.ReportContext(ctx, c.Reporter, handle)
-		} else {
-			err = fmt.Errorf("custom reporters require Linux")
-		}
-	} else if builtin, ok := c.engineHost.(layerReporter); ok {
-		err = builtin.ReportLayers(ctx, len(c.Apps) > 0, c.MouseLayer, handle)
+		err = c.backend.ReportContext(ctx, c.Reporter, handle)
+	} else {
+		err = c.backend.ReportLayers(ctx, len(c.Apps) > 0, c.MouseLayer, handle)
 	}
 	if ctx.Err() == nil {
 		c.reporterStopped.Store(true)

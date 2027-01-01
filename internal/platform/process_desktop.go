@@ -9,7 +9,6 @@ import (
 	"io"
 	"os"
 	"os/exec"
-	"path/filepath"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -91,23 +90,6 @@ func (s defaultSystem) StartControlled(command string, args []string, stdin *os.
 	child.start, child.release = s.ProcessStartTime(cmd.Process.Pid), release
 	desktopChildren.Store(child.PID(), child)
 	return child, nil
-}
-
-func mappingArgs(args []string, command, config string) bool {
-	if len(args) < 2 || args[0] != command || args[len(args)-1] != config {
-		return false
-	}
-	if len(args) == 2 {
-		return true
-	}
-	flags := args[1 : len(args)-1]
-	if flags[0] == "--status-json" {
-		flags = flags[1:]
-	}
-	if len(flags) == 0 || flags[0] != "--control" {
-		return false
-	}
-	return len(flags) == 1 || len(flags) == 3 && flags[1] == "--state-file" && filepath.IsAbs(flags[2])
 }
 
 func (s defaultSystem) ProcessMatchesCommand(pid int, command, config string) bool {

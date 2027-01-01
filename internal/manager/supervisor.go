@@ -463,6 +463,10 @@ func (m *manager) startConfig(config string, state *configState, now time.Time, 
 		}
 	}
 	process.control = control
+	if control == nil {
+		_, source := host.Engine()
+		process.controlUnavailable = source == "bundled" || m.preferencesFor(config, m.engineID(config)).requested()
+	}
 	state.persistenceFailed = false
 	process.done = make(chan struct{})
 	process.exitResult = make(chan error, 1)

@@ -4,7 +4,7 @@ import "github.com/lukelex/kmonad-device-manager/internal/platform"
 
 func (m *manager) managerInfo() ManagerInfo {
 	capabilities := managerCapabilities()
-	if (m.kmonad.Features != nil && !m.kmonad.Features.Control) || (host.Features().SharedSupervision && m.kmonad.Features == nil) {
+	if !m.supportsControl() {
 		for i, c := range capabilities {
 			if c.Name == CapabilityRuntimeControl {
 				capabilities[i] = Capability{Name: c.Name, ReasonCode: ReasonOperationUnsupported, Reason: "selected engine does not advertise a control pipe"}

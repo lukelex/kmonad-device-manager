@@ -133,20 +133,19 @@ func (m *manager) configureEngine(raw json.RawMessage) commandResult {
 	if path == "" || !validConfigurationID(id) {
 		return failure("not_found", "unknown configuration")
 	}
-	if host.Features().SharedSupervision && p.Action == "set" && (m.kmonad.Features == nil || !m.kmonad.Features.Control || len(p.Settings.Apps) > 0 || p.Settings.MouseLayer != "") {
-		return failure("unsupported_capability", "desktop settings require a direct controlled engine; automatic layers require Linux")
-	}
-	if f := m.kmonad.Features; f != nil && p.Settings != nil {
-		s := p.Settings
-		if (!f.Control && (s.Control || s.Persist || s.Statistics || len(s.Apps) > 0 || s.MouseLayer != "")) || s.Persist && !f.StateFile {
-			return failure("unsupported_capability", "engine lacks requested control or persistence option")
+	if s := p.Settings; s != nil {
+		if !m.supportsControl() || s.Persist && !m.kmonad.Features.StateFile {
+			return failure("unsupported_capability", "engine does not advertise requested control or persistence option")
+		}
+		if host.Features().SharedSupervision && (len(s.Apps) > 0 || s.MouseLayer != "") {
+			return failure("unsupported_capability", "automatic layers require Linux")
 		}
 	}
 	env := environmentPreferences(path, id)
 	result := settingsResult{Settings: env.engineSettings, ReporterConfigured: len(env.Reporter) > 0}
 	focus, mouse := result.ReporterConfigured, result.ReporterConfigured
-	if builtin, ok := host.(layerReporter); ok && !focus {
-		focus, mouse = builtin.ReporterSources()
+	if !focus {
+		focus, mouse = host.ReporterSources()
 		result.ReporterConfigured = focus || mouse
 	}
 	unavailable := failure("unavailable", "cannot access engine settings storage")

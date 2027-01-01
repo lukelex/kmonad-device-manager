@@ -800,6 +800,7 @@ done
 	if validation.Outcome != ValidationValid {
 		t.Fatalf("apply validation failed: %#v", validation)
 	}
+	m.kmonad = controlledTestEngine()
 	t.Setenv("KDM_ENGINE_SETTINGS", `{"`+preparation.configuration.ID+`":{"control":true}}`)
 	result := m.finishManagedApply(context.Background(), preparation, validation)
 	operation := operationFromCommandResult(t, result)

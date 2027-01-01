@@ -33,7 +33,7 @@ func TestEngineSettings(t *testing.T) {
 	const path = "/layout.kbd"
 	id := opaqueExternalConfigurationID(path)
 	s := &configState{}
-	m := manager{managedConfigDir: t.TempDir() + "/configurations", states: map[string]*configState{path: s}, externalConfigs: map[string]externalConfiguration{id: {Path: path}}}
+	m := manager{kmonad: controlledTestEngine(), managedConfigDir: t.TempDir() + "/configurations", states: map[string]*configState{path: s}, externalConfigs: map[string]externalConfiguration{id: {Path: path}}}
 	t.Setenv("KDM_ENGINE_SETTINGS", `{"/layout.kbd":{"reporter":["trusted"],"statistics":true}}`)
 	request := func(fields string) commandResult {
 		return m.configureEngine([]byte(`{"configuration_id":"` + id + `",` + fields + `}`))

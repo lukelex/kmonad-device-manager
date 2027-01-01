@@ -30,6 +30,10 @@ func TestTypingWindowAndHistory(t *testing.T) {
 	}
 }
 
+func controlledTestEngine() KMonadInfo {
+	return KMonadInfo{Features: &EngineCapabilities{Control: true, StateFile: true}}
+}
+
 func TestControlledEngine(t *testing.T) {
 	if host.Platform() != "linux" {
 		t.Skip("Linux control pipes")
@@ -48,7 +52,7 @@ echo '{"ok":true,"presses":{"KeyA":25},"status":{"base":"base","layers":["nav"]}
 		t.Fatal(err)
 	}
 	t.Setenv("KDM_ENGINE_SETTINGS", `{"/example.kbd":{"statistics":true}}`)
-	child, c, err := (&manager{}).startWithPreferences(path, "/example.kbd", "snapshot", io.Discard, io.Discard)
+	child, c, err := (&manager{kmonad: controlledTestEngine()}).startWithPreferences(path, "/example.kbd", "snapshot", io.Discard, io.Discard)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -69,11 +73,10 @@ echo '{"ok":true,"presses":{"KeyA":25},"status":{"base":"base","layers":["nav"]}
 }
 
 func TestContextCommands(t *testing.T) {
-	backend, ok := host.(engineHost)
-	if !ok || host.Platform() != "linux" {
+	if host.Platform() != "linux" {
 		t.Skip("Linux context reporter")
 	}
-	c := controller{engineHost: backend, preferences: preferences{Reporter: []string{"/bin/echo", "focus code"}, engineSettings: engineSettings{Apps: map[string]string{"code": "editor"}}}}
+	c := controller{backend: host, preferences: preferences{Reporter: []string{"/bin/echo", "focus code"}, engineSettings: engineSettings{Apps: map[string]string{"code": "editor"}}}}
 	commands := make(chan string, 3)
 	c.report(t.Context(), commands)
 	close(commands)
@@ -91,7 +94,7 @@ func TestPersistentEngineArguments(t *testing.T) {
 		t.Skip("Linux control pipes")
 	}
 	dir := t.TempDir()
-	m := manager{managedConfigDir: filepath.Join(dir, "configurations"), managedConfigs: map[string]managedConfiguration{}}
+	m := manager{kmonad: controlledTestEngine(), managedConfigDir: filepath.Join(dir, "configurations"), managedConfigs: map[string]managedConfiguration{}}
 	path := filepath.Join(dir, "fake")
 	if err := os.WriteFile(path, []byte(`#!/bin/sh
 test "$1" = --control && test "$2" = --state-file && test "$3" = "$EXPECTED_STATE" && test "$4" = snapshot

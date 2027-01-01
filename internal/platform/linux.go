@@ -865,15 +865,7 @@ func (defaultSystem) ProcessMatchesCommand(pid int, command, config string) bool
 	argumentMatches := func(actual string) bool {
 		return actual == command || actual == resolvedCommand || samePath(actual, resolvedCommand)
 	}
-	if n := len(arguments); n >= 5 && arguments[n-4] == "--control" && arguments[n-3] == "--state-file" && filepath.IsAbs(arguments[n-2]) && arguments[n-1] == config {
-		arguments = append(arguments[:n-4], config)
-	} else if n >= 3 && arguments[n-2] == "--control" && arguments[n-1] == config {
-		arguments = append(arguments[:n-2], config)
-	}
-	if n := len(arguments); n >= 3 && arguments[n-2] == "--status-json" && arguments[n-1] == config {
-		arguments = append(arguments[:n-2], config)
-	}
-	if len(arguments) == 2 && arguments[1] == config && argumentMatches(arguments[0]) {
+	if len(arguments) > 0 && argumentMatches(arguments[0]) && mappingArgs(arguments, arguments[0], config) {
 		return actualExecutable == resolvedCommand
 	}
 	interpreter, script := shebangArguments(resolvedCommand)
@@ -901,7 +893,7 @@ func (defaultSystem) ProcessMatchesCommand(pid int, command, config string) bool
 			return false
 		}
 	}
-	if len(arguments) != len(interpreter)+2 || arguments[len(arguments)-1] != config || !argumentMatches(arguments[len(interpreter)]) {
+	if len(arguments) <= len(interpreter) || !argumentMatches(arguments[len(interpreter)]) || !mappingArgs(arguments[len(interpreter):], arguments[len(interpreter)], config) {
 		return false
 	}
 	for index, expected := range interpreter {

@@ -16,12 +16,10 @@ var kmonadVersionPattern = regexp.MustCompile(`\b([0-9]+)\.([0-9]+)(?:\.([0-9]+)
 func (m *manager) probeKMonadVersion(parent context.Context) {
 	m.kmonad = probeKMonadInfo(parent, m.kmonadCommand)
 	_, m.kmonad.Source = host.Engine()
-	if prober, ok := host.(interface {
-		KMonadHelp(context.Context, string) (string, error)
-	}); ok && m.kmonad.Available {
+	if m.kmonad.Available {
 		ctx, cancel := context.WithTimeout(parent, time.Second)
 		defer cancel()
-		if help, err := prober.KMonadHelp(ctx, m.kmonadCommand); err == nil {
+		if help, err := host.KMonadHelp(ctx, m.kmonadCommand); err == nil {
 			m.kmonad.Features = engineCapabilities(help)
 		}
 	}

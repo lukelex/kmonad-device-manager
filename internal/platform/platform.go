@@ -189,6 +189,11 @@ type System interface {
 	SystemKMonadAvailable() bool
 	Engine() (command, source string)
 	KMonadAvailable(command string) bool
+	KMonadHelp(context.Context, string) (string, error)
+	StartControlled(string, []string, *os.File, io.Writer, io.Writer) (ChildProcess, error)
+	ReportContext(context.Context, []string, func(string)) error
+	ReporterSources() (bool, bool)
+	ReportLayers(context.Context, bool, string, func(string)) error
 	KMonadVersion(ctx context.Context, command string) (string, error)
 	RuntimeDir() (string, error)
 	ConfigHome() string

@@ -278,6 +278,9 @@ func (s *configState) engineHealth() engineHealth {
 	c := s.process.control
 	if c == nil {
 		h.Control = "inactive"
+		if s.process.controlUnavailable {
+			h.Control = "unavailable"
+		}
 		return h
 	}
 	h.Control = "connected"
@@ -310,7 +313,7 @@ func (d *doctorOutput) checkEngine(config statusConfig) {
 			continue
 		}
 		summary := fmt.Sprintf("%s: %s: %s", config.Name, item.name, item.value)
-		if item.value == "failed" || item.value == "validation rejected" {
+		if item.value == "unavailable" || item.value == "failed" || item.value == "validation rejected" {
 			d.add(Diagnostic{ID: doctorDiagnosticID(summary), Severity: DiagnosticError, ReasonCode: ReasonRuntimeProcessUnhealthy, Summary: summary, Remediation: item.fix})
 		} else {
 			d.ok(summary)

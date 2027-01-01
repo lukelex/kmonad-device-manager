@@ -41,18 +41,19 @@ type settings struct {
 }
 
 type processState struct {
-	control          *controller
-	typing           atomic.Pointer[TypingSummary]
-	child            platform.ChildProcess
-	pid              int
-	info             platform.ProcessInfo
-	done             chan struct{}
-	exitResult       chan error
-	startedAt        time.Time
-	launchPath       string
-	inputTarget      string
-	unhealthySince   time.Time
-	releaseResources func() error
+	controlUnavailable bool
+	control            *controller
+	typing             atomic.Pointer[TypingSummary]
+	child              platform.ChildProcess
+	pid                int
+	info               platform.ProcessInfo
+	done               chan struct{}
+	exitResult         chan error
+	startedAt          time.Time
+	launchPath         string
+	inputTarget        string
+	unhealthySince     time.Time
+	releaseResources   func() error
 }
 
 type configState struct {

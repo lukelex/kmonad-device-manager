@@ -82,7 +82,7 @@ active dates; JSON retains up to 30. Statistics do not advance event cursors.
 
 For persistence, provide an existing private absolute `history_dir`.
 The manager saves aggregate summaries once per active minute and on
-orderly child exit to `typing-<hash of configuration path>.json` (0600).
+orderly child exit to `typing-<hash of external path or managed ID>.json` (0600).
 An abrupt stop can lose recent activity. Stop the manager and remove those
 files to erase history. Disabling collection leaves existing files intact.
 Per-key counts cross a private pipe and are discarded after each sample.
