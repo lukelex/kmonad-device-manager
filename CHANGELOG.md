@@ -17,6 +17,7 @@ All notable changes to KMonad Device Manager are documented here.
 
 ### Changed
 
+- Reload compatible managed revisions without changing the keyboard process or the prior immutable revision.
 - Reload compatible external binding edits in place on controlled Linux engines. Invalid edits retain the last good bindings; incompatible edits restart from the validated snapshot.
 
 ## [3.0.0] - 2027-01-01

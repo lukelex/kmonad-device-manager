@@ -775,7 +775,17 @@ func TestManagedApplyPersistsImmutableRevisionAndConfirmsActivation(t *testing.T
 	t.Setenv("XDG_RUNTIME_DIR", runtime)
 	keyboard := platform.KeyboardDevice{Identity: "topology:managed-apply", IdentityStability: "topology", NodePath: "/dev/null", Availability: platform.DeviceConnected}
 	listKeyboards = func() ([]platform.KeyboardDevice, error) { return []platform.KeyboardDevice{keyboard}, nil }
-	m := testManager(t, t.TempDir(), fakeKMonad(t))
+	engine := filepath.Join(t.TempDir(), "controlled")
+	if err := os.WriteFile(engine, []byte(`#!/bin/sh
+if [ "$1" = --dry-run ]; then exit 0; fi
+while read -r cmd; do
+ test "$cmd" = reload || exit 1
+ echo '{"ok":true,"status":{"base":"base"}}'
+done
+`), 0700); err != nil {
+		t.Fatal(err)
+	}
+	m := testManager(t, t.TempDir(), engine)
 	if err := m.openManagedConfigurationStore(t.TempDir()); err != nil {
 		t.Fatal(err)
 	}
@@ -790,6 +800,7 @@ func TestManagedApplyPersistsImmutableRevisionAndConfirmsActivation(t *testing.T
 	if validation.Outcome != ValidationValid {
 		t.Fatalf("apply validation failed: %#v", validation)
 	}
+	t.Setenv("KDM_ENGINE_SETTINGS", `{"`+preparation.configuration.ID+`":{"control":true}}`)
 	result := m.finishManagedApply(context.Background(), preparation, validation)
 	operation := operationFromCommandResult(t, result)
 	if operation.State != OperationSucceeded || operation.ReasonCode != ReasonOperationSucceeded {
@@ -825,6 +836,24 @@ func TestManagedApplyPersistsImmutableRevisionAndConfirmsActivation(t *testing.T
 	if _, err := os.Stat(preparation.snapshotPath); err != nil {
 		t.Fatalf("validated launch snapshot was removed before the process stopped: %v", err)
 	}
+	original := m.states[path].process
+	updated := configuration.Model
+	updated.Behavior = "(defsrc a)\n(deflayer base b)"
+	request := m.prepareManagedApply(t.Context(), configurationApplyParams{ConfigurationID: configuration.ID, ExpectedRevision: &configuration.Revision, Model: updated})
+	next := request.result.(managedApplyPreparation)
+	op := operationFromCommandResult(t, m.finishManagedApply(t.Context(), next, runManagedApplyValidation(t.Context(), next)))
+	active := m.managedConfigs[configuration.ID]
+	state := m.states[m.managedConfigurationPath(active)]
+	if op.State != OperationSucceeded || active.ActiveRevision != 2 || state == nil || state.process != original || m.states[path] != nil {
+		t.Fatalf("managed reload failed: %#v", op)
+	}
+	if old, err := os.ReadFile(path); err != nil || string(old) != string(content) {
+		t.Fatal("prior immutable revision changed")
+	}
+	if got, err := os.ReadFile(original.launchPath); err != nil || string(got) != string(next.content) {
+		t.Fatal("live snapshot differs from committed revision")
+	}
+
 }
 
 func TestManagedConfigurationStoreKeepsLastCommittedRevisionAfterInterruptedUpdate(t *testing.T) {

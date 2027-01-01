@@ -259,6 +259,17 @@ func (m *manager) finishManagedApply(ctx context.Context, preparation managedApp
 	if err != nil {
 		return commandResult{err: &apiError{Code: "internal", Message: "persisted configuration has no input device"}}
 	}
+	// A managed revision has a new immutable path. Transfer the live claim
+	// only for the same target, so normal reconciliation can test compatibility
+	// using the validated snapshot and restart on rejection. Rollback now owns
+	// the process under the new key as well.
+	if prior := preparation.previous; prior != nil && prior.Model.DeviceID == preparation.configuration.Model.DeviceID && !host.Features().SharedSupervision {
+		old := m.managedConfigurationPath(*prior)
+		if state := m.states[old]; state != nil && state.process != nil && state.process.control != nil && state.process.inputTarget == device && m.states[path] == nil {
+			delete(m.states, old)
+			m.states[path] = state
+		}
+	}
 	m.prevalidated[path] = &validatedConfig{device: device, signature: preparation.configuration.Digest, launchPath: preparation.snapshotPath}
 	m.reconcile(time.Now())
 	// cmd.Start only confirms that the child was spawned. The kernel may still
