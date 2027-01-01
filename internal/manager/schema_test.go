@@ -92,7 +92,7 @@ func wireSchema(t *testing.T) schema {
 	fields["titles"] = schema{"type": "array", "items": object(schema{"app": text, "pattern": text, "alias": text}, "app", "pattern", "alias")}
 	methods := map[string]struct{ params, result schema }{
 		"session.hello":    {single("supported_versions", schema{"type": "array", "contains": schema{"const": 1}}), object(schema{"selected_version": schema{"const": 1}, "server_id": text, "manager_version": text, "state_revision": number}, "selected_version", "server_id", "manager_version", "state_revision")},
-		"runtime.settings": {object(schema{"action": schema{"enum": []string{"get", "set", "reset"}}, "configuration_id": text, "settings": settingsInput}, "action", "configuration_id"), shape(settingsResult{})},
+		"runtime.settings": {object(schema{"action": schema{"enum": []string{"get", "set", "reset", "reset-state"}}, "configuration_id": text, "settings": settingsInput}, "action", "configuration_id"), shape(settingsResult{})},
 		"runtime.control":  {shape(runtimeParams{}), shape(runtimeStatus{})},
 		"manager.get":      {empty, shape(ManagerInfo{})}, "snapshot.get": {empty, shape(Snapshot{})}, "events.subscribe": {cursor, shape(eventSubscriptionResult{})},
 		"device.list": {empty, shape(deviceListResult{})}, "device.get": {single("device_id", text), single("device", shape(Device{}))},

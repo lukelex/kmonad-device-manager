@@ -5,7 +5,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"github.com/lukelex/kmonad-device-manager/internal/platform"
 	"io"
 	"os"
 	"path"
@@ -13,6 +12,8 @@ import (
 	"reflect"
 	"strings"
 	"time"
+
+	"github.com/lukelex/kmonad-device-manager/internal/platform"
 )
 
 // Only expose data to clients. The reporter executable, its arguments and
@@ -34,9 +35,15 @@ type settingsParams struct {
 }
 
 type settingsResult struct {
-	Settings           engineSettings `json:"settings"`
-	Override           bool           `json:"override"`
-	ReporterConfigured bool           `json:"reporter_configured"`
+	Features           *EngineCapabilities `json:"engine_features,omitempty"`
+	ControlActive      bool                `json:"control_active"`
+	Streaming          bool                `json:"streaming"`
+	StatisticsActive   bool                `json:"statistics_active"`
+	PersistenceActive  bool                `json:"persistence_active"`
+	ReporterActive     bool                `json:"reporter_active"`
+	Settings           engineSettings      `json:"settings"`
+	Override           bool                `json:"override"`
+	ReporterConfigured bool                `json:"reporter_configured"`
 }
 
 const maxSettingsBytes = 16384
@@ -76,7 +83,7 @@ func (p settingsParams) valid() bool {
 		return false
 	}
 	switch p.Action {
-	case "get", "reset":
+	case "get", "reset", "reset-state":
 		return p.Settings == nil
 	case "set":
 		return p.Settings != nil && p.Settings.valid()
@@ -86,14 +93,30 @@ func (p settingsParams) valid() bool {
 
 func settingsCLI(args []string, jsonOutput bool) int {
 	bad := func() int {
-		return usageFailure(jsonOutput, "expected settings get ID, reset ID or set ID JSON with valid engine preferences")
+		return usageFailure(jsonOutput, "expected settings get/reset/reset-state/export ID, set ID JSON or import ID FILE")
 	}
 	if len(args) < 2 || len(args) > 3 {
 		return bad()
 	}
 	p := settingsParams{Action: args[0], ConfigurationID: args[1]}
-	if len(args) == 3 && (p.Action != "set" || !strictSettings([]byte(args[2]), &p.Settings)) {
-		return bad()
+	export := p.Action == "export"
+	if export {
+		p.Action = "get"
+	}
+	if len(args) == 3 {
+		raw := []byte(args[2])
+		if p.Action == "import" {
+			var err error
+			raw, err = readFileLimited(args[2], maxSettingsBytes+1)
+			if err != nil {
+				writeCLIError(os.Stderr, jsonOutput, "input_failed", err.Error())
+				return 1
+			}
+			p.Action = "set"
+		}
+		if p.Action != "set" || !strictSettings(raw, &p.Settings) {
+			return bad()
+		}
 	}
 	if !p.valid() {
 		return bad()
@@ -102,7 +125,7 @@ func settingsCLI(args []string, jsonOutput bool) int {
 	if clientFailed(jsonOutput, failure, err) {
 		return 1
 	}
-	if jsonOutput {
+	if jsonOutput && !export {
 		return printJSON(data)
 	}
 	var r settingsResult
@@ -110,6 +133,15 @@ func settingsCLI(args []string, jsonOutput bool) int {
 		return invalidResponse(jsonOutput, err)
 	}
 	s := r.Settings
+	if export {
+		return printJSON(s)
+	}
+	if f := r.Features; f != nil {
+		fmt.Printf("Engine options: control=%t status-json=%t state-file=%t\n", f.Control, f.StatusJSON, f.StateFile)
+	} else {
+		fmt.Println("Engine options: unknown")
+	}
+	fmt.Printf("Active: control=%t streaming=%t persistence=%t statistics=%t reporter=%t\n", r.ControlActive, r.Streaming, r.PersistenceActive, r.StatisticsActive, r.ReporterActive)
 	fmt.Printf("Override: %t\nReporter configured: %t\nControl requested: %t\nPersistence: %t\nStatistics: %t\nApplications: %v\nMouse layer: %s\n", r.Override, r.ReporterConfigured, s.Control, s.Persist, s.Statistics, s.Apps, s.MouseLayer)
 	if s.MouseTimeout != 0 {
 		fmt.Printf("Mouse idle: %d ms\n", s.MouseTimeout)
@@ -140,6 +172,20 @@ func (m *manager) readSettings(id string) (*engineSettings, error) {
 		return nil, fmt.Errorf("invalid saved preferences")
 	}
 	return s, nil
+}
+
+func (m *manager) settingsView(path string, r settingsResult) settingsResult {
+	r.Features = m.kmonad.Features
+	if s := m.states[path]; s != nil && s.process != nil && processStillRunning(s.process) {
+		if c := s.process.control; c != nil && !c.failed.Load() {
+			r.ControlActive = true
+			r.Streaming = r.Features != nil && r.Features.StatusJSON
+			r.StatisticsActive = c.statsActive.Load()
+			r.PersistenceActive = c.persistence != nil && !c.persistence.failed.Load()
+			r.ReporterActive = c.reporting() && c.sourcesReady() && !c.reporterStopped.Load()
+		}
+	}
+	return r
 }
 
 func (m *manager) configureEngine(raw json.RawMessage) commandResult {
@@ -178,7 +224,7 @@ func (m *manager) configureEngine(raw json.RawMessage) commandResult {
 	}
 	unavailable := failure("unavailable", "cannot access engine settings storage")
 	saved, err := m.readSettings(id)
-	if p.Action == "get" {
+	if p.Action == "get" || p.Action == "reset-state" {
 		if err != nil {
 			return unavailable
 		}
@@ -186,7 +232,23 @@ func (m *manager) configureEngine(raw json.RawMessage) commandResult {
 			result.Settings = *saved
 			result.Override = true
 		}
-		return commandResult{result: result, followUp: noFollowUp}
+		if p.Action == "reset-state" {
+			if m.engineStateDir() == "" {
+				return unavailable
+			}
+			if s := m.states[path]; s != nil && s.process != nil && s.process.control != nil && s.process.control.Persist {
+				return m.beginSettings(id, path, s, saved, result, true)
+			}
+			if err := m.clearEngineState(id); err != nil {
+				return unavailable
+			}
+			if s := m.states[path]; s != nil {
+				s.retryAfter = time.Time{}
+				s.persistenceFailed = false
+			}
+			return commandResult{result: m.settingsView(path, result)}
+		}
+		return commandResult{result: m.settingsView(path, result), followUp: noFollowUp}
 	}
 	if p.Settings != nil && (len(p.Settings.Apps) > 0 && !focus || p.Settings.MouseLayer != "" && !mouse) {
 		return failure("invalid_request", "configure SWAYSOCK/I3SOCK for focus or KDM_MOUSE_DEVICE for motion in the service")
@@ -200,7 +262,7 @@ func (m *manager) configureEngine(raw json.RawMessage) commandResult {
 		if saved != nil {
 			result.Settings = *saved
 		}
-		return commandResult{result: result, followUp: noFollowUp}
+		return commandResult{result: m.settingsView(path, result), followUp: noFollowUp}
 	}
 	if s := m.states[path]; s != nil && s.process != nil && err != nil && p.Action != "reset" {
 		return unavailable
@@ -213,15 +275,27 @@ func (m *manager) configureEngine(raw json.RawMessage) commandResult {
 		result.Override = true
 	}
 	if s := m.states[path]; s != nil && s.process != nil {
-		if m.pendingSettings == nil {
-			m.pendingSettings = map[string]*settingsActivation{}
-		}
-		pending := &settingsActivation{path: path, saved: saved, result: result, previous: s.process, reply: make(chan commandResult, 1)}
-		m.pendingSettings[id] = pending
-		s.preferencesChanged = true
-		return commandResult{result: pending.reply, followUp: reconcileAfterCommand}
+		return m.beginSettings(id, path, s, saved, result, false)
 	}
-	return commandResult{result: result, followUp: noFollowUp}
+	return commandResult{result: m.settingsView(path, result), followUp: noFollowUp}
+}
+
+func (m *manager) clearEngineState(id string) error {
+	err := host.RemoveState(filepath.Join(m.engineStateDir(), id+".state"), false)
+	if os.IsNotExist(err) {
+		return nil
+	}
+	return err
+}
+
+func (m *manager) beginSettings(id, path string, s *configState, saved *engineSettings, result settingsResult, reset bool) commandResult {
+	if m.pendingSettings == nil {
+		m.pendingSettings = map[string]*settingsActivation{}
+	}
+	pending := &settingsActivation{resetState: reset, path: path, saved: saved, result: result, previous: s.process, reply: make(chan commandResult, 1)}
+	m.pendingSettings[id] = pending
+	s.preferencesChanged = true
+	return commandResult{result: pending.reply, followUp: reconcileAfterCommand}
 }
 
 func (m *manager) saveSettings(id string, s *engineSettings) error {
@@ -238,14 +312,15 @@ func (m *manager) saveSettings(id string, s *engineSettings) error {
 // All state changes run on the owner. Only the engine handshake runs outside
 // it. A disconnected client does not abandon a partially applied change.
 type settingsActivation struct {
-	path               string
-	saved              *engineSettings
-	result             settingsResult
-	previous, checking *processState
-	reply              chan commandResult
-	probe              chan bool
-	deadline           time.Time
-	restoring          bool
+	resetState, cleared bool
+	path                string
+	saved               *engineSettings
+	result              settingsResult
+	previous, checking  *processState
+	reply               chan commandResult
+	probe               chan bool
+	deadline            time.Time
+	restoring           bool
 }
 
 func (a *settingsActivation) observe(m *manager, now time.Time) (ready, finished bool) {
@@ -315,6 +390,13 @@ func (m *manager) checkSettings(now time.Time) bool {
 		if !done {
 			continue
 		}
+		if a.resetState && (!a.cleared || !ok) {
+			if s := m.states[a.path]; s != nil {
+				s.preferencesChanged = false
+			}
+			finish("reset_failed", "could not confirm a clean restart; check runtime status")
+			continue
+		}
 		if a.restoring {
 			if ok {
 				finish("activation_failed", "previous settings and keyboard operation restored")
@@ -325,7 +407,7 @@ func (m *manager) checkSettings(now time.Time) bool {
 		}
 		if ok {
 			delete(m.pendingSettings, id)
-			a.reply <- commandResult{result: a.result}
+			a.reply <- commandResult{result: m.settingsView(a.path, a.result)}
 			continue
 		}
 		if err := m.saveSettings(id, a.saved); err != nil {

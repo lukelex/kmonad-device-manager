@@ -223,7 +223,14 @@ func (m *manager) reconcile(now time.Time) []statusConfig {
 			}
 		}
 		if changed {
+			previous := state.process
 			m.stopProcess(config, state, stopDeadline)
+			if state.preferencesChanged && previous != nil {
+				id := m.engineID(config)
+				if a := m.pendingSettings[id]; a != nil && a.resetState && !processStillRunning(previous) {
+					a.cleared = m.clearEngineState(id) == nil
+				}
+			}
 			state.failures = 0
 			state.retryAfter = time.Time{}
 			if state.lastReload == "validation rejected" {

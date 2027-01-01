@@ -6,7 +6,7 @@ case "$words[2]" in
   ps) candidates=(--help --json) ;;
   devices) candidates=(--help --json --tree) ;;
   manager) candidates=(--help --json get) ;;
-  settings) candidates=(--help --json get reset set) ;;
+  settings) candidates=(--help --json export get import reset reset-state set) ;;
   runtime) candidates=(--help --json base layers lock status term toggle-lock unlock) ;;
   snapshot) candidates=(--help --json) ;;
   events) candidates=(--after --cursor --help --json --server subscribe) ;;

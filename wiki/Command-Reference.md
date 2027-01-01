@@ -21,7 +21,7 @@ it occurs. Errors requested as JSON are objects with `error.code` and
 | [ps](#ps) | `kmonad-device-manager ps [--json]` | Show manager status using a process-list-style alias. |
 | [devices](#devices) | `kmonad-device-manager devices [--tree] [--json]` | List known physical keyboard interfaces. |
 | [manager](#manager) | `kmonad-device-manager manager get [--json]` | Read public manager metadata, limits, and capabilities. |
-| [settings](#settings) | `kmonad-device-manager settings ACTION CONFIGURATION_ID [JSON] [--json]` | Manage per-keyboard engine preferences. |
+| [settings](#settings) | `kmonad-device-manager settings ACTION CONFIGURATION_ID [JSON\|FILE] [--json]` | Manage per-keyboard engine preferences. |
 | [runtime](#runtime) | `kmonad-device-manager runtime ACTION CONFIGURATION_ID [VALUE] [--json]` | Inspect or control a running keyboard. |
 | [snapshot](#snapshot) | `kmonad-device-manager snapshot [--json]` | Read one authoritative public manager-state snapshot. |
 | [events](#events) | `kmonad-device-manager events subscribe [--after EVENT_ID --server SERVER_ID] [--json]` | Stream ordered public manager state-transition events. |
@@ -673,16 +673,17 @@ kmonad-device-manager --help --json
 <!-- Generated commands -->
 ## Settings
 
-`kmonad-device-manager settings ACTION CONFIGURATION_ID [JSON] [--json]`
+`kmonad-device-manager settings ACTION CONFIGURATION_ID [JSON|FILE] [--json]`
 
 Changes to a running keyboard require a validated restart; failed activation restores previous preferences. Stopped keyboards use saved settings on next start. Built-in Linux focus tracking uses SWAYSOCK or I3SOCK; mouse movement requires KDM_MOUSE_DEVICE in the service environment. A trusted reporter in KDM_ENGINE_SETTINGS takes precedence. Exit 0 for a successful read or save, 1 on request failure, 2 for invalid arguments.
 
-- `ACTION`: get reads preferences, set replaces them, reset removes the override and restores service defaults.
+- `ACTION`: get reads preferences, set replaces them, reset restores service defaults, reset-state clears saved base and offset (restarts an active persistent mapping), export prints preferences as JSON, import replaces them from FILE.
 - `CONFIGURATION_ID`: Opaque ID from config list.
+- `FILE`: Local JSON preferences file for import, up to 16 KiB plus a trailing newline. Paths stay on the client.
 - `JSON`: Required only for set. JSON object with optional booleans control (request a compatible control pipe), persist (remember base and tapping-term offset), statistics (collect typing activity), apps (app ID or title alias to layer object) mouse_layer (movement layer name), mouse_timeout_ms (1–60000, 0 uses 800 ms) and titles (ordered app, pattern, alias objects; first matching title glob selects an apps alias). Timeout and title options require the built-in reporter. Omitted values are false or empty; bundled control is always available.
 - `--json`: Emit machine-readable JSON. Service mode emits one JSON object per log line; all one-shot commands emit one JSON document.
 
-Returns settings, override and reporter_configured. JSON errors go to stderr.
+Returns settings, override, reporter_configured, detected engine_features and active control, stream, persistence, statistics and reporter flags. Export returns only the portable settings object. JSON errors go to stderr.
 
 ```sh
 kmonad-device-manager settings get cfg_0123 --json
@@ -690,6 +691,9 @@ kmonad-device-manager settings set cfg_0123 '{"statistics":true,"persist":true}'
 kmonad-device-manager settings set cfg_0123 '{"apps":{"firefox":"browser"},"mouse_layer":"pointer"}'
 kmonad-device-manager settings set cfg_0123 '{"apps":{"docs":"reading"},"titles":[{"app":"firefox","pattern":"*Docs*","alias":"docs"}],"mouse_layer":"pointer","mouse_timeout_ms":1200}'
 kmonad-device-manager settings reset cfg_0123
+kmonad-device-manager settings reset-state cfg_0123 --json
+kmonad-device-manager settings export cfg_0123 --json > preferences.json
+kmonad-device-manager settings import cfg_0123 preferences.json
 ```
 
 ## Runtime

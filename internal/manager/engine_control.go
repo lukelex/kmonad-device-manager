@@ -48,6 +48,7 @@ func (w *persistenceLog) Write(data []byte) (int, error) {
 
 type controller struct {
 	layers          []string
+	statsActive     atomic.Bool
 	statsFailed     atomic.Bool
 	focusReady      atomic.Bool
 	mouseReady      atomic.Bool
@@ -320,6 +321,7 @@ func (c *controller) run(process *processState, stopping <-chan struct{}) {
 			if filepath.IsAbs(c.HistoryDir) {
 				path = filepath.Join(c.HistoryDir, fmt.Sprintf("typing-%x.json", sha256.Sum256([]byte(c.config))))
 			}
+			c.statsActive.Store(true)
 			stats = newMeter(path)
 			defer stats.save()
 			ticker := time.NewTicker(time.Second)
@@ -361,6 +363,7 @@ func (c *controller) run(process *processState, stopping <-chan struct{}) {
 			}
 			if !reply.OK {
 				ticks = nil
+				c.statsActive.Store(false)
 				c.statsFailed.Store(true)
 				continue
 			}

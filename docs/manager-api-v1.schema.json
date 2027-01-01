@@ -2825,7 +2825,8 @@
           "enum": [
             "get",
             "set",
-            "reset"
+            "reset",
+            "reset-state"
           ]
         },
         "configuration_id": {
@@ -3012,7 +3013,19 @@
     },
     "settingsResult": {
       "properties": {
+        "control_active": {
+          "type": "boolean"
+        },
+        "engine_features": {
+          "$ref": "#/$defs/EngineCapabilities"
+        },
         "override": {
+          "type": "boolean"
+        },
+        "persistence_active": {
+          "type": "boolean"
+        },
+        "reporter_active": {
           "type": "boolean"
         },
         "reporter_configured": {
@@ -3020,9 +3033,20 @@
         },
         "settings": {
           "$ref": "#/$defs/engineSettings"
+        },
+        "statistics_active": {
+          "type": "boolean"
+        },
+        "streaming": {
+          "type": "boolean"
         }
       },
       "required": [
+        "control_active",
+        "streaming",
+        "statistics_active",
+        "persistence_active",
+        "reporter_active",
         "settings",
         "override",
         "reporter_configured"

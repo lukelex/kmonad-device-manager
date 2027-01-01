@@ -14,8 +14,11 @@ complete -c kmonad-device-manager -n '__fish_seen_subcommand_from manager' -l js
 complete -c kmonad-device-manager -n '__fish_seen_subcommand_from manager' -a get
 complete -c kmonad-device-manager -n '__fish_seen_subcommand_from settings' -l help
 complete -c kmonad-device-manager -n '__fish_seen_subcommand_from settings' -l json
+complete -c kmonad-device-manager -n '__fish_seen_subcommand_from settings' -a export
 complete -c kmonad-device-manager -n '__fish_seen_subcommand_from settings' -a get
+complete -c kmonad-device-manager -n '__fish_seen_subcommand_from settings' -a import
 complete -c kmonad-device-manager -n '__fish_seen_subcommand_from settings' -a reset
+complete -c kmonad-device-manager -n '__fish_seen_subcommand_from settings' -a reset-state
 complete -c kmonad-device-manager -n '__fish_seen_subcommand_from settings' -a set
 complete -c kmonad-device-manager -n '__fish_seen_subcommand_from runtime' -l help
 complete -c kmonad-device-manager -n '__fish_seen_subcommand_from runtime' -l json

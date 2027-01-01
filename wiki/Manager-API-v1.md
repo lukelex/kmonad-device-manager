@@ -269,14 +269,18 @@ They return direct results without an operation or idempotency key.
   `lock` and `unlock` conditionally toggle and verify the result; physical
   bindings can still race the change. Check status after a timeout. After a timeout check
   `status` before attempting a toggle again.
-- `runtime.settings`: `action` is `get`, `reset` or `set`. Only `set` takes
+- `runtime.settings`: `action` is `get`, `reset`, `reset-state` or `set`. `reset-state`
+  clears the saved base and tapping-term offset and restarts an active
+  persistent keyboard. It preserves the settings override and typing history. Only `set` takes
   `settings`, a replacement object with optional booleans `control`,
   `persist`, `statistics`, an `apps` object mapping app IDs or title aliases
   to layers, a `mouse_layer` string, and (built-in Linux sources only) `mouse_timeout_ms`
   (1–60000, 0 defaults to 800) and `titles` (ordered `app`, `pattern`, `alias`
   objects; first matching title glob selects an alias in `apps`). Missing fields are false or empty.
   Layer mappings require a service-configured reporter. Returns `settings`,
-  `override` and `reporter_configured`. Running keyboards restart with activation checks and rollback on failure.
+  `override`, `reporter_configured`, optional `engine_features` (detected flags),
+  `control_active`, `streaming`, `statistics_active`, `persistence_active` and
+  `reporter_active`. The CLI exports just `settings` and imports it via `set`. Running keyboards restart with activation checks and rollback on failure.
   The owner keeps processing other requests during the control handshake.
   Concurrent changes to the same mapping can return `busy`. An `activation_failed`
   error indicates a restored or retained mapping; `recovery_failed` means the

@@ -164,3 +164,30 @@ func TestDeclaredLayers(t *testing.T) {
 		t.Fatal("missing layer accepted")
 	}
 }
+
+func TestStoppedStateReset(t *testing.T) {
+	const path = "/demo.kbd"
+	id := opaqueExternalConfigurationID(path)
+	dir := t.TempDir()
+	m := manager{managedConfigDir: dir + "/configs", externalConfigs: map[string]externalConfiguration{id: {Path: path}}}
+	if err := os.Mkdir(m.engineStateDir(), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.saveSettings(id, &engineSettings{Persist: true}); err != nil {
+		t.Fatal(err)
+	}
+	file := m.engineStateDir() + "/" + id + ".state"
+	if err := os.WriteFile(file, []byte("invalid"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	r := m.configureEngine([]byte(`{"configuration_id":"` + id + `","action":"reset-state"}`))
+	if r.err != nil || !r.result.(settingsResult).Settings.Persist {
+		t.Fatal(r)
+	}
+	if _, err := os.Stat(file); !os.IsNotExist(err) {
+		t.Fatal(err)
+	}
+	if settingsCLI([]string{"import", id, file}, true) != 1 {
+		t.Fatal("missing input file accepted")
+	}
+}

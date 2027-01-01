@@ -27,6 +27,8 @@ All notable changes to KMonad Device Manager are documented here.
 
 - List declared layers and request specific lock states with `runtime layers`, `runtime lock` and `runtime unlock`.
 
+- Inspect detected and active features per keyboard, export or import preferences and clear saved state independently of the settings override.
+
 ### Changed
 
 - Reload compatible managed revisions without changing the keyboard process or the prior immutable revision.

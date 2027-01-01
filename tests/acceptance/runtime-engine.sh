@@ -124,4 +124,10 @@ start
 wait_for live
 "$manager" runtime status "$id" --json | jq -e '.lockedLayers == []'
 second_ready
+"$manager" settings get "$id" --json | jq -e '.control_active and .persistence_active and .streaming and .statistics_active'
+"$manager" settings export "$id" --json > "$work/preferences.json"
+"$manager" settings import "$id" "$work/preferences.json" --json | jq -e '.override and .settings.persist'
+"$manager" settings reset-state "$id" --json | jq -e '.settings.persist and .control_active'
+"$manager" runtime status "$id" --json | jq -e '.base == "base" and .termOffset == 0'
+second_ready
 echo 'PASS: two virtual keyboards, hotplug, pinned engine control, status, statistics, reload, validation and persistence'
