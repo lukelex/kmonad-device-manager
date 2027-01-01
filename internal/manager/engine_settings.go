@@ -141,6 +141,11 @@ func (m *manager) configureEngine(raw json.RawMessage) commandResult {
 	}
 	env := environmentPreferences(path, id)
 	result := settingsResult{Settings: env.engineSettings, ReporterConfigured: len(env.Reporter) > 0}
+	focus, mouse := result.ReporterConfigured, result.ReporterConfigured
+	if builtin, ok := host.(layerReporter); ok && !focus {
+		focus, mouse = builtin.ReporterSources()
+		result.ReporterConfigured = focus || mouse
+	}
 	unavailable := failure("unavailable", "cannot access engine settings storage")
 	saved, err := m.readSettings(id)
 	if p.Action == "get" {
@@ -153,8 +158,8 @@ func (m *manager) configureEngine(raw json.RawMessage) commandResult {
 		}
 		return commandResult{result: result, followUp: noFollowUp}
 	}
-	if p.Settings != nil && (len(p.Settings.Apps) > 0 || p.Settings.MouseLayer != "") && !result.ReporterConfigured {
-		return failure("invalid_request", "configure a trusted focus or mouse reporter in the service first")
+	if p.Settings != nil && (len(p.Settings.Apps) > 0 && !focus || p.Settings.MouseLayer != "" && !mouse) {
+		return failure("invalid_request", "configure SWAYSOCK/I3SOCK for focus or KDM_MOUSE_DEVICE for motion in the service")
 	}
 	dir := m.engineStateDir()
 	if dir == "" || host.PrepareStateDirectory(dir) != nil {

@@ -17,6 +17,8 @@ All notable changes to KMonad Device Manager are documented here.
 
 - Show live layer, lock and recording indicators and offer runtime controls in the desktop tray.
 
+- Include native Sway/i3 focus and relative mouse reporting on Linux.
+
 ### Changed
 
 - Reload compatible managed revisions without changing the keyboard process or the prior immutable revision.

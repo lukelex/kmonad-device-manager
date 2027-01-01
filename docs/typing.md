@@ -16,7 +16,22 @@ without statistics. When editing an external layout, compatible binding
 changes reload in place. Invalid edits leave the current bindings active.
 Incompatible edits or a slow reload trigger a validated restart.
 
-## Configure a trusted reporter
+## Built-in Linux reporter
+
+The manager reads Sway or i3 IPC directly. Import `SWAYSOCK` or `I3SOCK`
+into the user service environment and restart the service after changing it.
+For mouse overlays, set `KDM_MOUSE_DEVICE=/dev/input/by-id/...-event-mouse`
+in the service environment file. The manager observes relative X/Y motion
+without grabbing the device, clearing the overlay after 800 ms of inactivity.
+
+```sh
+kmonad-device-manager settings set cfg_0123 '{"apps":{"firefox":"browser"},"mouse_layer":"pointer"}'
+```
+
+Use just `apps` for focus or `mouse_layer` for movement alone. Define the
+layers in your layout. A configured external reporter takes precedence.
+
+## Optional trusted reporter for title rules
 
 Use a KMonad build with `--control`, `context`, `mouse` and `stats` support.
 Set `KDM_ENGINE_SETTINGS` in the **manager service** environment to a JSON

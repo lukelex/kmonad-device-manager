@@ -21,6 +21,15 @@ type engineHost interface {
 	ReportContext(context.Context, []string, func(string)) error
 }
 
+type layerReporter interface {
+	ReporterSources() (bool, bool)
+	ReportLayers(context.Context, bool, string, func(string)) error
+}
+
+func (p preferences) reporting() bool {
+	return len(p.Reporter) > 0 || len(p.Apps) > 0 || p.MouseLayer != ""
+}
+
 type preferences struct {
 	engineSettings
 	HistoryDir string   `json:"history_dir"`
@@ -102,7 +111,7 @@ func (m *manager) startWithPreferences(command, config, launch string, stdout, s
 		stateFile = filepath.Join(dir, id+".state")
 	}
 	_, source := host.Engine()
-	if source != "bundled" && !pref.Persist && !pref.Control && !pref.Statistics && len(pref.Reporter) == 0 {
+	if source != "bundled" && !pref.Persist && !pref.Control && !pref.Statistics && !pref.reporting() {
 		child, err := host.StartKMonad(command, []string{launch}, stdout, stderr)
 		return child, nil, err
 	}
@@ -152,7 +161,7 @@ func (c *controller) report(ctx context.Context, commands chan<- string) {
 		case <-ctx.Done():
 		}
 	}
-	err := c.ReportContext(ctx, c.Reporter, func(line string) {
+	handle := func(line string) {
 		verb, arg, _ := strings.Cut(line, " ")
 		switch verb {
 		case "focus":
@@ -166,7 +175,13 @@ func (c *controller) report(ctx context.Context, commands chan<- string) {
 			}
 			send(line)
 		}
-	})
+	}
+	var err error
+	if len(c.Reporter) > 0 {
+		err = c.ReportContext(ctx, c.Reporter, handle)
+	} else if builtin, ok := c.engineHost.(layerReporter); ok {
+		err = builtin.ReportLayers(ctx, len(c.Apps) > 0, c.MouseLayer, handle)
+	}
 	send("mouse")
 	send("context")
 	if ctx.Err() == nil && err != nil {
@@ -230,7 +245,7 @@ func (c *controller) run(process *processState, stopping <-chan struct{}) {
 		return reply, ok
 	}
 	commands := make(chan string)
-	if len(c.Reporter) > 0 {
+	if c.reporting() {
 		go c.report(ctx, commands)
 	}
 	var ticks <-chan time.Time

@@ -675,7 +675,7 @@ kmonad-device-manager --help --json
 
 `kmonad-device-manager settings ACTION CONFIGURATION_ID [JSON] [--json]`
 
-Changes to a running keyboard require a validated restart; failed activation restores previous preferences. Stopped keyboards use saved settings on next start. Configure a trusted reporter in KDM_ENGINE_SETTINGS before assigning automatic layers. Exit 0 for a successful read or save, 1 on request failure, 2 for invalid arguments.
+Changes to a running keyboard require a validated restart; failed activation restores previous preferences. Stopped keyboards use saved settings on next start. Built-in Linux focus tracking uses SWAYSOCK or I3SOCK; mouse movement requires KDM_MOUSE_DEVICE in the service environment. A trusted reporter in KDM_ENGINE_SETTINGS takes precedence. Exit 0 for a successful read or save, 1 on request failure, 2 for invalid arguments.
 
 - `ACTION`: get reads preferences, set replaces them, reset removes the override and restores service defaults.
 - `CONFIGURATION_ID`: Opaque ID from config list.
