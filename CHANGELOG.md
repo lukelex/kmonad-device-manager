@@ -4,6 +4,8 @@ All notable changes to KMonad Device Manager are documented here.
 
 ## [Unreleased]
 
+## [3.1.0] - 2027-01-01
+
 ### Added
 
 - Inspect live keyboard state, list declared layers, set the base, lock or unlock a layer and adjust the tapping-term offset through `runtime` and the local API.
