@@ -48,13 +48,28 @@ class Tray : public QObject {
     }
 
     void change(Action action) {
-        QMessageBox box(QMessageBox::Question, "Change mapping",
-            action.label + "?\n\nThis takes effect immediately and persists across restarts.",
-            QMessageBox::Yes | QMessageBox::Cancel);
-        box.setTextFormat(Qt::PlainText);
-        box.setDefaultButton(QMessageBox::Cancel);
-        if (box.exec() != QMessageBox::Yes)
-            return;
+        auto command = action.command;
+        if (command.first() == "runtime") {
+            bool ok = false;
+            QString value;
+            if (command[1] == "term") {
+                value = QString::number(QInputDialog::getInt(nullptr, action.label,
+                    "Offset in milliseconds (0 resets)", 0, -60000, 60000, 1, &ok));
+            } else {
+                value = QInputDialog::getText(nullptr, action.label, "Layer name",
+                    QLineEdit::Normal, {}, &ok).trimmed();
+            }
+            if (!ok || value.isEmpty()) return;
+            command.insert(3, value);
+        } else {
+            QMessageBox box(QMessageBox::Question, "Change mapping",
+                action.label + "?\n\nThis takes effect immediately and persists across restarts.",
+                QMessageBox::Yes | QMessageBox::Cancel);
+            box.setTextFormat(Qt::PlainText);
+            box.setDefaultButton(QMessageBox::Cancel);
+            if (box.exec() != QMessageBox::Yes)
+                return;
+        }
         if (!current.actions.contains(action)) {
             QMessageBox::warning(nullptr, "Mapping changed", "Refresh and select the mapping again.");
             client.refresh();
@@ -62,7 +77,7 @@ class Tray : public QObject {
         }
         changing = true;
         mappings.setEnabled(false);
-        client.run(action.command, [this](auto, QString error) {
+        client.run(command, [this](auto, QString error) {
             changing = false;
             client.refresh();
             if (!error.isEmpty()) {

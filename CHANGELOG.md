@@ -15,6 +15,8 @@ All notable changes to KMonad Device Manager are documented here.
 
 - Stream layers, locks, recording and tapping-term changes through snapshots, watch and configuration runtime events.
 
+- Show live layer, lock and recording indicators and offer runtime controls in the desktop tray.
+
 ### Changed
 
 - Reload compatible managed revisions without changing the keyboard process or the prior immutable revision.

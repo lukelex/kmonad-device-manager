@@ -106,7 +106,28 @@ inline View present(QJsonObject data, bool online) {
                 view.actions.append(Action{title(verb) + " " + name + " · " + row.name,
                     {"config", verb, config["id"].toString(), QString::number(revision), "--json"}});
             }
-            phases << title(phase);
+            auto id = config["id"].toString();
+            auto live = data["runtime"].toObject()[id].toObject();
+            QString indicator = title(phase);
+            if (phase == "running" && runtime["healthy"].toBool(true) && !live.isEmpty()) {
+                auto layers = live["layers"].toVariant().toStringList();
+                auto locks = live["lockedLayers"].toVariant().toStringList();
+                auto base = live["base"].toString();
+                indicator += " · " + (layers.isEmpty() ? base : layers.first());
+                if (!locks.isEmpty()) indicator += " · locked: " + locks.join(", ");
+                if (live["keyLock"].toString("off") != "off") indicator += " · Key Lock " + live["keyLock"].toString();
+                if (live["recording"].toBool()) indicator += " · REC";
+                row.details += "\nBase: " + base + " · Layers: " + layers.join(", ") +
+                    " · Tapping-term offset: " + QString::number(live["termOffset"].toInt()) + " ms";
+                auto add = [&](QString label, QString verb) {
+                    view.actions.append(Action{label + " · " + name + " · " + row.name,
+                        {"runtime", verb, id, "--json"}});
+                };
+                add("Set base layer…", "base");
+                add("Toggle layer lock…", "toggle-lock");
+                add("Set tapping-term offset…", "term");
+            }
+            phases << indicator;
             QString revisionLabel = revision > 0 ? ", revision " + QString::number(revision) : QString();
             row.details += "\n" + name + " (" + config["ownership"].toString() + revisionLabel + ") · "
                            + phase + ": " + runtime["reason"].toString();

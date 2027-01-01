@@ -38,3 +38,9 @@ cmake --build build --config Release
 ctest --test-dir build -C Release --output-on-failure
 cpack --config build/CPackConfig.cmake -C Release
 ```
+
+When the manager reports live keyboard state, the tray shows the active layer,
+locks and macro recording (`REC`). Expand a keyboard for its base, layer stack
+and tapping-term offset. Under **Mappings**, enter a layer name to set the base
+or toggle a lock, or enter a millisecond offset (0 resets). Persistence applies
+to base and offset only when enabled in the manager.
