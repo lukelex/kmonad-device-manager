@@ -47,6 +47,7 @@ func (w *persistenceLog) Write(data []byte) (int, error) {
 }
 
 type controller struct {
+	statsFailed     atomic.Bool
 	reporterStopped atomic.Bool
 	persistence     *persistenceLog
 	updates         chan<- struct{}
@@ -294,6 +295,7 @@ func (c *controller) run(process *processState, stopping <-chan struct{}) {
 			defer ticker.Stop()
 			ticks = ticker.C
 		} else {
+			c.statsFailed.Store(true)
 			logConfigEvent("statistics_unavailable", c.config, "KMonad rejected stats on", nil)
 		}
 	}
@@ -328,6 +330,7 @@ func (c *controller) run(process *processState, stopping <-chan struct{}) {
 			}
 			if !reply.OK {
 				ticks = nil
+				c.statsFailed.Store(true)
 				continue
 			}
 			layer := reply.Status.Base

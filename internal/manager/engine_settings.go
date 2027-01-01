@@ -2,6 +2,7 @@ package manager
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -129,6 +130,9 @@ func (m *manager) configureEngine(raw json.RawMessage) commandResult {
 		return failure("invalid_request", "invalid engine settings")
 	}
 	id := p.ConfigurationID
+	if m.pendingSettings[id] != nil {
+		return failure("busy", "preferences are being activated")
+	}
 	path := m.runtimePath(id)
 	if path == "" || !validConfigurationID(id) {
 		return failure("not_found", "unknown configuration")
@@ -177,41 +181,146 @@ func (m *manager) configureEngine(raw json.RawMessage) commandResult {
 	if s := m.states[path]; s != nil && s.process != nil && err != nil && p.Action != "reset" {
 		return unavailable
 	}
-	if p.Settings == nil {
-		err = host.RemoveState(m.settingsPath(id), false)
-	} else {
-		data, _ := json.Marshal(p.Settings)
-		err = writeAtomicPrivateFile(m.settingsPath(id), data, 0600)
+	if err := m.saveSettings(id, p.Settings); err != nil {
+		return unavailable
+	}
+	if p.Settings != nil {
 		result.Settings = *p.Settings
 		result.Override = true
 	}
-	if err != nil {
-		return unavailable
-	}
 	if s := m.states[path]; s != nil && s.process != nil {
-		old := s.process
-		s.preferencesChanged = true
-		m.reconcile(time.Now())
-		current := m.states[path]
-		if current == nil || current.process == old || !m.waitForManagedActivation(path, 500*time.Millisecond) {
-			if saved == nil {
-				err = host.RemoveState(m.settingsPath(id), false)
-			} else {
-				data, _ := json.Marshal(saved)
-				err = writeAtomicPrivateFile(m.settingsPath(id), data, 0600)
-			}
-			if err != nil {
-				return failure("internal", "activation failed and previous settings could not be restored")
-			}
-			if current != nil {
-				current.preferencesChanged = current.process != old
-				current.retryAfter = time.Time{}
-				if current.preferencesChanged {
-					m.reconcile(time.Now())
-				}
-			}
-			return failure("activation_failed", "could not activate settings; restored previous preferences")
+		if m.pendingSettings == nil {
+			m.pendingSettings = map[string]*settingsActivation{}
 		}
+		pending := &settingsActivation{path: path, saved: saved, result: result, previous: s.process, reply: make(chan commandResult, 1)}
+		m.pendingSettings[id] = pending
+		s.preferencesChanged = true
+		return commandResult{result: pending.reply, followUp: reconcileAfterCommand}
 	}
 	return commandResult{result: result, followUp: noFollowUp}
+}
+
+func (m *manager) saveSettings(id string, s *engineSettings) error {
+	if s == nil {
+		return host.RemoveState(m.settingsPath(id), false)
+	}
+	data, err := json.Marshal(s)
+	if err != nil {
+		return err
+	}
+	return writeAtomicPrivateFile(m.settingsPath(id), data, 0600)
+}
+
+// All state changes run on the owner. Only the engine handshake runs outside
+// it. A disconnected client does not abandon a partially applied change.
+type settingsActivation struct {
+	path               string
+	saved              *engineSettings
+	result             settingsResult
+	previous, checking *processState
+	reply              chan commandResult
+	probe              chan bool
+	deadline           time.Time
+	restoring          bool
+}
+
+func (a *settingsActivation) observe(m *manager, now time.Time) (ready, finished bool) {
+	s := m.states[a.path]
+	if s == nil || s.process == nil || !processStillRunning(s.process) {
+		return false, true
+	}
+	p := s.process
+	if p == a.previous {
+		return false, true
+	}
+	c := p.control
+	if a.checking == nil {
+		a.checking = p
+		a.deadline = now.Add(max(3*time.Second, p.info.ActivationTimeout))
+		if c != nil {
+			probe := make(chan bool, 1)
+			a.probe = probe
+			go func() {
+				r := (runtimeTarget{c, "status"}).execute(context.Background())
+				probe <- r.err == nil && r.result.(runtimeStatus).Base != ""
+			}()
+		}
+	}
+	if p != a.checking || now.After(a.deadline) || p.controlUnavailable {
+		return false, true
+	}
+	if c != nil && (c.failed.Load() || c.statsFailed.Load() || c.reporterStopped.Load() || c.persistence != nil && c.persistence.failed.Load()) {
+		return false, true
+	}
+	if a.probe != nil {
+		select {
+		case ok := <-a.probe:
+			if !ok {
+				return false, true
+			}
+			a.probe = nil
+		default:
+			return false, false
+		}
+	}
+	if now.Sub(p.startedAt) < 100*time.Millisecond || !m.processHealthy(a.path, p) {
+		return false, false
+	}
+	return true, true
+}
+
+func (m *manager) checkSettings(now time.Time) bool {
+	reconcile := false
+	for id, a := range m.pendingSettings {
+		finish := func(code, message string) {
+			delete(m.pendingSettings, id)
+			a.reply <- commandResult{err: &apiError{Code: code, Message: message}}
+		}
+		if m.runtimePath(id) != a.path {
+			if err := m.saveSettings(id, a.saved); err != nil {
+				finish("recovery_failed", "keyboard changed and preferences could not be restored")
+				continue
+			}
+			finish("configuration_changed", "configuration changed during settings activation")
+			continue
+		}
+		ok, done := a.observe(m, now)
+		if !done {
+			continue
+		}
+		if a.restoring {
+			if ok {
+				finish("activation_failed", "previous settings and keyboard operation restored")
+			} else {
+				finish("recovery_failed", "previous settings restored but keyboard recovery was not confirmed")
+			}
+			continue
+		}
+		if ok {
+			delete(m.pendingSettings, id)
+			a.reply <- commandResult{result: a.result}
+			continue
+		}
+		if err := m.saveSettings(id, a.saved); err != nil {
+			finish("recovery_failed", "could not restore prior settings")
+			continue
+		}
+		s := m.states[a.path]
+		if s == nil {
+			finish("recovery_failed", "preferences restored; keyboard is no longer connected")
+			continue
+		}
+		s.preferencesChanged = s.process != a.previous
+		s.retryAfter = time.Time{}
+		if !s.preferencesChanged {
+			finish("activation_failed", "layout validation failed; original keyboard retained")
+			continue
+		}
+		a.restoring = true
+		a.previous = s.process
+		a.checking = nil
+		a.probe = nil
+		reconcile = true
+	}
+	return reconcile
 }

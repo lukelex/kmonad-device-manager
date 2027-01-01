@@ -467,6 +467,18 @@ func serveAPIClient(serverContext context.Context, connection platform.APIConnec
 				return
 			}
 			switch request.Method {
+			case "runtime.settings":
+				if reply, ok := result.result.(chan commandResult); ok {
+					select {
+					case result = <-reply:
+					case <-requestContext.Done():
+						result = commandResult{err: &apiError{Code: "deadline_exceeded", Message: "check settings after activation completes"}}
+					}
+					if result.err != nil {
+						_ = writer.error(request.ID, *result.err)
+						return
+					}
+				}
 			case "runtime.control":
 				result = result.result.(runtimeTarget).execute(requestContext)
 				if result.err != nil {

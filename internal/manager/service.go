@@ -154,6 +154,7 @@ type manager struct {
 	runContext            context.Context
 	stateRevision         uint64
 	lastPublicState       publicState
+	pendingSettings       map[string]*settingsActivation
 	runtimeUpdates        chan struct{}
 	live                  map[string]*runtimeStatus
 	sparePublicState      publicState

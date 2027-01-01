@@ -223,6 +223,9 @@ func (m *manager) finishManagedApply(ctx context.Context, preparation managedApp
 	if current = m.checkCandidateInputForClaims(content, allowedClaims...); current.Outcome != ValidationValid {
 		return m.finishApplyValidation(operation, current)
 	}
+	if m.pendingSettings[preparation.configuration.ID] != nil {
+		return m.finishApplyValidation(operation, validationBlocked(ReasonConfigurationChanged, "keyboard settings are being activated", "Retry after settings activation.", nil))
+	}
 	if previous := preparation.previous; previous != nil {
 		current, ok := m.managedConfigs[previous.ID]
 		if !ok || current.Revision != previous.Revision || !m.managedConfigurationIntact(current) {

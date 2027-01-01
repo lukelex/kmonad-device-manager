@@ -115,6 +115,9 @@ func (m *manager) deleteManagedConfiguration(ctx context.Context, params configu
 }
 
 func (m *manager) currentManagedConfiguration(id string, expectedRevision uint64) (managedConfiguration, commandResult) {
+	if m.pendingSettings[id] != nil {
+		return managedConfiguration{}, commandResult{err: &apiError{Code: "busy", Message: "keyboard settings are being activated"}}
+	}
 	if !validConfigurationID(id) {
 		return managedConfiguration{}, commandResult{err: &apiError{Code: "not_found", Message: "managed configuration does not exist"}}
 	}

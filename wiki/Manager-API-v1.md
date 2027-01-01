@@ -271,7 +271,11 @@ They return direct results without an operation or idempotency key.
   `persist`, `statistics`, an `apps` object mapping app IDs or title aliases
   to layers, and a `mouse_layer` string. Missing fields are false or empty.
   Layer mappings require a service-configured reporter. Returns `settings`,
-  `override` and `reporter_configured`. Running keyboards restart with activation checks and rollback on failure. Stopped keyboards use saved settings on next start.
+  `override` and `reporter_configured`. Running keyboards restart with activation checks and rollback on failure.
+  The owner keeps processing other requests during the control handshake.
+  Concurrent changes to the same mapping can return `busy`. An `activation_failed`
+  error indicates a restored or retained mapping; `recovery_failed` means the
+  manager could not confirm recovery. After a timeout, read the settings again. Stopped keyboards use saved settings on next start.
 
 ```json
 {

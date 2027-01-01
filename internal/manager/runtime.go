@@ -21,6 +21,7 @@ func (m *manager) run(ctx context.Context, interval time.Duration) {
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
 	var watcher *fsnotify.Watcher
+	var activation <-chan time.Time
 	reconcile := true
 	for {
 		if watcher == nil {
@@ -39,6 +40,9 @@ func (m *manager) run(ctx context.Context, interval time.Duration) {
 			}
 		}
 		m.markProgress()
+		if len(m.pendingSettings) > 0 && activation == nil {
+			activation = time.After(25 * time.Millisecond)
+		}
 		reconcile = true
 		select {
 		case <-ctx.Done():
@@ -46,6 +50,9 @@ func (m *manager) run(ctx context.Context, interval time.Duration) {
 				_ = watcher.Close()
 			}
 			return
+		case <-activation:
+			activation = nil
+			reconcile = m.checkSettings(time.Now())
 		case <-ticker.C:
 		case <-m.runtimeUpdates:
 			m.publishRuntime()

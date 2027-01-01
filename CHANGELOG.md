@@ -30,6 +30,8 @@ All notable changes to KMonad Device Manager are documented here.
 
 ### Fixed
 
+- Check live settings activation and rollback without waiting for engine replies on the reconciliation loop. Reject stalled controls and unavailable statistics.
+
 - Fall back to ordinary supervision when engine capabilities cannot be verified. Keep managed typing history across revisions and restart on changed preferences.
 
 - Recover a failed keyboard from its validated snapshot during a rejected edit. Clear stale reload errors when the original layout returns.

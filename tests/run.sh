@@ -239,6 +239,16 @@ fi
 trap 'rm -f "$KMONAD_TEST_PID_DIR/$name.pid"; exit 0' TERM INT
 if "$controlled"; then
   while IFS= read -r line; do
+    if [[ "$line" = "stats on" ]]; then
+      echo '{"ok":false}'
+      continue
+    fi
+    if [[ "$line" = status ]]; then
+      if [[ -f "$KMONAD_TEST_PID_DIR/stall" ]]; then
+        touch "$KMONAD_TEST_PID_DIR/stalled"
+        while true; do sleep 0.1; done
+      fi
+    fi
     if [[ -f "$KMONAD_TEST_PID_DIR/break-control" ]]; then
       rm -f "$KMONAD_TEST_PID_DIR/break-control"
       exec 1>&-
@@ -252,7 +262,7 @@ if "$controlled"; then
       cat "$config" > "$KMONAD_TEST_PID_DIR/reloading"
       mv "$KMONAD_TEST_PID_DIR/reloading" "$KMONAD_TEST_PID_DIR/reloaded"
     fi
-    echo '{"ok":true,"status":{"base":"typing","termOffset":-15}}'
+    echo '{"ok":true,"status":{"base":"typing","keyLock":"armed","termOffset":-15}}'
   done
   exit 0
 fi
@@ -368,6 +378,19 @@ fi
 grep -q activation_failed "$tmp_dir/rollback"
 "$manager" settings get "$id" --json | grep -q '"override":false'
 rm "$pid_dir/fail-state"
+if "$manager" settings set "$id" '{"statistics":true}' --json 2> "$tmp_dir/rejected-stats"; then
+  fail 'rejected stats command was accepted'
+fi
+grep -q activation_failed "$tmp_dir/rejected-stats"
+touch "$pid_dir/stall"
+"$manager" settings set "$id" '{"control":true}' --json 2> "$tmp_dir/stall-result" &
+activation=$!
+wait_for_file "$pid_dir/stalled"
+"$manager" snapshot --json > "$tmp_dir/during-stall"
+assert_running "$activation"
+if wait "$activation"; then fail 'stalled engine passed handshake'; fi
+grep -q activation_failed "$tmp_dir/stall-result"
+rm "$pid_dir/stall"
 "$manager" settings set "$id" '{"persist":true}' --json > "$tmp_dir/preferences"
 wait_for_stopped "$new_pid_three"
 wait_for_file "$pid_dir/state-path"
