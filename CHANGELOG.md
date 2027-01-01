@@ -6,44 +6,26 @@ All notable changes to KMonad Device Manager are documented here.
 
 ### Added
 
-- Inspect Linux keyboard state, switch base layers, toggle locks and adjust tapping-term offsets with `runtime` or `runtime.control`.
-- Opt into per-configuration base layer and tapping-term persistence with `persist` in `KDM_ENGINE_SETTINGS`.
-- Use `settings` or `runtime.settings` to save automatic layer mappings, statistics and persistence preferences for one Linux keyboard.
-- Probe engine control, status and persistence flags at startup; recover failed control pipes through the keyboard watchdog.
-
-- Restore previous preferences after failed live settings activation and remove saved engine state with deleted managed configurations.
-
-- Stream layers, locks, recording and tapping-term changes through snapshots, watch and configuration runtime events.
-
-- Show live layer, lock and recording indicators and offer runtime controls in the desktop tray.
-
-- Include native Sway/i3 focus and relative mouse reporting on Linux.
-
-- Report runtime control, reporter and persistence failures and the last reload outcome in `--doctor`.
-
-- Support runtime control, streaming, statistics and persistence in direct macOS and Windows desktop kits. Privileged macOS broker launches remain snapshot-only.
-
-- Set mouse overlay timeout and match window title patterns with the built-in Linux reporter. Focus and mouse sources recover independently.
-
-- List declared layers and request specific lock states with `runtime layers`, `runtime lock` and `runtime unlock`.
-
-- Inspect detected and active features per keyboard, export or import preferences and clear saved state independently of the settings override.
-
-- Edit per-keyboard preferences and choose lock or unlock directly from the tray.
+- Inspect live keyboard state, list declared layers, set the base, lock or unlock a layer and adjust the tapping-term offset through `runtime` and the local API.
+- Stream layers, locks, recording and tapping-term changes through snapshots, `watch` and configuration runtime events.
+- Manage per-keyboard preferences with `settings`. Inspect detected and active features, export or import preferences and reset saved state separately from the override.
+- Edit preferences, view live indicators and control layers and tapping from the tray.
+- Use the built-in Linux reporter for Sway/i3 application and title rules and relative mouse overlays with configurable timeout.
+- Diagnose control, reporter, persistence and reload problems through `--doctor`.
+- Use runtime control, streaming, statistics and optional persistence in direct macOS and Windows kits. Privileged macOS broker launches remain snapshot-only.
 
 ### Changed
 
-- Reload compatible managed revisions without changing the keyboard process or the prior immutable revision.
-- Reload compatible external binding edits in place on controlled Linux engines. Invalid edits retain the last good bindings; incompatible edits restart from the validated snapshot.
+- Reload compatible external and managed binding edits in place. Incompatible edits restart from the validated snapshot.
+- Keep managed typing history across revisions using the configuration ID. Prior path-based history files are retained separately.
 
 ### Fixed
 
-- Check live settings activation and rollback without waiting for engine replies on the reconciliation loop. Reject stalled controls and unavailable statistics.
-
-- Fall back to ordinary supervision when engine capabilities cannot be verified. Keep managed typing history across revisions and restart on changed preferences.
-
-- Recover a failed keyboard from its validated snapshot during a rejected edit. Clear stale reload errors when the original layout returns.
-- Coalesced engine samples no longer advance event cursors when the visible state is unchanged.
+- Recover a failed control pipe through the watchdog, including during a rejected edit. Clear stale errors when the original layout returns.
+- Use ordinary supervision when runtime options cannot be verified. Validate live settings and rollback without waiting for control replies on the owner loop.
+- Remove engine preferences and persistent state on deletion of a managed configuration.
+- Keep focus and mouse sources independent through disconnects. Reassert dismissed overlays on continued motion.
+- Avoid advancing event cursors for coalesced samples with no visible change.
 
 ## [3.0.0] - 2027-01-01
 

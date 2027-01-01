@@ -5,6 +5,17 @@ your system KMonad in place and never use it as a fallback. If your layouts
 require a custom engine, use a [source build](Installation#linux-build-from-source).
 Local API clients can continue using API v1.
 
+## Moving from v3.0 to v3.1
+
+Keep the v3.0 layout directory and restart the service. Direct bundled engines
+expose live status. `settings get CONFIGURATION_ID --json` reports available
+flags and active features. External system engines require an explicit opt-in
+for control. Existing trusted reporters take precedence over built-in sources.
+For managed configurations, new typing history files use the stable ID instead
+of a revision-specific path. Earlier history remains on disk. See the
+[command reference](Command-Reference#settings) for exporting preferences,
+restoring service defaults and clearing saved runtime state.
+
 ## Keep your existing layouts
 
 Before upgrading, check `~/.config/kmonad-device-manager/env` (under
