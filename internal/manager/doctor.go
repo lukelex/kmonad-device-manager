@@ -260,17 +260,35 @@ func doctor(s settings, jsonOutput bool) int {
 	return d.finish(s.configDir)
 }
 
+type engineOutcome string
+
+const (
+	engineFailed      engineOutcome = "failed"
+	engineUnavailable engineOutcome = "unavailable"
+	reloadRejected    engineOutcome = "validation rejected"
+	reloadFallback    engineOutcome = "restart fallback"
+	reloadApplied     engineOutcome = "reloaded"
+)
+
+func (o engineOutcome) failure() bool {
+	switch o {
+	case engineFailed, engineUnavailable, reloadRejected:
+		return true
+	}
+	return false
+}
+
 type engineHealth struct {
-	Control     string `json:"control,omitempty"`
-	Reporter    string `json:"reporter,omitempty"`
-	Persistence string `json:"persistence,omitempty"`
-	Reload      string `json:"last_reload,omitempty"`
+	Control     engineOutcome `json:"control,omitempty"`
+	Reporter    engineOutcome `json:"reporter,omitempty"`
+	Persistence engineOutcome `json:"persistence,omitempty"`
+	Reload      engineOutcome `json:"last_reload,omitempty"`
 }
 
 func (s *configState) engineHealth() engineHealth {
 	h := engineHealth{Reload: s.lastReload}
 	if s.persistenceFailed {
-		h.Persistence = "failed"
+		h.Persistence = engineFailed
 	}
 	if s.process == nil {
 		return h
@@ -279,31 +297,36 @@ func (s *configState) engineHealth() engineHealth {
 	if c == nil {
 		h.Control = "inactive"
 		if s.process.controlUnavailable {
-			h.Control = "unavailable"
+			h.Control = engineUnavailable
 		}
 		return h
 	}
 	h.Control = "connected"
 	if c.failed.Load() {
-		h.Control = "failed"
+		h.Control = engineFailed
 	}
 	if c.reporting() {
 		h.Reporter = "running"
 		if !c.sourcesReady() || c.reporterStopped.Load() || c.failed.Load() {
-			h.Reporter = "failed"
+			h.Reporter = engineFailed
 		}
 	}
 	if c.persistence != nil {
 		h.Persistence = "enabled"
 		if c.persistence.failed.Load() {
-			h.Persistence = "failed"
+			h.Persistence = engineFailed
 		}
 	}
 	return h
 }
+
 func (d *doctorOutput) checkEngine(config statusConfig) {
 	h := config.Engine
-	for _, item := range []struct{ name, value, fix string }{
+	for _, item := range []struct {
+		name  string
+		value engineOutcome
+		fix   string
+	}{
 		{"control", h.Control, "Check engine --control support and the service journal."},
 		{"reporter", h.Reporter, "Check the compositor socket, mouse access or configured reporter."},
 		{"persistence", h.Persistence, "Check state directory permissions and the saved state file with the service stopped."},
@@ -313,7 +336,7 @@ func (d *doctorOutput) checkEngine(config statusConfig) {
 			continue
 		}
 		summary := fmt.Sprintf("%s: %s: %s", config.Name, item.name, item.value)
-		if item.value == "unavailable" || item.value == "failed" || item.value == "validation rejected" {
+		if item.value.failure() {
 			d.add(Diagnostic{ID: doctorDiagnosticID(summary), Severity: DiagnosticError, ReasonCode: ReasonRuntimeProcessUnhealthy, Summary: summary, Remediation: item.fix})
 		} else {
 			d.ok(summary)

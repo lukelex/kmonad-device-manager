@@ -57,7 +57,7 @@ type processState struct {
 }
 
 type configState struct {
-	lastReload             string
+	lastReload             engineOutcome
 	persistenceFailed      bool
 	preferencesChanged     bool
 	phase                  configPhase

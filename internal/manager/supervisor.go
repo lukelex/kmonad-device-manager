@@ -196,7 +196,7 @@ func (m *manager) reconcile(now time.Time) []statusConfig {
 				validation, err = m.validateConfigSnapshot(config, device, signature, data)
 			}
 			if err != nil {
-				state.lastReload = "validation rejected"
+				state.lastReload = reloadRejected
 				state.pendingSignature = signature
 				m.scheduleRetry(config, state, now, err.Error())
 				m.recoverPending(config, state, identity, now, stopDeadline)
@@ -209,9 +209,9 @@ func (m *manager) reconcile(now time.Time) []statusConfig {
 				start := time.Now()
 				ok := p.reloadValidated(validation, reloadBudget)
 				reloadBudget -= time.Since(start)
-				state.lastReload = "restart fallback"
+				state.lastReload = reloadFallback
 				if ok {
-					state.lastReload = "reloaded"
+					state.lastReload = reloadApplied
 					_ = removeConfigSnapshot(validation.launchPath)
 					state.signature, state.lastKnownGoodSignature = signature, signature
 					state.pendingSignature, state.failureReason = "", ""
@@ -233,7 +233,7 @@ func (m *manager) reconcile(now time.Time) []statusConfig {
 			}
 			state.failures = 0
 			state.retryAfter = time.Time{}
-			if state.lastReload == "validation rejected" {
+			if state.lastReload == reloadRejected {
 				state.lastReload = ""
 			}
 			state.preferencesChanged = false
