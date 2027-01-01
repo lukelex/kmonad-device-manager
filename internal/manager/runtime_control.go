@@ -5,18 +5,20 @@ import (
 	"encoding/json"
 	"fmt"
 	"reflect"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
 )
 
 type runtimeStatus struct {
-	Base         string   `json:"base"`
-	Layers       []string `json:"layers"`
-	LockedLayers []string `json:"lockedLayers"`
-	KeyLock      string   `json:"keyLock"`
-	Recording    bool     `json:"recording"`
-	TermOffset   int      `json:"termOffset"`
+	AvailableLayers []string `json:"available_layers,omitempty"`
+	Base            string   `json:"base"`
+	Layers          []string `json:"layers"`
+	LockedLayers    []string `json:"lockedLayers"`
+	KeyLock         string   `json:"keyLock"`
+	Recording       bool     `json:"recording"`
+	TermOffset      int      `json:"termOffset"`
 }
 
 type runtimeParams struct {
@@ -30,11 +32,11 @@ func (p runtimeParams) line() string {
 		return ""
 	}
 	switch p.Action {
-	case "status":
+	case "status", "layers":
 		if p.Value == "" {
-			return "status"
+			return p.Action
 		}
-	case "base", "toggle-lock":
+	case "base", "toggle-lock", "lock", "unlock":
 		if len(p.Value) > 0 && len(p.Value) <= 256 && !strings.ContainsAny(p.Value, "\x00\r\n") && strings.TrimSpace(p.Value) == p.Value {
 			return p.Action + " " + p.Value
 		}
@@ -52,7 +54,7 @@ func runtimeCLI(args []string, jsonOutput bool) int {
 		if len(args) == 3 {
 			p.Value = args[2]
 		}
-		if p.line() != "" && (len(args) == 2) == (p.Action == "status") {
+		if p.line() != "" && (len(args) == 2) == (p.Action == "status" || p.Action == "layers") {
 			data, failure, err := requestManagerAPI("runtime.control", p)
 			if clientFailed(jsonOutput, failure, err) {
 				return 1
@@ -64,11 +66,82 @@ func runtimeCLI(args []string, jsonOutput bool) int {
 			if err := json.Unmarshal(data, &s); err != nil {
 				return invalidResponse(jsonOutput, err)
 			}
+			if p.Action == "layers" {
+				for _, name := range s.AvailableLayers {
+					fmt.Println(name)
+				}
+				return 0
+			}
 			fmt.Printf("Base: %s\nLayers: %v\nLocked layers: %v\nKey lock: %s\nRecording: %t\nTapping-term offset: %d ms\n", s.Base, s.Layers, s.LockedLayers, s.KeyLock, s.Recording, s.TermOffset)
 			return 0
 		}
 	}
-	return usageFailure(jsonOutput, "expected runtime status ID, base ID LAYER, toggle-lock ID LAYER or term ID OFFSET (-60000 to 60000)")
+	return usageFailure(jsonOutput, "expected runtime status/layers ID, base/lock/unlock/toggle-lock ID LAYER or term ID OFFSET (-60000 to 60000)")
+}
+
+// Only inspect top-level declarations in the validated snapshot. Never
+// infer a layer from a comment, quoted string or unsaved source edit.
+func declaredLayers(data []byte) []string {
+	var names []string
+	depth, position := 0, 0
+	layer := false
+	err := scanNative(data, true, func(kind byte, word []byte, _ string) bool {
+		switch kind {
+		case '(':
+			depth++
+			if depth == 1 {
+				position = 0
+				layer = false
+			}
+		case ')':
+			depth--
+		default:
+			if depth == 1 {
+				position++
+				if position == 1 {
+					layer = kind == 's' && string(word) == "deflayer"
+				} else if position == 2 && layer && kind == 's' {
+					names = append(names, string(word))
+				}
+			}
+		}
+		return false
+	})
+	if err != nil || depth != 0 {
+		return nil
+	}
+	return names
+}
+
+// The controller serializes the observation and conditional toggle. Physical
+// bindings can still change a lock between replies, so verify the outcome.
+func (c *controller) runtimeRequest(line string, request func(string) (engineReply, bool)) (engineReply, bool) {
+	action, value, _ := strings.Cut(line, " ")
+	switch action {
+	case "layers":
+		if len(c.layers) == 0 {
+			return engineReply{}, true
+		}
+		r, ok := request("status")
+		r.Status.AvailableLayers = c.layers
+		return r, ok
+	case "lock", "unlock":
+		if len(c.layers) > 0 && !slices.Contains(c.layers, value) {
+			return engineReply{}, true
+		}
+		want := action == "lock"
+		r, ok := request("status")
+		if !ok || !r.OK || slices.Contains(r.Status.LockedLayers, value) == want {
+			return r, ok
+		}
+		r, ok = request("toggle-lock " + value)
+		if r.OK && slices.Contains(r.Status.LockedLayers, value) != want {
+			r.OK = false
+		}
+		return r, ok
+	default:
+		return request(line)
+	}
 }
 
 type engineCall struct {

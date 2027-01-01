@@ -25,6 +25,8 @@ All notable changes to KMonad Device Manager are documented here.
 
 - Set mouse overlay timeout and match window title patterns with the built-in Linux reporter. Focus and mouse sources recover independently.
 
+- List declared layers and request specific lock states with `runtime layers`, `runtime lock` and `runtime unlock`.
+
 ### Changed
 
 - Reload compatible managed revisions without changing the keyboard process or the prior immutable revision.

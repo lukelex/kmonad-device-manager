@@ -20,9 +20,12 @@ complete -c kmonad-device-manager -n '__fish_seen_subcommand_from settings' -a s
 complete -c kmonad-device-manager -n '__fish_seen_subcommand_from runtime' -l help
 complete -c kmonad-device-manager -n '__fish_seen_subcommand_from runtime' -l json
 complete -c kmonad-device-manager -n '__fish_seen_subcommand_from runtime' -a base
+complete -c kmonad-device-manager -n '__fish_seen_subcommand_from runtime' -a layers
+complete -c kmonad-device-manager -n '__fish_seen_subcommand_from runtime' -a lock
 complete -c kmonad-device-manager -n '__fish_seen_subcommand_from runtime' -a status
 complete -c kmonad-device-manager -n '__fish_seen_subcommand_from runtime' -a term
 complete -c kmonad-device-manager -n '__fish_seen_subcommand_from runtime' -a toggle-lock
+complete -c kmonad-device-manager -n '__fish_seen_subcommand_from runtime' -a unlock
 complete -c kmonad-device-manager -n '__fish_seen_subcommand_from snapshot' -l help
 complete -c kmonad-device-manager -n '__fish_seen_subcommand_from snapshot' -l json
 complete -c kmonad-device-manager -n '__fish_seen_subcommand_from events' -l after

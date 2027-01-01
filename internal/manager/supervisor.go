@@ -462,6 +462,9 @@ func (m *manager) startConfig(config string, state *configState, now time.Time, 
 			return
 		}
 	}
+	if control != nil {
+		control.layers = declaredLayers(data)
+	}
 	process.control = control
 	if control == nil {
 		_, source := host.Engine()

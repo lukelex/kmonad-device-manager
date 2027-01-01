@@ -150,3 +150,17 @@ func TestDoctorEngineFailures(t *testing.T) {
 		t.Fatal(d.checks)
 	}
 }
+
+func TestDeclaredLayers(t *testing.T) {
+	got := declaredLayers([]byte(`;; (deflayer comment)
+#| (deflayer hidden) |#
+(defcfg output (uinput-sink "(deflayer string)"))
+(deflayer base a (macro (deflayer nested)))
+(deflayer nav b)`))
+	if len(got) != 2 || got[0] != "base" || got[1] != "nav" {
+		t.Fatal(got)
+	}
+	if runtimeCLI([]string{"lock", "cfg"}, true) != 2 {
+		t.Fatal("missing layer accepted")
+	}
+}

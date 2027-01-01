@@ -260,11 +260,14 @@ Direct Linux, Windows and macOS engines can expose runtime controls. The privile
 Both runtime methods take a `configuration_id` from `configuration.list`.
 They return direct results without an operation or idempotency key.
 
-- `runtime.control`: `action` is `status` (omit `value`), `base` or
+- `runtime.control`: `action` is `status` or `layers` (omit `value`), `base`, `lock`, `unlock` or
   `toggle-lock` (layer name in `value`), or `term` (string offset in
   milliseconds, `"-60000"` through `"60000"`). The result contains `base`,
   `layers`, `lockedLayers`, `keyLock`, `recording` and `termOffset`. The
-  configuration must be running with a control pipe. After a timeout check
+  configuration must be running with a control pipe. `layers` also returns
+  `available_layers` from top-level declarations in the active validated snapshot.
+  `lock` and `unlock` conditionally toggle and verify the result; physical
+  bindings can still race the change. Check status after a timeout. After a timeout check
   `status` before attempting a toggle again.
 - `runtime.settings`: `action` is `get`, `reset` or `set`. Only `set` takes
   `settings`, a replacement object with optional booleans `control`,

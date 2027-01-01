@@ -7,7 +7,7 @@ _kmonad_device_manager() {
     devices) words="--help --json --tree" ;;
     manager) words="--help --json get" ;;
     settings) words="--help --json get reset set" ;;
-    runtime) words="--help --json base status term toggle-lock" ;;
+    runtime) words="--help --json base layers lock status term toggle-lock unlock" ;;
     snapshot) words="--help --json" ;;
     events) words="--after --cursor --help --json --server subscribe" ;;
     identify) words="--help --json --timeout cancel start status" ;;

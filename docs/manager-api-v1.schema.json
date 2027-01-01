@@ -2920,6 +2920,15 @@
     },
     "runtimeStatus": {
       "properties": {
+        "available_layers": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
         "base": {
           "type": "string"
         },

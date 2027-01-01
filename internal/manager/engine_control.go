@@ -47,6 +47,7 @@ func (w *persistenceLog) Write(data []byte) (int, error) {
 }
 
 type controller struct {
+	layers          []string
 	statsFailed     atomic.Bool
 	focusReady      atomic.Bool
 	mouseReady      atomic.Bool
@@ -336,7 +337,7 @@ func (c *controller) run(process *processState, stopping <-chan struct{}) {
 		case <-replies: // EOF or unsolicited reply: stream is no longer synchronized.
 			return
 		case call := <-c.calls:
-			reply, ok := request(call.line)
+			reply, ok := c.runtimeRequest(call.line, request)
 			if !ok {
 				call.response <- engineReply{}
 				return

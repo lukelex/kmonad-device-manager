@@ -92,6 +92,10 @@ live() { "$manager" snapshot --json | jq -e --arg id "$id" '.runtime[$id].termOf
 connect_second
 start
 wait_for second_ready
+"$manager" runtime layers "$id" --json | jq -e '.available_layers == ["base","nav"]'
+for action in lock lock unlock unlock; do
+  "$manager" runtime "$action" "$id" nav --json | jq -e --arg action "$action" '(.lockedLayers | index("nav") != null) == ($action == "lock")'
+done
 "$manager" runtime base "$id" nav --json | jq -e '.base == "nav"'
 "$manager" runtime toggle-lock "$id" base --json | jq -e '.lockedLayers == ["base"]'
 "$manager" runtime term "$id" -15 --json | jq -e '.termOffset == -15'

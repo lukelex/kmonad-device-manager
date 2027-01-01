@@ -698,15 +698,18 @@ kmonad-device-manager settings reset cfg_0123
 
 Bundled direct Linux, macOS and Windows engines support runtime control. The privileged macOS broker does not expose control. For compatible system engines set control:true in KDM_ENGINE_SETTINGS for the layout. Exit 0 on success, 1 on runtime failure, 2 for invalid arguments. Check status before retrying a timed-out toggle.
 
-- `ACTION`: status reads state; base sets the fallback layer; toggle-lock toggles a layer lock; term sets a tapping-term offset.
+- `ACTION`: status reads state; layers lists top-level deflayer names from the validated snapshot; base sets the fallback layer; lock and unlock check and conditionally toggle a layer lock; toggle-lock inverts it; term sets a tapping-term offset.
 - `CONFIGURATION_ID`: Opaque ID from config list.
-- `VALUE`: Omit for status. Layer name for base or toggle-lock; integer milliseconds from -60000 to 60000 for term (0 resets).
+- `VALUE`: Omit for status or layers. Layer name for base, lock, unlock or toggle-lock; integer milliseconds from -60000 to 60000 for term (0 resets).
 - `--json`: Emit machine-readable JSON. Service mode emits one JSON object per log line; all one-shot commands emit one JSON document.
 
-Returns base, layers, lockedLayers, keyLock, recording and termOffset. JSON errors go to stderr.
+Returns base, layers, lockedLayers, keyLock, recording and termOffset. The layers action also returns available_layers; unsupported snapshot syntax returns an error. JSON errors go to stderr.
 
 ```sh
 kmonad-device-manager runtime status cfg_0123 --json
+kmonad-device-manager runtime layers cfg_0123 --json
+kmonad-device-manager runtime lock cfg_0123 nav
+kmonad-device-manager runtime unlock cfg_0123 nav
 kmonad-device-manager runtime base cfg_0123 gaming
 kmonad-device-manager runtime toggle-lock cfg_0123 nav
 kmonad-device-manager runtime term cfg_0123 -15
