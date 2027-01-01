@@ -44,3 +44,22 @@ files to erase history. Disabling collection leaves existing files intact.
 Per-key counts cross a private pipe and are discarded after each sample.
 Manager API clients can see aggregate activity and layer names. KeyboarDeer
 owns live keyboard visualization, highlights and heatmaps.
+
+## Remember the base layer and tapping-term offset
+
+Use the configuration ID from `config list` as the settings key to cover all
+managed revisions. ID entries take precedence over path entries. For example:
+
+```ini
+[Service]
+Environment='KDM_ENGINE_SETTINGS={"cfg_0123":{"persist":true}}'
+```
+
+Restart the service to apply environment changes. KMonad writes
+`engine/CONFIGURATION_ID.state` under the manager state directory
+(`STATE_DIRECTORY` or `$XDG_STATE_HOME/kmonad-device-manager`, default
+`~/.local/state/kmonad-device-manager`). Each external path has its own ID.
+KMonad checks for changes every 250 ms, so abrupt stops may lose recent edits.
+Locks and overlays are temporary. Disabling persistence retains the file.
+Remove it with the service stopped to reset preferences or recover from an
+invalid state file that prevents that keyboard starting.

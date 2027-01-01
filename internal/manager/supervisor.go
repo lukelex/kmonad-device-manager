@@ -366,7 +366,7 @@ func (m *manager) startConfig(config string, state *configState, now time.Time, 
 	}
 
 	stdout, stderr := childOutputWriters(config)
-	child, control, err := startWithPreferences(m.kmonadCommand, config, validation.launchPath, stdout, stderr)
+	child, control, err := m.startWithPreferences(m.kmonadCommand, config, validation.launchPath, stdout, stderr)
 	if err != nil {
 		m.failures.Add(1)
 		logConfigEvent("process_start_failed", config, "failed to start KMonad", map[string]any{"error": err.Error()})

@@ -67,8 +67,12 @@ func (system defaultSystem) StartKMonad(command string, arguments []string, stdo
 	return system.startEngine(command, arguments, nil, stdout, stderr)
 }
 
-func (system defaultSystem) StartControlled(command, config string, stdin *os.File, stdout, stderr io.Writer) (ChildProcess, error) {
-	return system.startEngine(command, []string{"--control", config}, stdin, stdout, stderr)
+func (system defaultSystem) StartControlled(command, config, stateFile string, stdin *os.File, stdout, stderr io.Writer) (ChildProcess, error) {
+	args := []string{"--control", config}
+	if stateFile != "" {
+		args = []string{"--control", "--state-file", stateFile, config}
+	}
+	return system.startEngine(command, args, stdin, stdout, stderr)
 }
 
 func (defaultSystem) ReportContext(ctx context.Context, args []string, send func(string)) error {
@@ -855,7 +859,9 @@ func (defaultSystem) ProcessMatchesCommand(pid int, command, config string) bool
 	argumentMatches := func(actual string) bool {
 		return actual == command || actual == resolvedCommand || samePath(actual, resolvedCommand)
 	}
-	if n := len(arguments); n >= 3 && arguments[n-2] == "--control" && arguments[n-1] == config {
+	if n := len(arguments); n >= 5 && arguments[n-4] == "--control" && arguments[n-3] == "--state-file" && filepath.IsAbs(arguments[n-2]) && arguments[n-1] == config {
+		arguments = append(arguments[:n-4], config)
+	} else if n >= 3 && arguments[n-2] == "--control" && arguments[n-1] == config {
 		arguments = append(arguments[:n-2], config)
 	}
 	if len(arguments) == 2 && arguments[1] == config && argumentMatches(arguments[0]) {

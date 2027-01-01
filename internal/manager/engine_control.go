@@ -16,11 +16,12 @@ import (
 )
 
 type engineHost interface {
-	StartControlled(string, string, *os.File, io.Writer, io.Writer) (platform.ChildProcess, error)
+	StartControlled(string, string, string, *os.File, io.Writer, io.Writer) (platform.ChildProcess, error)
 	ReportContext(context.Context, []string, func(string)) error
 }
 
 type preferences struct {
+	Persist    bool              `json:"persist"`
 	Control    bool              `json:"control"`
 	Statistics bool              `json:"statistics"`
 	HistoryDir string            `json:"history_dir"`
@@ -36,7 +37,23 @@ type controller struct {
 	calls         chan engineCall
 }
 
-func startWithPreferences(command, config, launch string, stdout, stderr io.Writer) (platform.ChildProcess, *controller, error) {
+func (m *manager) engineID(config string) string {
+	for id, cfg := range m.managedConfigs {
+		if m.managedConfigurationPath(cfg) == config {
+			return id
+		}
+	}
+	return opaqueExternalConfigurationID(config)
+}
+
+func (m *manager) engineStateDir() string {
+	if m.managedConfigDir == "" {
+		return ""
+	}
+	return filepath.Join(filepath.Dir(m.managedConfigDir), "engine")
+}
+
+func (m *manager) startWithPreferences(command, config, launch string, stdout, stderr io.Writer) (platform.ChildProcess, *controller, error) {
 	backend, supported := host.(engineHost)
 	var settings map[string]preferences
 	if raw := os.Getenv("KDM_ENGINE_SETTINGS"); supported && raw != "" {
@@ -45,9 +62,24 @@ func startWithPreferences(command, config, launch string, stdout, stderr io.Writ
 			settings = nil
 		}
 	}
-	pref := settings[config]
+	id := m.engineID(config)
+	pref, found := settings[id]
+	if !found {
+		pref = settings[config]
+	}
+	var stateFile string
+	if pref.Persist {
+		dir := m.engineStateDir()
+		if dir == "" {
+			return nil, nil, fmt.Errorf("engine state directory unavailable")
+		}
+		if err := host.PrepareStateDirectory(dir); err != nil {
+			return nil, nil, err
+		}
+		stateFile = filepath.Join(dir, id+".state")
+	}
 	_, source := host.Engine()
-	if !supported || (source != "bundled" && !pref.Control && !pref.Statistics && len(pref.Reporter) == 0) {
+	if !supported || (source != "bundled" && !pref.Persist && !pref.Control && !pref.Statistics && len(pref.Reporter) == 0) {
 		child, err := host.StartKMonad(command, []string{launch}, stdout, stderr)
 		return child, nil, err
 	}
@@ -63,7 +95,7 @@ func startWithPreferences(command, config, launch string, stdout, stderr io.Writ
 	}
 	defer writer.Close()
 	c := &controller{backend, pref, config, input, output, make(chan engineCall)}
-	child, err := backend.StartControlled(command, launch, reader, writer, stderr)
+	child, err := backend.StartControlled(command, launch, stateFile, reader, writer, stderr)
 	if err != nil {
 		c.close()
 		return nil, nil, err

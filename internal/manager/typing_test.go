@@ -48,7 +48,7 @@ echo '{"ok":true,"presses":{"KeyA":25},"status":{"base":"base","layers":["nav"]}
 		t.Fatal(err)
 	}
 	t.Setenv("KDM_ENGINE_SETTINGS", `{"/example.kbd":{"statistics":true}}`)
-	child, c, err := startWithPreferences(path, "/example.kbd", "snapshot", io.Discard, io.Discard)
+	child, c, err := (&manager{}).startWithPreferences(path, "/example.kbd", "snapshot", io.Discard, io.Discard)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -83,5 +83,33 @@ func TestContextCommands(t *testing.T) {
 	}
 	if strings.Join(got, ",") != "context editor,mouse,context" {
 		t.Fatal(got)
+	}
+}
+
+func TestPersistentEngineArguments(t *testing.T) {
+	if host.Platform() != "linux" {
+		t.Skip("Linux control pipes")
+	}
+	dir := t.TempDir()
+	m := manager{managedConfigDir: filepath.Join(dir, "configurations"), managedConfigs: map[string]managedConfiguration{}}
+	path := filepath.Join(dir, "fake")
+	if err := os.WriteFile(path, []byte(`#!/bin/sh
+test "$1" = --control && test "$2" = --state-file && test "$3" = "$EXPECTED_STATE" && test "$4" = snapshot
+`), 0700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("EXPECTED_STATE", filepath.Join(dir, "engine", "cfg_0123.state"))
+	t.Setenv("KDM_ENGINE_SETTINGS", `{"cfg_0123":{"persist":true}}`)
+	for _, rev := range []uint64{1, 2} {
+		cfg := managedConfiguration{ID: "cfg_0123", ContentRevision: rev}
+		m.managedConfigs[cfg.ID] = cfg
+		child, c, err := m.startWithPreferences(path, m.managedConfigurationPath(cfg), "snapshot", io.Discard, io.Discard)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := child.Wait(); err != nil {
+			t.Fatal(err)
+		}
+		c.close()
 	}
 }
