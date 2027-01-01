@@ -52,6 +52,16 @@ func (defaultSystem) KMonadAvailable(command string) bool {
 	return err == nil && verifyEngine(command) == nil
 }
 
+func (defaultSystem) KMonadHelp(ctx context.Context, command string) (string, error) {
+	if err := verifyEngine(command); err != nil {
+		return "", err
+	}
+	cmd := exec.CommandContext(ctx, command, "--help")
+	cmd.WaitDelay = 100 * time.Millisecond
+	data, err := cmd.Output()
+	return string(data), err
+}
+
 func (defaultSystem) KMonadVersion(ctx context.Context, command string) (string, error) {
 	if err := verifyEngine(command); err != nil {
 		return "", err

@@ -18,7 +18,6 @@ import (
 
 type engineHost interface {
 	StartControlled(string, []string, *os.File, io.Writer, io.Writer) (platform.ChildProcess, error)
-	ReportContext(context.Context, []string, func(string)) error
 }
 
 type layerReporter interface {
@@ -101,12 +100,17 @@ func environmentPreferences(config, id string) preferences {
 
 func (m *manager) startWithPreferences(command, config, launch string, stdout, stderr io.Writer) (platform.ChildProcess, *controller, error) {
 	backend, supported := host.(engineHost)
-	if !supported {
+	if !supported || (host.Features().SharedSupervision && (m.kmonad.Features == nil || !m.kmonad.Features.Control)) {
 		child, err := host.StartKMonad(command, []string{launch}, stdout, stderr)
 		return child, nil, err
 	}
 	id := m.engineID(config)
 	pref := environmentPreferences(config, id)
+	if host.Features().SharedSupervision {
+		pref.Reporter = nil
+		pref.Apps = nil
+		pref.MouseLayer = ""
+	}
 	if saved, err := m.readSettings(id); err != nil {
 		logConfigEvent("invalid_engine_settings", config, "cannot load saved engine preferences; using service defaults", nil)
 	} else if saved != nil {
@@ -199,7 +203,13 @@ func (c *controller) report(ctx context.Context, commands chan<- string) {
 	}
 	var err error
 	if len(c.Reporter) > 0 {
-		err = c.ReportContext(ctx, c.Reporter, handle)
+		if custom, ok := c.engineHost.(interface {
+			ReportContext(context.Context, []string, func(string)) error
+		}); ok {
+			err = custom.ReportContext(ctx, c.Reporter, handle)
+		} else {
+			err = fmt.Errorf("custom reporters require Linux")
+		}
 	} else if builtin, ok := c.engineHost.(layerReporter); ok {
 		err = builtin.ReportLayers(ctx, len(c.Apps) > 0, c.MouseLayer, handle)
 	}

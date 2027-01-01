@@ -70,7 +70,7 @@ echo '{"ok":true,"presses":{"KeyA":25},"status":{"base":"base","layers":["nav"]}
 
 func TestContextCommands(t *testing.T) {
 	backend, ok := host.(engineHost)
-	if !ok {
+	if !ok || host.Platform() != "linux" {
 		t.Skip("Linux context reporter")
 	}
 	c := controller{engineHost: backend, preferences: preferences{Reporter: []string{"/bin/echo", "focus code"}, engineSettings: engineSettings{Apps: map[string]string{"code": "editor"}}}}

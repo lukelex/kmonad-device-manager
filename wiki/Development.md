@@ -65,7 +65,7 @@ on x86-64 Arch and Debian stable before publishing.
 `packaging/engine.lock` pins [KMonad 0.9.0](https://github.com/lukelex/kmonad/releases/tag/0.9.0) by commit. Linux
 release jobs run `packaging/build-engine.sh` in Debian stable on each native
 architecture. The archive, Debian and Arch packages share the same binaries.
-Desktop CI builds `packaging/desktop-engine.lock` with Cabal to retain macOS
+Desktop CI builds `packaging/desktop-engine.lock` with Cabal from the post-0.9.0 merge `0988b0a` to retain macOS
 device selection and Windows hook fixes absent from 0.9.0. Both kinds of
 package install their chosen revision as `engine.lock`. The manager embeds the SHA-256
 of its engine at link time and resolves `../lib/kmonad-device-manager/engines/<sha256>/`

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bufio"
 	"bytes"
 	"fmt"
 	"os"
@@ -8,6 +9,21 @@ import (
 )
 
 func main() {
+	if os.Args[1] == "--help" {
+		fmt.Println("--status-json --control --state-file")
+		return
+	}
+	if os.Args[1] == "--status-json" && os.Args[2] == "--control" {
+		fmt.Println(`{"base":"base","layers":["nav"]}`)
+		reader := bufio.NewScanner(os.Stdin)
+		for reader.Scan() {
+			if reader.Text() != "status" {
+				os.Exit(3)
+			}
+			fmt.Println(`{"ok":true,"status":{"base":"base","keyLock":"armed"}}`)
+		}
+		return
+	}
 	if os.Args[1] == "--version" {
 		fmt.Println("kmonad 0.4.5")
 		return

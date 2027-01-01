@@ -141,10 +141,10 @@ List known physical keyboard interfaces.
 Read public manager metadata, limits, and capabilities.
 .TP
 .B settings
-Manage per-keyboard Linux engine preferences.
+Manage per-keyboard engine preferences.
 .TP
 .B runtime
-Inspect or control a running Linux keyboard.
+Inspect or control a running keyboard.
 .TP
 .B snapshot
 Read one authoritative public manager-state snapshot.
@@ -941,7 +941,7 @@ kmonad-device-manager settings reset cfg_0123
 .SS RUNTIME
 .B kmonad-device-manager runtime ACTION CONFIGURATION_ID [VALUE] [--json]
 .PP
-Bundled Linux engines support runtime control. For compatible system engines set control:true in KDM_ENGINE_SETTINGS for the layout. Exit 0 on success, 1 on runtime failure, 2 for invalid arguments. Check status before retrying a timed-out toggle.
+Bundled direct Linux, macOS and Windows engines support runtime control. The privileged macOS broker does not expose control. For compatible system engines set control:true in KDM_ENGINE_SETTINGS for the layout. Exit 0 on success, 1 on runtime failure, 2 for invalid arguments. Check status before retrying a timed-out toggle.
 .TP
 .B ACTION
 status reads state; base sets the fallback layer; toggle-lock toggles a layer lock; term sets a tapping-term offset.

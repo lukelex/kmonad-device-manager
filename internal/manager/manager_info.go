@@ -3,6 +3,14 @@ package manager
 import "github.com/lukelex/kmonad-device-manager/internal/platform"
 
 func (m *manager) managerInfo() ManagerInfo {
+	capabilities := managerCapabilities()
+	if (m.kmonad.Features != nil && !m.kmonad.Features.Control) || (host.Features().SharedSupervision && m.kmonad.Features == nil) {
+		for i, c := range capabilities {
+			if c.Name == CapabilityRuntimeControl {
+				capabilities[i] = Capability{Name: c.Name, ReasonCode: ReasonOperationUnsupported, Reason: "selected engine does not advertise a control pipe"}
+			}
+		}
+	}
 	return ManagerInfo{
 		APIVersions:     []int{1},
 		Platform:        host.Platform(),
@@ -26,7 +34,7 @@ func (m *manager) managerInfo() ManagerInfo {
 			APIFrameBytes:         apiFrameLimit,
 			DefaultDeadlineMS:     apiDefaultDeadline.Milliseconds(),
 		},
-		Capabilities: managerCapabilities(),
+		Capabilities: capabilities,
 		Limitations:  managerLimitations(),
 		Health:       m.managerHealth(),
 	}
@@ -55,7 +63,7 @@ func managerCapabilitiesFor(supported bool, f platform.Features) []Capability {
 		capability(CapabilityPerDeviceMapping, f.PerDevice),
 		capability(CapabilityInputTargetDeviceFile, f.DeviceFile),
 		capability(CapabilityConfigurationContentRead, true),
-		capability(CapabilityRuntimeControl, f.DeviceFile),
+		capability(CapabilityRuntimeControl, f.DeviceFile || f.SharedSupervision),
 		capability(CapabilityConfigurationExport, f.Rendering),
 		capability(CapabilityDeviceInputScan, f.Discovery && f.InputScan),
 	}

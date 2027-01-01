@@ -90,7 +90,7 @@ func (m *manager) runtimeTarget(raw json.RawMessage) commandResult {
 	}
 	s := m.states[m.runtimePath(p.ConfigurationID)]
 	if s == nil || s.process == nil || s.process.control == nil {
-		return commandResult{err: &apiError{Code: "unavailable", Message: "configuration is stopped or lacks Linux runtime control"}}
+		return commandResult{err: &apiError{Code: "unavailable", Message: "configuration is stopped or lacks runtime control"}}
 	}
 	return commandResult{result: runtimeTarget{s.process.control, p.line()}, followUp: noFollowUp}
 }

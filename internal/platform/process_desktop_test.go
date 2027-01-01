@@ -69,3 +69,15 @@ func TestPortableNativeChild(t *testing.T) {
 		t.Fatal("child is still alive")
 	}
 }
+
+func TestPortableControlledMappingArgs(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "state")
+	if !mappingArgs([]string{"engine", "--status-json", "--control", "--state-file", path, "layout"}, "engine", "layout") {
+		t.Fatal("valid controlled launch rejected")
+	}
+	for _, a := range [][]string{{"engine", "--dry-run", "layout"}, {"engine", "--control", "--state-file", "relative", "layout"}, {"engine", "--control", "other"}} {
+		if mappingArgs(a, "engine", "layout") {
+			t.Fatal(a)
+		}
+	}
+}

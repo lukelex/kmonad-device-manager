@@ -33,12 +33,12 @@ func (child *desktopChild) configureBrokerReadiness() {
 
 func (child *desktopChild) startCommand() (func(), error) {
 	cmd := child.cmd
-	if len(cmd.Args) == 2 && cmd.Args[1] != "--version" {
+	if len(cmd.Args) >= 2 && cmd.Args[1] != "--version" && cmd.Args[1] != "--help" && mappingArgs(cmd.Args, cmd.Args[0], cmd.Args[len(cmd.Args)-1]) {
 		child.configureBrokerReadiness()
 		// The guard starts as /bin/sh and keeps the PID across exec.
 		// Use the resolved executable passed to the shell, not an alias
 		// supplied via PATH, and keep ownership checks usable during startup.
-		path, snapshot := cmd.Path, cmd.Args[1]
+		path, snapshot := cmd.Path, cmd.Args[len(cmd.Args)-1]
 		child.checkExec = func(pid int) bool {
 			return recoveredCommandMatches(pid, path, snapshot)
 		}
@@ -67,7 +67,7 @@ func (defaultSystem) ProcessStartTime(pid int) uint64 {
 }
 
 // KERN_PROCARGS2: argc, executable path, padding, argv, environment.
-// Only return the executable and the two expected mapping arguments.
+// Only return the executable and the bounded mapping argument vector.
 func darwinCommand(pid int) (string, []string) {
 	if pid <= 0 {
 		return "", nil
@@ -80,14 +80,19 @@ func darwinCommand(pid int) (string, []string) {
 	if !ok {
 		return "", nil
 	}
-	if binary.NativeEndian.Uint32(data) != 2 {
+	argc := int(binary.NativeEndian.Uint32(data))
+	if argc < 2 || argc > 6 {
 		return string(path), nil
 	}
-	args := bytes.SplitN(bytes.TrimLeft(rest, "\x00"), []byte{0}, 3)
-	if len(args) != 3 {
+	args := bytes.SplitN(bytes.TrimLeft(rest, "\x00"), []byte{0}, argc+1)
+	if len(args) != argc+1 {
 		return string(path), nil
 	}
-	return string(path), []string{string(args[0]), string(args[1])}
+	argv := make([]string, argc)
+	for i := range argv {
+		argv[i] = string(args[i])
+	}
+	return string(path), argv
 }
 
 func (defaultSystem) ProcessCommandLine(pid int) string {
@@ -97,7 +102,7 @@ func (defaultSystem) ProcessCommandLine(pid int) string {
 
 func recoveredCommandMatches(pid int, command, config string) bool {
 	path, args := darwinCommand(pid)
-	if len(args) != 2 || args[0] != command || args[1] != config {
+	if !mappingArgs(args, command, config) {
 		return false
 	}
 	resolved, err := exec.LookPath(command)

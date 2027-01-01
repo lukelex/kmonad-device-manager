@@ -1,7 +1,6 @@
 package platform
 
 import (
-	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
@@ -10,7 +9,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
-	"time"
 )
 
 // Set by the packager. An empty digest identifies a standalone build.
@@ -40,16 +38,6 @@ func (defaultSystem) Engine() (command, source string) {
 		name += ".exe"
 	}
 	return filepath.Join(filepath.Dir(exe), "..", "lib", "kmonad-device-manager", "engines", engineSHA256, name), "bundled"
-}
-
-func (defaultSystem) KMonadHelp(ctx context.Context, command string) (string, error) {
-	if err := verifyEngine(command); err != nil {
-		return "", err
-	}
-	cmd := exec.CommandContext(ctx, command, "--help")
-	cmd.WaitDelay = 100 * time.Millisecond
-	data, err := cmd.Output()
-	return string(data), err
 }
 
 func verifyEngine(command string) error {

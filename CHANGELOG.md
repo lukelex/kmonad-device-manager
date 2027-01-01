@@ -21,6 +21,8 @@ All notable changes to KMonad Device Manager are documented here.
 
 - Report runtime control, reporter and persistence failures and the last reload outcome in `--doctor`.
 
+- Support runtime control, streaming, statistics and persistence in direct macOS and Windows desktop kits. Privileged macOS broker launches remain snapshot-only.
+
 ### Changed
 
 - Reload compatible managed revisions without changing the keyboard process or the prior immutable revision.

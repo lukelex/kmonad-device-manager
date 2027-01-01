@@ -222,8 +222,8 @@ initial `state_revision`. Any other first request receives
 | `session.hello` | no | Negotiate API version; first request only. | none |
 | `manager.get` | no | Read platform, backend, versions, limits, capabilities, and health. | none |
 | `snapshot.get` | no | Read authoritative devices, configurations, retained operations, diagnostics, health, and revision. | none |
-| `runtime.control` | depends on action | Inspect or change live Linux keyboard state. | `runtime_control` |
-| `runtime.settings` | depends on action | Read, replace or reset one keyboard's Linux preferences. | `runtime_control` |
+| `runtime.control` | depends on action | Inspect or change live keyboard state. | `runtime_control` |
+| `runtime.settings` | depends on action | Read, replace or reset one keyboard's preferences. | `runtime_control` |
 | `device.list` | no | List known keyboard-capable devices and detailed availability. | `device_discovery` |
 | `configuration.list` | no | Inventory managed and read-only external configurations. | `managed_configurations` |
 | `configuration.content.get` | no | Read bounded external UTF-8 source at an expected content revision. | `configuration_content_read` |
@@ -254,6 +254,8 @@ initial `state_revision`. Any other first request receives
 discovery, identification, input-scan, validation, managed lifecycle, event,
 and independent keyboard supervision features; clients still inspect each
 capability at runtime.
+
+Direct Linux, Windows and macOS engines can expose runtime controls. The privileged macOS broker cannot. Focus and mouse reporters require Linux.
 
 Both runtime methods take a `configuration_id` from `configuration.list`.
 They return direct results without an operation or idempotency key.

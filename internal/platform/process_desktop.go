@@ -9,6 +9,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -41,8 +42,14 @@ func (defaultSystem) KMonadAvailable(command string) bool {
 }
 
 func (s defaultSystem) KMonadVersion(ctx context.Context, command string) (string, error) {
+	return s.probeEngine(ctx, command, "--version")
+}
+func (s defaultSystem) KMonadHelp(ctx context.Context, command string) (string, error) {
+	return s.probeEngine(ctx, command, "--help")
+}
+func (s defaultSystem) probeEngine(ctx context.Context, command, flag string) (string, error) {
 	var output bytes.Buffer
-	child, err := s.StartKMonad(command, []string{"--version"}, &output, &output)
+	child, err := s.StartKMonad(command, []string{flag}, &output, &output)
 	if err != nil {
 		return "", err
 	}
@@ -60,10 +67,16 @@ func (s defaultSystem) KMonadVersion(ctx context.Context, command string) (strin
 }
 
 func (s defaultSystem) StartKMonad(command string, args []string, stdout, stderr io.Writer) (ChildProcess, error) {
+	return s.StartControlled(command, args, nil, stdout, stderr)
+}
+func (s defaultSystem) StartControlled(command string, args []string, stdin *os.File, stdout, stderr io.Writer) (ChildProcess, error) {
 	if err := verifyEngine(command); err != nil {
 		return nil, err
 	}
 	cmd := exec.Command(command, args...)
+	if stdin != nil {
+		cmd.Stdin = stdin
+	}
 	cmd.Stdout, cmd.Stderr = stdout, stderr
 	cmd.WaitDelay = 2 * time.Second
 	s.ConfigureChild(cmd)
@@ -80,11 +93,28 @@ func (s defaultSystem) StartKMonad(command string, args []string, stdout, stderr
 	return child, nil
 }
 
+func mappingArgs(args []string, command, config string) bool {
+	if len(args) < 2 || args[0] != command || args[len(args)-1] != config {
+		return false
+	}
+	if len(args) == 2 {
+		return true
+	}
+	flags := args[1 : len(args)-1]
+	if flags[0] == "--status-json" {
+		flags = flags[1:]
+	}
+	if len(flags) == 0 || flags[0] != "--control" {
+		return false
+	}
+	return len(flags) == 1 || len(flags) == 3 && flags[1] == "--state-file" && filepath.IsAbs(flags[2])
+}
+
 func (s defaultSystem) ProcessMatchesCommand(pid int, command, config string) bool {
 	if raw, ok := desktopChildren.Load(pid); ok {
 		child := raw.(*desktopChild)
 		args := child.args
-		return child.start != 0 && child.start == s.ProcessStartTime(pid) && len(args) == 2 && args[0] == command && args[1] == config
+		return child.start != 0 && child.start == s.ProcessStartTime(pid) && mappingArgs(args, command, config)
 	}
 	return recoveredCommandMatches(pid, command, config)
 }

@@ -21,8 +21,8 @@ it occurs. Errors requested as JSON are objects with `error.code` and
 | [ps](#ps) | `kmonad-device-manager ps [--json]` | Show manager status using a process-list-style alias. |
 | [devices](#devices) | `kmonad-device-manager devices [--tree] [--json]` | List known physical keyboard interfaces. |
 | [manager](#manager) | `kmonad-device-manager manager get [--json]` | Read public manager metadata, limits, and capabilities. |
-| [settings](#settings) | `kmonad-device-manager settings ACTION CONFIGURATION_ID [JSON] [--json]` | Manage per-keyboard Linux engine preferences. |
-| [runtime](#runtime) | `kmonad-device-manager runtime ACTION CONFIGURATION_ID [VALUE] [--json]` | Inspect or control a running Linux keyboard. |
+| [settings](#settings) | `kmonad-device-manager settings ACTION CONFIGURATION_ID [JSON] [--json]` | Manage per-keyboard engine preferences. |
+| [runtime](#runtime) | `kmonad-device-manager runtime ACTION CONFIGURATION_ID [VALUE] [--json]` | Inspect or control a running keyboard. |
 | [snapshot](#snapshot) | `kmonad-device-manager snapshot [--json]` | Read one authoritative public manager-state snapshot. |
 | [events](#events) | `kmonad-device-manager events subscribe [--after EVENT_ID --server SERVER_ID] [--json]` | Stream ordered public manager state-transition events. |
 | [identify](#identify) | `kmonad-device-manager identify { start DEVICE_ID [--timeout SECONDS] \| status OPERATION_ID \| cancel OPERATION_ID } [--json]` | Run, inspect, or cancel a keyboard keypress identification session. |
@@ -695,7 +695,7 @@ kmonad-device-manager settings reset cfg_0123
 
 `kmonad-device-manager runtime ACTION CONFIGURATION_ID [VALUE] [--json]`
 
-Bundled Linux engines support runtime control. For compatible system engines set control:true in KDM_ENGINE_SETTINGS for the layout. Exit 0 on success, 1 on runtime failure, 2 for invalid arguments. Check status before retrying a timed-out toggle.
+Bundled direct Linux, macOS and Windows engines support runtime control. The privileged macOS broker does not expose control. For compatible system engines set control:true in KDM_ENGINE_SETTINGS for the layout. Exit 0 on success, 1 on runtime failure, 2 for invalid arguments. Check status before retrying a timed-out toggle.
 
 - `ACTION`: status reads state; base sets the fallback layer; toggle-lock toggles a layer lock; term sets a tapping-term offset.
 - `CONFIGURATION_ID`: Opaque ID from config list.

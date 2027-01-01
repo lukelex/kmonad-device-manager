@@ -133,6 +133,9 @@ func (m *manager) configureEngine(raw json.RawMessage) commandResult {
 	if path == "" || !validConfigurationID(id) {
 		return failure("not_found", "unknown configuration")
 	}
+	if host.Features().SharedSupervision && p.Action == "set" && (m.kmonad.Features == nil || !m.kmonad.Features.Control || len(p.Settings.Apps) > 0 || p.Settings.MouseLayer != "") {
+		return failure("unsupported_capability", "desktop settings require a direct controlled engine; automatic layers require Linux")
+	}
 	if f := m.kmonad.Features; f != nil && p.Settings != nil {
 		s := p.Settings
 		if (!f.Control && (s.Control || s.Persist || s.Statistics || len(s.Apps) > 0 || s.MouseLayer != "")) || s.Persist && !f.StateFile {

@@ -129,3 +129,13 @@ Save this as `shared.json`. With no other active configuration, run
 swaps A and B. Use `config list --json` to find its ID and revision.
 
 For native verification, follow the [two-keyboard acceptance run](../tests/acceptance/desktop.md).
+
+## Live controls
+
+Direct desktop launches with the bundled engine support `runtime status`,
+`runtime base`, `runtime toggle-lock`, `runtime term` and live tray updates.
+Use `config list` to find the ID. For a compatible external engine opt in with
+`kmonad-device-manager settings set CONFIGURATION_ID '{"control":true}'`.
+Persistence and typing counters are optional. Sway/i3 and mouse overlays are
+Linux-only. The privileged macOS broker accepts approved snapshots only;
+it does not expose runtime commands. Windows capture remains session-wide.

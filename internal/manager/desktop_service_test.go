@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -391,5 +392,40 @@ func TestPortableSharedObservationPausesSession(t *testing.T) {
 	m.probe = nil
 	if m.probingDevice("shared-session") || m.identifyingDevice("shared-session") {
 		t.Fatal("mapping remains paused after cancellation")
+	}
+}
+
+func TestPortableControlledEngine(t *testing.T) {
+	dir := t.TempDir()
+	cmd := filepath.Join(dir, "fixture child.exe")
+	if out, err := exec.Command("go", "build", "-o", cmd, "./testdata/desktop-child").CombinedOutput(); err != nil {
+		t.Fatalf("%v: %s", err, out)
+	}
+	m := manager{kmonadCommand: cmd, managedConfigDir: filepath.Join(dir, "configurations")}
+	m.probeKMonadVersion(t.Context())
+	if m.kmonad.Features == nil || !m.kmonad.Features.StatusJSON {
+		t.Fatal(m.kmonad)
+	}
+	path := filepath.Join(dir, "layout.kbd")
+	t.Setenv("KDM_ENGINE_SETTINGS", `{"`+m.engineID(path)+`":{"persist":true}}`)
+	child, c, err := m.startWithPreferences(cmd, path, path, io.Discard, io.Discard)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := newProcessState(child)
+	p.launchPath = path
+	stop := make(chan struct{})
+	done := make(chan struct{})
+	defer func() {
+		close(stop)
+		signalProcess(p, platform.SignalKill)
+		_ = child.Wait()
+		closeProcessHandle(p)
+		<-done
+	}()
+	go func() { defer close(done); c.run(p, stop) }()
+	r := (runtimeTarget{c, "status"}).execute(t.Context())
+	if r.err != nil || r.result.(runtimeStatus).KeyLock != "armed" || !m.processHealthy(path, p) {
+		t.Fatalf("controlled child failed: %#v", r)
 	}
 }
