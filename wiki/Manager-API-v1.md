@@ -617,10 +617,10 @@ New configurations require `name`. Updates require both `configuration_id` and
 an apply operation, renders and validates the candidate again (a prior preview
 does not authorize apply), then writes a new immutable revision below its
 manager-owned state directory. It does not write the external watched
-configuration directory. The operation finishes `succeeded` only after the
-new process starts, joins its cgroup, and passes the manager ownership and
-health check; otherwise it returns `failed` while retaining the desired
-revision. If an update fails activation, the manager restores the prior durable
+configuration directory. A compatible edit can reload the validated snapshot in the
+existing controlled process, retaining its PID and isolation. Rejection or
+timeout falls back to launching a new process with the configured isolation.
+Both paths require manager ownership and health checks before success. If an update fails activation, the manager restores the prior durable
 metadata, stops the unconfirmed replacement, and restarts the prior immutable
 revision. A recovered operation ends `rolled_back` with
 `runtime_rollback_succeeded`; a restore or restart failure ends `failed` with

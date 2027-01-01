@@ -148,7 +148,7 @@ func (m *manager) publishRuntime() {
 		}
 		id := m.engineID(path)
 		next[id] = sample
-		if m.live[id] != sample {
+		if !reflect.DeepEqual(m.live[id], sample) {
 			m.publishEvent(EventConfigurationRuntimeChanged, ResourceRef{Kind: ResourceConfiguration, ID: id}, ReasonRuntimeRunning, map[string]any{"runtime": sample})
 		}
 	}

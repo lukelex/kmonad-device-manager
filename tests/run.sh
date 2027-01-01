@@ -391,6 +391,9 @@ assert_running "$(pid_for "$config_three")"
 # The child remains alive after losing stdout. The watchdog must recover
 # this mapping without touching the keyboard beside it.
 broken=$(pid_for "$config_three")
+rm -f "$pid_dir/rejected"
+printf '; reject-validation\n' >> "$config_three"
+wait_for_file "$pid_dir/rejected"
 touch "$pid_dir/break-control"
 if "$manager" runtime status "$id" --json > "$tmp_dir/broken" 2>&1; then
   fail 'closed control pipe unexpectedly succeeded'
@@ -399,6 +402,7 @@ wait_for_stopped "$broken"
 wait_for_file "$pid_dir/three.kbd.pid"
 "$manager" runtime status "$id" --json | grep -q '"base":"typing"'
 assert_running "$pid_two"
+sed -i '/^; reject-validation/d' "$config_three"
 
 rm "$config_two"
 wait_for_file "$pid_dir/z-duplicate.kbd.pid"

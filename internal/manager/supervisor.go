@@ -170,7 +170,9 @@ func (m *manager) reconcile(now time.Time) []statusConfig {
 		}
 		signature := configurationDigest(data)
 		changed := state.preferencesChanged || state.deviceID != identity || state.signature != signature
-		if shared && !changed && state.process != nil {
+		if !changed && state.process != nil && (shared || state.pendingSignature != "") {
+			state.lastReload = ""
+			transitionPhase(state, phaseRunning)
 			if state.pendingSignature != "" {
 				state.pendingSignature = ""
 				state.retryAfter = time.Time{}
@@ -184,6 +186,7 @@ func (m *manager) reconcile(now time.Time) []statusConfig {
 		}
 		if changed && state.process != nil {
 			if state.pendingSignature == signature && now.Before(state.retryAfter) {
+				m.recoverPending(config, state, identity, now, stopDeadline)
 				if validation != nil {
 					_ = removeConfigSnapshot(validation.launchPath)
 				}
@@ -196,6 +199,7 @@ func (m *manager) reconcile(now time.Time) []statusConfig {
 				state.lastReload = "validation rejected"
 				state.pendingSignature = signature
 				m.scheduleRetry(config, state, now, err.Error())
+				m.recoverPending(config, state, identity, now, stopDeadline)
 				logConfigEvent("rollback_last_good", config, "new configuration failed validation; keeping the last known-good process", map[string]any{"error": err.Error()})
 				continue
 			}
@@ -222,6 +226,9 @@ func (m *manager) reconcile(now time.Time) []statusConfig {
 			m.stopProcess(config, state, stopDeadline)
 			state.failures = 0
 			state.retryAfter = time.Time{}
+			if state.lastReload == "validation rejected" {
+				state.lastReload = ""
+			}
 			state.preferencesChanged = false
 			state.deviceID = identity
 			state.signature = signature
@@ -316,6 +323,47 @@ func keepSharedOwner(state *configState, replacement string) bool {
 	}
 	active := state.process.inputTarget
 	return active != "" && active != replacement && deviceReady(active)
+}
+
+// A rejected edit must not suspend health checks. Recover only the exact
+// validated bytes for the same keyboard, never a stale device binding.
+func (m *manager) recoverPending(config string, s *configState, identity string, now, deadline time.Time) {
+	p := s.process
+	if p == nil || s.deviceID != identity || s.signature == "" || s.signature != s.lastKnownGoodSignature {
+		return
+	}
+	if processStillRunning(p) {
+		if m.processHealthy(config, p) {
+			p.unhealthySince = time.Time{}
+			return
+		}
+		if p.unhealthySince.IsZero() {
+			p.unhealthySince = now
+			return
+		}
+		if now.Sub(p.unhealthySince) < m.watchdogTimeout {
+			return
+		}
+	}
+	data, err := readFileLimited(p.launchPath, m.maxConfigBytes)
+	if err != nil || configurationDigest(data) != s.signature {
+		return
+	}
+	target, err := deviceFileFromData(data)
+	if err != nil || target != p.inputTarget {
+		return
+	}
+	good, err := m.validateConfigSnapshot(config, target, s.signature, data)
+	if err != nil {
+		return
+	}
+	reason := s.failureReason
+	m.stopProcess(config, s, deadline)
+	m.startConfig(config, s, now, target, s.signature, data, good)
+	if s.process != nil {
+		s.failureReason = reason
+		logConfigEvent("known_good_recovered", config, "recovered known-good keyboard during rejected edit", nil)
+	}
 }
 
 func (m *manager) takePrevalidated(config, signature string) *validatedConfig {

@@ -123,6 +123,7 @@ func TestRuntimeEventsCoalesceAndClear(t *testing.T) {
 	m := manager{states: map[string]*configState{"layout": {process: &processState{control: c}}}}
 	c.updateStatus(runtimeStatus{Base: "typing"})
 	m.publishRuntime()
+	c.updateStatus(runtimeStatus{Base: "temporary"})
 	c.updateStatus(runtimeStatus{Base: "typing"})
 	m.publishRuntime()
 	if len(m.events) != 1 || m.live[opaqueExternalConfigurationID("layout")].Base != "typing" {
